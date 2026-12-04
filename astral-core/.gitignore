@@ -25,4 +25,4 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
-*.code-workspace
+Astral Core.code-workspace
