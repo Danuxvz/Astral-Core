@@ -1,0 +1,87 @@
+.app-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.8rem 2rem;
+  background-color: #0b1a2f;
+  color: #e0e8ff;
+  border-bottom: 1px solid #1f3a5f;
+  position: sticky;
+  top: 0;
+  z-index: 100;
+}
+
+.header-left {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+
+.app-logo {
+  font-size: 1.4rem;
+  font-weight: bold;
+  color: #7aa2f7;
+  letter-spacing: 0.5px;
+}
+
+.page-title {
+  font-size: 1rem;
+  color: #9ab4e6;
+}
+
+.header-right {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.auth-buttons {
+  display: flex;
+  gap: 0.75rem;
+}
+
+.login-btn {
+  background: #1f3a5f;
+  color: #c0d0f0;
+  border: 1px solid #3b5998;
+  padding: 0.4rem 1rem;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 0.9rem;
+  transition: background 0.2s;
+}
+.login-btn:hover {
+  background: #2b4f8a;
+}
+
+.user-info {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.user-avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 2px solid #4a6fa5;
+}
+
+.user-name {
+  font-size: 0.9rem;
+  color: #d0dcff;
+}
+
+.logout-btn {
+  background: transparent;
+  border: 1px solid #4a6fa5;
+  color: #d0dcff;
+  padding: 0.3rem 0.8rem;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 0.8rem;
+  transition: background 0.2s;
+}
+.logout-btn:hover {
+  background: #3b4f7a;
+}

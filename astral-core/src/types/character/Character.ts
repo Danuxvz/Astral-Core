@@ -1,0 +1,71 @@
+import type { BaseContent } from "../core/Content"
+
+export interface Character extends BaseContent {
+	user_id: string | null
+	image_url?: string
+	characterNotes?: string
+}
+
+export interface CharacterSkill {
+	id: string
+	character_id: string
+	base_skill_id: string
+	name_override?: string
+  notes?: string
+
+  created_at: string
+}
+
+export interface CharacterSkillModule {
+  id: string
+  character_skill_id: string
+
+  module_id: string
+
+  position: number
+  sp_cost: number
+
+  module_restriction_id?: string
+}
+
+export interface CharacterSkillRestriction {
+  id: string
+  character_skill_id: string
+  restriction_id: string
+}
+
+export interface CharacterModule {
+	id: string
+	character_id: string
+	module_id: string
+	source: "catalog" | "item" | "custom"
+	source_id?: string
+}
+
+export interface CharacterItem {
+	id: string
+	character_id: string
+	item_id: string
+
+	quantity: number
+	equipped: boolean
+}
+
+export interface CharacterJob {
+	id: string
+	character_id: string
+	job_id: string
+}
+
+export interface CharacterPerk {
+	id: string
+	character_id: string
+	perk_id: string
+}
+
+export interface CharacterArchetype {
+	id: string
+	character_id: string
+	archetype_id: string
+}
+
