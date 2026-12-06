@@ -5,7 +5,8 @@
   align-items: center;
   justify-content: center;
   padding: 2rem;
-  background-color: #0a121f; /* darker space background */
+  position: relative;
+  z-index: 1;
 }
 
 .landing-title {
@@ -29,7 +30,7 @@
 }
 
 .landing-card {
-  background: linear-gradient(135deg, #112435 0%, #1a2f4a 100%);
+  background: linear-gradient(135deg, #112435 0%, #1a2f4a);
   border: 2px solid transparent;
   border-radius: 16px;
   padding: 2rem 1.5rem;
@@ -76,3 +77,4 @@
   color: #9ab4e6;
   margin: 0;
 }
+

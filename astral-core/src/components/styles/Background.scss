@@ -1,0 +1,62 @@
+.background {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+
+  .stars,
+  .twinkling,
+  .clouds {
+    position: absolute;
+    inset: 0;
+    background-repeat: repeat;
+    background-position: top center;
+  }
+
+  .stars {
+    background-color: #000;
+    background-image: url('../../assets/stars.png');
+  }
+
+  .twinkling {
+    background-image: url('../../assets/twinkling.png');
+    animation: move-twink-back 1200s linear infinite;
+  }
+
+  .clouds {
+    background-image: url('../../assets/clouds.png');
+    animation: move-clouds-back 1000s linear infinite;
+  }
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+
+    background:
+      repeating-linear-gradient(
+        0deg,
+        rgba(0, 0, 0, 0.10) 0px,
+        rgba(0, 0, 0, 0.10) 1px,
+        transparent 1px,
+        transparent 4px
+      ),
+      radial-gradient(
+        ellipse at center,
+        rgba(70, 150, 255, 0.08) 0%,
+        rgba(20, 70, 180, 0.22) 100%
+      );
+  }
+}
+
+@keyframes move-twink-back {
+  from { background-position: 0 0; }
+  to   { background-position: -10000px 5000px; }
+}
+
+@keyframes move-clouds-back {
+  from { background-position: 0 0; }
+  to   { background-position: 10000px 0; }
+}

@@ -1,4 +1,4 @@
-import './styles/Landig.scss'
+import './styles/Landing.scss'
 
 const cards = [
   {
@@ -37,7 +37,7 @@ export default function Landing() {
   return (
     <main className="landing-page">
       <h1 className="landing-title">Astral Core</h1>
-      <p className="landing-subtitle">Choose your path</p>
+      <p className="landing-subtitle"></p>
       <div className="landing-grid">
         {cards.map((card) => (
           <button

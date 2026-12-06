@@ -1,6 +1,7 @@
+import type { Alignable } from "../core/Alignment"
 import type { BaseContent } from "../core/Content"
 
-export interface Character extends BaseContent {
+export interface Character extends BaseContent, Alignable {
 	user_id: string | null
 	image_url?: string
 	characterNotes?: string

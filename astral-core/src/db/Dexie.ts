@@ -90,7 +90,7 @@ export class AstralDB extends Dexie {
       /* =========================
          CHARACTER CORE
       ========================= */
-      characters: "id, user_id, updated_at",
+      characters: "id, user_id, *alignments, updated_at",
       character_stats: "character_id, updated_at",
       character_secondary_stats: "character_id, updated_at",
 
@@ -133,7 +133,7 @@ export class AstralDB extends Dexie {
       /* =========================
          CATALOG
       ========================= */
-      catalogs: "id, updated_at",
+      catalogs: "id, *alignments, updated_at",
       catalog_entries: "id, catalog_id, updated_at",
 
       /* =========================
