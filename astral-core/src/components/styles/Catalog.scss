@@ -1,0 +1,77 @@
+.catalog-page {
+  min-height: 80vh;
+  padding: 3rem 2rem 4rem;
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2.5rem;
+}
+
+.catalog-header {
+  text-align: center;
+  max-width: 700px;
+}
+
+.catalog-title {
+  font-size: 2.5rem;
+  color: #7aa2f7;
+  margin: 0 0 0.5rem;
+}
+
+.catalog-subtitle {
+  font-size: 1.1rem;
+  color: #9ab4e6;
+  margin: 0;
+}
+
+.catalog-featured,
+.catalog-grid-section {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+}
+
+
+
+
+
+
+.catalog-placeholder {
+  min-height: 80vh;
+  padding: 3rem 2rem;
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  color: #e0e8ff;
+  text-align: center;
+
+  h1 {
+    font-size: 2rem;
+    color: #7aa2f7;
+    margin: 0;
+  }
+
+  p {
+    color: #9ab4e6;
+    margin: 0;
+  }
+}
+
+.catalog-placeholder-back {
+  position: absolute;
+  top: 1.5rem;
+  left: 1.5rem;
+  color: #9ab4e6;
+  text-decoration: none;
+  font-size: 0.9rem;
+
+  &:hover {
+    color: #7aa2f7;
+  }
+}

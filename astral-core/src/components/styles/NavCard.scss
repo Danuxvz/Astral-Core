@@ -1,0 +1,76 @@
+.nav-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 2rem 1.5rem;
+  background: linear-gradient(135deg, #112435 0%, #1a2f4a);
+  border: 2px solid transparent;
+  border-radius: 16px;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  position: relative;
+  overflow: hidden;
+  color: inherit;
+  text-decoration: none;
+  font-family: inherit;
+
+  &::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 4px;
+    background-color: var(--card-color);
+    transition: all 0.3s ease;
+  }
+
+  &:hover:not(:disabled) {
+    transform: translateY(-4px);
+    box-shadow: 0 8px 25px rgba(0, 0, 0, 0.4);
+    border-color: var(--card-color);
+    color: inherit;
+    text-decoration: none;
+  }
+
+  &:focus-visible {
+    outline: 2px solid #7aa2f7;
+    outline-offset: 2px;
+  }
+
+  &--featured {
+    padding: 3rem 2rem;
+    background: linear-gradient(135deg, #1a1f3a 0%, #2a1a3a 100%);
+
+    .nav-card-title {
+      font-size: 2rem;
+    }
+    .nav-card-description {
+      font-size: 1.05rem;
+    }
+  }
+
+  &--disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+}
+
+.nav-card-icon {
+  font-size: 2.8rem;
+  line-height: 1;
+  margin-bottom: 0.5rem;
+}
+
+.nav-card-title {
+  font-size: 1.4rem;
+  color: #e0e8ff;
+  margin: 0.5rem 0 0.3rem;
+}
+
+.nav-card-description {
+  font-size: 0.9rem;
+  color: #9ab4e6;
+  margin: 0;
+}

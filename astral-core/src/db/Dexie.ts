@@ -24,7 +24,9 @@ import type {
   ContentReport,
   LocalContent,
   SyncQueueItem,
-  Catalog
+  Catalog,
+  Tag,
+  WikiPage,
 } from "../types/Types"
 
 /* ============================
@@ -77,6 +79,12 @@ export class AstralDB extends Dexie {
   // =========================
   catalogs!: Table<Catalog>
   catalog_entries!: Table<any>
+
+  // =========================
+  // TAGS & WIKI
+  // =========================
+  tag!: Table<Tag, string>
+  wiki_pages!: Table<WikiPage, string>
 
   // =========================
   // SYNC
@@ -137,9 +145,15 @@ export class AstralDB extends Dexie {
       catalog_entries: "id, catalog_id, updated_at",
 
       /* =========================
+         TAGS & WIKI
+      ========================= */
+      tag: "id, slug, category",
+      wiki_pages: "slug, id",
+
+      /* =========================
          SYNC
       ========================= */
-      sync_queue: "id, table, entity_id, action, created_at"
+      sync_queue: "id, table, entity_id, action, created_at",
     })
   }
 }

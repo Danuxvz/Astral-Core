@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
-import { supabase } from '../db/Supabase'
-import './styles/Header.scss'
+import { supabase } from '../../db/Supabase'
+import '../styles/Header.scss'
 
 interface HeaderProps {
   pageTitle?: string

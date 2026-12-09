@@ -1,0 +1,38 @@
+.hover-popup {
+  position: fixed;
+  z-index: 9999;
+  padding: 0.65rem 0.85rem;
+  background: rgba(15, 25, 45, 0.98);
+  color: #e0e8ff;
+  border: 1px solid #3b5998;
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+  font-size: 0.85rem;
+  line-height: 1.45;
+  pointer-events: none;          /* tooltip, not a menu */
+  backdrop-filter: blur(4px);
+  animation: hover-popup-fade 0.12s ease-out;
+}
+
+@keyframes hover-popup-fade {
+  from { opacity: 0; transform: translateY(2px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.tag-tooltip-title {
+  font-weight: 700;
+  color: #7aa2f7;
+  margin-bottom: 0.3rem;
+  font-size: 0.9rem;
+}
+
+.tag-tooltip-body {
+  color: #c0d0f0;
+}
+
+.tag-tooltip-hint {
+  margin-top: 0.45rem;
+  font-size: 0.72rem;
+  color: #6b7fa8;
+  font-style: italic;
+}

@@ -1,0 +1,88 @@
+.tag-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  vertical-align: middle;
+  line-height: 1;
+}
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.14rem 0.55rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  border-radius: 0.4rem;
+
+  background: var(--tag-bg, #3b82f6);
+  color: var(--tag-fg, #ffffff);
+  border: 1px solid var(--tag-border, rgba(255, 255, 255, 0.18));
+
+  cursor: pointer;
+  user-select: none;
+  white-space: nowrap;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+  transition:
+    filter 0.15s ease,
+    transform 0.15s ease,
+    box-shadow 0.15s ease;
+
+  &:hover {
+    filter: brightness(1.12);
+    transform: translateY(-1px);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+  }
+  &:active { transform: translateY(0); }
+  &:focus-visible {
+    outline: 2px solid #7aa2f7;
+    outline-offset: 2px;
+  }
+
+  &--with-icon {
+    padding-left: 0.45rem;
+  }
+}
+
+.tag-icon {
+  width: 0.95em;
+  height: 0.95em;
+  margin-right: 0.3rem;
+  flex-shrink: 0;
+  color: var(--tag-fg, #ffffff);
+}
+
+.tag-label {
+  display: inline-flex;
+  align-items: center;
+}
+
+.tag-value {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.12rem 0.45rem;
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 0.74rem;
+  font-weight: 500;
+  background: rgba(255, 255, 255, 0.08);
+  color: #c0d0f0;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 0.4rem;
+  white-space: nowrap;
+  user-select: none;
+}
+
+/* ---- Tooltip contents (specific to Tag, so kept here) ---- */
+.tag-tooltip-title {
+  font-weight: 700;
+  color: #7aa2f7;
+  margin-bottom: 0.3rem;
+  font-size: 0.9rem;
+}
+.tag-tooltip-body { color: #c0d0f0; }
+.tag-tooltip-hint {
+  margin-top: 0.45rem;
+  font-size: 0.72rem;
+  color: #6b7fa8;
+  font-style: italic;
+}

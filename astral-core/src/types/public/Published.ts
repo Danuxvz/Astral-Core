@@ -1,4 +1,4 @@
-import type { ContentType } from "../Types"
+import type { ContentType } from "../core/Content"
 
 export type ContentStatus =
   | "active"
@@ -18,11 +18,8 @@ export interface PublishedMeta {
 
 export type PublicContent<T> = T & PublishedMeta
 
-
-
 export interface ContentInteractionBase {
   id: string
-
   user_id: string
 
   entity_type: ContentType | "character"
@@ -36,13 +33,13 @@ export interface ContentVote extends ContentInteractionBase {
 }
 
 export interface ContentReport extends ContentInteractionBase {
-  reason:  | "spam"
-  | "inappropriate"
-  | "copyright"
-  | "abuse"
-  | "other"
+  reason:
+    | "spam"
+    | "inappropriate"
+    | "copyright"
+    | "abuse"
+    | "other"
   comment?: string
-
   status?: "pending" | "reviewed" | "dismissed"
 }
 
