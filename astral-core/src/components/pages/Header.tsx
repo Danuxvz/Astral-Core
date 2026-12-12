@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { supabase } from '../../db/Supabase'
 import '../styles/Header.scss'
 
@@ -41,7 +42,7 @@ export default function Header({ pageTitle }: HeaderProps) {
   return (
     <header className="app-header">
       <div className="header-left">
-        <span className="app-logo">Astral Core</span>
+        <Link to="/" className="app-logo">Astral Core</Link>
         {pageTitle && <span className="page-title"> / {pageTitle}</span>}
       </div>
       <div className="header-right">

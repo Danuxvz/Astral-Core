@@ -4,6 +4,7 @@ import Background from "./components/Background"
 import Header from "./components/pages/Header"
 import Landing from "./components/pages/Landing/Landing"
 import CatalogPage from "./components/pages/Catalog/Catalog"
+import ModulesCatalog from "./components/pages/Catalog/modules/ModulesCatalog"
 import CatalogPlaceholder from "./components/pages/Catalog/pages/CatalogPlaceholder"
 import ComingSoon from "./components/pages/ComingSoon"
 import TagTest from "./components/dev/TagTest"
@@ -137,6 +138,7 @@ function Shell() {
         <Route path="/" element={<Landing />} />
 
         <Route path="/catalogs" element={<CatalogPage />} />
+        <Route path="/catalogs/modules" element={<ModulesCatalog />} />
         <Route path="/catalogs/:category" element={<CatalogPlaceholder />} />
 
         <Route path="/characters" element={<ComingSoon title="Character Manager" />} />

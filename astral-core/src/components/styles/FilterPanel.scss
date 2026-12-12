@@ -1,0 +1,167 @@
+.filter-panel {
+  border-bottom: 1px solid #1f3a5f;
+  background: rgba(11, 26, 47, 0.6);
+  flex-shrink: 0;
+}
+
+.filter-panel-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  background: #1f3a5f;
+  color: #c0d0f0;
+  border: 1px solid #3b5998;
+  border-radius: 6px;
+  padding: 0.45rem 0.85rem;
+  cursor: pointer;
+  font-size: 0.85rem;
+  margin: 0.6rem 0.75rem;
+  transition: background 0.15s;
+
+  &:hover {
+    background: #2b4f8a;
+  }
+
+  &.is-open {
+    background: #2b4f8a;
+    color: #ffffff;
+    border-color: #7aa2f7;
+  }
+}
+
+.filter-panel-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  background: #7aa2f7;
+  color: #0b1a2f;
+  border-radius: 9px;
+}
+
+.filter-panel-body {
+  padding: 0 0.75rem 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  max-height: 50vh;
+  overflow-y: auto;
+}
+
+.filter-panel-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.filter-panel-label {
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #9ab4e6;
+}
+
+.filter-panel-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+/* Horizontal scroll container for tag-layout filters */
+.filter-panel-tags-scroll {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 0.4rem;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 2px 2px 0.5rem 2px;
+  scrollbar-width: thin;
+  scrollbar-color: #2b4f8a transparent;
+
+  &::-webkit-scrollbar {
+    height: 6px;
+  }
+  &::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  &::-webkit-scrollbar-thumb {
+    background: #2b4f8a;
+    border-radius: 3px;
+  }
+  &::-webkit-scrollbar-thumb:hover {
+    background: #3b5998;
+  }
+}
+
+.filter-chip {
+  background: transparent;
+  color: #9ab4e6;
+  border: 1px solid #2b4f8a;
+  border-radius: 999px;
+  padding: 0.2rem 0.65rem;
+  font-size: 0.78rem;
+  cursor: pointer;
+  transition: all 0.15s;
+
+  &:hover {
+    border-color: #4a6fa5;
+    color: #d0dcff;
+  }
+
+  &.is-active {
+    background: #7aa2f7;
+    border-color: #7aa2f7;
+    color: #0b1a2f;
+    font-weight: 600;
+  }
+}
+
+/* Tag-layout chip: strip default chip styling, let the <Tag> shine */
+.filter-chip.filter-chip--tag {
+  padding: 0;
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  line-height: 1;
+  flex-shrink: 0;
+
+  &:hover {
+    background: transparent;
+    border: none;
+    color: inherit;
+  }
+
+  &.is-active {
+    background: transparent;
+    border: none;
+    color: inherit;
+    font-weight: inherit;
+    box-shadow: 0 0 0 2px #7aa2f7;
+    border-radius: 6px;
+  }
+}
+
+/* Dim inactive tags when at least one is active in the group */
+.filter-panel-tags-scroll.has-active .filter-chip--tag:not(.is-active) {
+  opacity: 0.45;
+}
+
+.filter-panel-clear {
+  align-self: flex-start;
+  background: transparent;
+  border: none;
+  color: #9ab4e6;
+  font-size: 0.8rem;
+  cursor: pointer;
+  text-decoration: underline;
+  padding: 0;
+
+  &:hover {
+    color: #7aa2f7;
+  }
+}

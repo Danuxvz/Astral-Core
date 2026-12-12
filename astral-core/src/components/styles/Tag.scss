@@ -1,11 +1,3 @@
-.tag-group {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3rem;
-  vertical-align: middle;
-  line-height: 1;
-}
-
 .tag {
   display: inline-flex;
   align-items: center;
@@ -33,7 +25,9 @@
     transform: translateY(-1px);
     box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
   }
-  &:active { transform: translateY(0); }
+  &:active {
+    transform: translateY(0);
+  }
   &:focus-visible {
     outline: 2px solid #7aa2f7;
     outline-offset: 2px;
@@ -41,6 +35,19 @@
 
   &--with-icon {
     padding-left: 0.45rem;
+  }
+
+  &--static {
+    cursor: default;
+
+    &:hover {
+      filter: none;
+      transform: none;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+    }
+    &:active {
+      transform: none;
+    }
   }
 }
 
@@ -57,29 +64,28 @@
   align-items: center;
 }
 
+/* Value sits INSIDE the pill, separated by a subtle bar */
 .tag-value {
-  display: inline-flex;
-  align-items: center;
-  padding: 0.12rem 0.45rem;
+  margin-left: 0.35rem;
+  padding-left: 0.4rem;
+  border-left: 1px solid rgba(255, 255, 255, 0.25);
   font-family: "JetBrains Mono", ui-monospace, monospace;
-  font-size: 0.74rem;
+  font-size: 0.72rem;
   font-weight: 500;
-  background: rgba(255, 255, 255, 0.08);
-  color: #c0d0f0;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 0.4rem;
   white-space: nowrap;
   user-select: none;
+  opacity: 0.95;
 }
 
-/* ---- Tooltip contents (specific to Tag, so kept here) ---- */
 .tag-tooltip-title {
   font-weight: 700;
   color: #7aa2f7;
   margin-bottom: 0.3rem;
   font-size: 0.9rem;
 }
-.tag-tooltip-body { color: #c0d0f0; }
+.tag-tooltip-body {
+  color: #c0d0f0;
+}
 .tag-tooltip-hint {
   margin-top: 0.45rem;
   font-size: 0.72rem;

@@ -22,6 +22,17 @@
   font-weight: bold;
   color: #7aa2f7;
   letter-spacing: 0.5px;
+  text-decoration: none;
+  transition: color 0.15s ease;
+
+  &:visited {
+    color: #7aa2f7;
+  }
+
+  &:hover {
+    color: #9ab4e6;
+    text-decoration: none;
+  }
 }
 
 .page-title {

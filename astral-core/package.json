@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.99.3",
+    "@tanstack/react-virtual": "^3.14.34",
     "bootstrap": "^5.3.8",
     "dexie": "^4.3.0",
     "react": "^19.2.4",
@@ -37,5 +38,8 @@
     "typescript": "~5.9.3",
     "typescript-eslint": "^8.57.0",
     "vite": "^8.0.1"
+  },
+  "allowScripts": {
+    "@parcel/watcher@2.6.0": true
   }
 }

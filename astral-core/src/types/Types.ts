@@ -14,3 +14,7 @@ export * from "./local/Sync"
 export * from "./public/Published"
 export * from "./public/Catalog"
 export * from "./public/Tag"
+
+export * from "./ui/Filters"
+export * from "./ui/ItemList"
+export * from "./ui/CatalogBrowser"

@@ -1,0 +1,12 @@
+.tier-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: #7aa2f7;
+  flex-shrink: 0;
+  line-height: 1;
+
+  svg {
+    display: block;
+  }
+}

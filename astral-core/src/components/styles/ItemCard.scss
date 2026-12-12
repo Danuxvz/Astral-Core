@@ -1,0 +1,79 @@
+.module-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  width: 100%;
+  padding: 0.35rem 0.6rem;
+  border-radius: 8px;
+  border: 1px solid #2b4f8a;
+  background: #1f3a5f;
+  text-align: left;
+  cursor: pointer;
+  font-family: inherit;
+  color: inherit;
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+
+  &:hover {
+    background: #2b4f8a;
+    border-color: #3b5998;
+  }
+
+  &:focus-visible {
+    outline: 2px solid #7aa2f7;
+    outline-offset: 2px;
+  }
+
+  &.is-selected {
+    background: #2b4f8a;
+    border-color: #7aa2f7;
+    box-shadow: 0 0 0 1px rgba(122, 162, 247, 0.4);
+  }
+}
+
+.module-card-top {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 0;
+  line-height: 1;
+}
+
+.module-card-name {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #e0e8ff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+  flex-shrink: 1;
+}
+
+.module-card-constellation {
+  margin-left: auto;
+  font-size: 0.7rem;
+  color: #9ab4e6;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex-shrink: 0;
+  max-width: 42%;
+  text-align: right;
+}
+
+.module-card-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  align-items: center;
+  min-height: 0;
+}
+
+.module-card-tags-more {
+  font-size: 0.7rem;
+  color: #6b7fa8;
+  padding: 0 0.35rem;
+}
