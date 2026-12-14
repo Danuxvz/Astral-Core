@@ -3,6 +3,7 @@ import type { SkillWithModules } from "../../../../types/Types"
 import SlotGrid from "../../../ui/SlotGrid"
 import SlotListView from "../../../ui/SlotListView"
 import RichText from "../../../ui/RichText"
+import BatteryIcon from "../../../ui/BatteryIcon"
 import { useSkillRestrictionStore } from "../../../../db/store/SkillRestrictionStore"
 import "../../../styles/DetailPanel.scss"
 
@@ -28,16 +29,19 @@ export default function SkillDetailView({ item }: SkillDetailViewProps) {
       <header className="module-detail-header">
         <h2 className="module-detail-name">{item.name}</h2>
 
-        <div className="skill-detail-costs">
-          <span className="skill-detail-cost-pill">{item.spCost} SP</span>
-          {item.epCost > 0 && (
-            <span className="skill-detail-cost-pill">{item.epCost} EP</span>
-          )}
-        </div>
-
-        <span className="module-detail-constellation">
+        <span className="skill-detail-stats">
           {item.stat_a.toUpperCase()} + {item.stat_b.toUpperCase()}
         </span>
+
+        <div className="skill-detail-costs">
+          <span className="skill-detail-sp">{item.spCost} SP</span>
+          {item.epCost > 0 && (
+            <span className="skill-detail-ep">
+              <BatteryIcon size={14} />
+              {item.epCost} EP
+            </span>
+          )}
+        </div>
       </header>
 
       <section className="skill-detail-slots">

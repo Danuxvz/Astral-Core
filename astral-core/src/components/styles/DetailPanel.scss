@@ -95,22 +95,46 @@
   }
 }
 
-.skill-detail-costs {
-  display: inline-flex;
-  gap: 0.35rem;
+.skill-detail-stats {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: #7aa2f7;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
 }
 
-.skill-detail-cost-pill {
+.skill-detail-costs {
   display: inline-flex;
   align-items: center;
+  gap: 0.4rem;
+  margin-left: auto;
+}
+
+.skill-detail-sp {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #9ab4e6;
+  white-space: nowrap;
+}
+
+.skill-detail-ep {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
   padding: 0.15rem 0.5rem;
   font-size: 0.75rem;
   font-weight: 700;
-  color: #ffffff;
-  background: #991b1b;
+  color: #22d3ee;
+  background: rgba(8, 145, 178, 0.18);
+  border: 1px solid #0891b2;
   border-radius: 6px;
-}
+  white-space: nowrap;
 
+  svg {
+    display: block;
+    color: #22d3ee;
+  }
+}
 .skill-detail-slots {
   display: flex;
   flex-direction: column;
@@ -203,7 +227,6 @@
   font-size: 0.75rem;
   font-weight: 700;
   color: #ffffff;
-  background: #991b1b;
   padding: 0.1rem 0.45rem;
   border-radius: 4px;
 }

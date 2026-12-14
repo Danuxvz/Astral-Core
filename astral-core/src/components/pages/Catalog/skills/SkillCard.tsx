@@ -1,5 +1,6 @@
 import type { ItemCardProps, SkillWithModules } from "../../../../types/Types"
 import SlotGrid from "../../../ui/SlotGrid"
+import BatteryIcon from "../../../ui/BatteryIcon"
 import "../../../styles/ItemCard.scss"
 
 export default function SkillCard({
@@ -24,7 +25,15 @@ export default function SkillCard({
         {item.isDraft && (
           <span className="skill-card-draft-badge">draft</span>
         )}
-        <span className="skill-card-sp">{item.spCost} SP</span>
+        <span className="skill-card-costs">
+          <span className="skill-card-sp">{item.spCost} SP</span>
+          {item.epCost > 0 && (
+            <span className="skill-card-ep">
+              <BatteryIcon size={11} />
+              {item.epCost}
+            </span>
+          )}
+        </span>
       </div>
 
       <div className="skill-card-slots">
@@ -32,7 +41,12 @@ export default function SkillCard({
       </div>
 
       <div className="skill-card-meta">
-        {filledCount} / {item.slots} slots
+        <span className="skill-card-stats">
+          {item.stat_a.toUpperCase()} + {item.stat_b.toUpperCase()}
+        </span>
+        <span className="skill-card-slot-count">
+          {filledCount} / {item.slots}
+        </span>
       </div>
     </button>
   )
