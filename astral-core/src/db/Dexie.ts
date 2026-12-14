@@ -14,6 +14,7 @@ import type {
   StatModifier,
   Module,
   Skill,
+  SkillRestrictionDef,
   Perk,
   Item,
   Job,
@@ -27,22 +28,15 @@ import type {
   Catalog,
   Tag,
   WikiPage,
+  AstralCore,
+  DraftRecord,
 } from "../types/Types"
 
-/* ============================
-   DATABASE
-============================ */
 export class AstralDB extends Dexie {
-  // =========================
-  // CHARACTER CORE
-  // =========================
   characters!: Table<LocalContent<Character>>
   character_stats!: Table<LocalContent<CharacterStats>>
   character_secondary_stats!: Table<LocalContent<CharacterSecondaryStats>>
 
-  // =========================
-  // CHARACTER INSTANCES
-  // =========================
   character_skills!: Table<LocalContent<CharacterSkill>>
   character_skill_modules!: Table<LocalContent<CharacterSkillModule>>
   character_skill_restrictions!: Table<LocalContent<CharacterSkillRestriction>>
@@ -55,9 +49,6 @@ export class AstralDB extends Dexie {
 
   stat_modifiers!: Table<LocalContent<StatModifier>>
 
-  // =========================
-  // GLOBAL CONTENT (USER-CREATED + SYNCED)
-  // =========================
   modules!: Table<LocalContent<Module>>
   skills!: Table<LocalContent<Skill>>
   perks!: Table<LocalContent<Perk>>
@@ -66,45 +57,31 @@ export class AstralDB extends Dexie {
 
   skill_modules!: Table<LocalContent<SkillModule>>
   skill_restrictions!: Table<LocalContent<SkillRestriction>>
+  skill_restriction_defs!: Table<SkillRestrictionDef, string>
 
-  // =========================
-  // SOCIAL
-  // =========================
   content_votes!: Table<ContentVote>
   content_bookmarks!: Table<ContentBookmark>
   content_reports!: Table<ContentReport>
 
-  // =========================
-  // CATALOG SYSTEM
-  // =========================
   catalogs!: Table<Catalog>
   catalog_entries!: Table<any>
+  astral_cores!: Table<AstralCore, string>
 
-  // =========================
-  // TAGS & WIKI
-  // =========================
   tag!: Table<Tag, string>
   wiki_pages!: Table<WikiPage, string>
 
-  // =========================
-  // SYNC
-  // =========================
   sync_queue!: Table<SyncQueueItem>
+
+  drafts!: Table<DraftRecord, string>
 
   constructor() {
     super("AstralCoreDB")
 
     this.version(1).stores({
-      /* =========================
-         CHARACTER CORE
-      ========================= */
       characters: "id, user_id, *alignments, updated_at",
       character_stats: "character_id, updated_at",
       character_secondary_stats: "character_id, updated_at",
 
-      /* =========================
-         CHARACTER INSTANCES
-      ========================= */
       character_skills: "id, character_id, base_skill_id, updated_at",
       character_skill_modules:
         "id, character_skill_id, module_id, position, updated_at",
@@ -119,9 +96,6 @@ export class AstralDB extends Dexie {
 
       stat_modifiers: "id, character_id, source_id, stat, updated_at",
 
-      /* =========================
-         GLOBAL CONTENT
-      ========================= */
       modules: "id, updated_at",
       skills: "id, updated_at",
       perks: "id, updated_at",
@@ -130,30 +104,22 @@ export class AstralDB extends Dexie {
 
       skill_modules: "id, skill_id, module_id, updated_at",
       skill_restrictions: "skill_id, restriction_id, updated_at",
+      skill_restriction_defs: "id, sort_order, updated_at",
 
-      /* =========================
-         SOCIAL
-      ========================= */
       content_votes: "id, entity_type, entity_id",
       content_bookmarks: "id, entity_type, entity_id",
       content_reports: "id, entity_type, entity_id",
 
-      /* =========================
-         CATALOG
-      ========================= */
       catalogs: "id, *alignments, updated_at",
       catalog_entries: "id, catalog_id, updated_at",
+      astral_cores: "id, catalog_id, updated_at",
 
-      /* =========================
-         TAGS & WIKI
-      ========================= */
       tag: "id, slug, category",
       wiki_pages: "slug, id",
 
-      /* =========================
-         SYNC
-      ========================= */
       sync_queue: "id, table, entity_id, action, created_at",
+
+      drafts: "id, type, user_id, [type+user_id], updated_at",
     })
   }
 }

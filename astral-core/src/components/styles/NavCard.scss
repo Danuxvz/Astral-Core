@@ -74,3 +74,20 @@
   color: #9ab4e6;
   margin: 0;
 }
+
+.nav-card-badge {
+  position: absolute;
+  top: 0.7rem;
+  right: 0.7rem;
+  padding: 0.15rem 0.55rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: #7aa2f7;
+  background: rgba(122, 162, 247, 0.15);
+  border: 1px solid rgba(122, 162, 247, 0.45);
+  border-radius: 999px;
+  line-height: 1.2;
+  pointer-events: none;
+  z-index: 1;
+}

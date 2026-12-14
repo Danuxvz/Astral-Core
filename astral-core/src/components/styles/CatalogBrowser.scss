@@ -1,15 +1,16 @@
 .catalog-browser {
   padding: 2rem 2rem 3rem;
+  box-sizing: border-box;
   position: relative;
   z-index: 1;
   display: flex;
   flex-direction: column;
   gap: 1.25rem;
-  min-height: 100vh;
 }
 
 .catalog-browser-header {
   text-align: center;
+  flex-shrink: 0;
 
   h1 {
     font-size: 2.25rem;
@@ -27,11 +28,9 @@
 .catalog-browser-layout {
   display: grid;
   grid-template-columns: 400px minmax(0, 1fr);
+  grid-template-rows: 1fr;
   gap: 1.25rem;
-  flex: 1;
-  min-height: 0;
-  height: calc(100vh - 220px);
-  min-height: 500px;
+  height: calc(100vh - 106px);
 }
 
 .catalog-browser-left,
@@ -52,9 +51,32 @@
 @media (max-width: 900px) {
   .catalog-browser-layout {
     grid-template-columns: 1fr;
+    grid-template-rows: auto;
     height: auto;
   }
   .catalog-browser-left {
     max-height: 60vh;
+  }
+  .catalog-browser-right {
+    max-height: 60vh;
+  }
+}
+
+.studio-add-btn {
+  display: block;
+  width: calc(100% - 1.5rem);
+  margin: 0.5rem 0.75rem 0;
+  padding: 0.5rem 0.75rem;
+  background: #c0392b;
+  color: #ffffff;
+  border: 1px solid #e35a45;
+  border-radius: 6px;
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s ease;
+
+  &:hover {
+    background: #a8281c;
   }
 }

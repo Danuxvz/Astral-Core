@@ -17,6 +17,20 @@ interface DerivedTag {
   value?: ReactNode
 }
 
+/**
+ * Subheader tag list — auto-derived from the module's typed fields.
+ *
+ *   range:   [range_type │ value]       [...restrictions]
+ *            e.g. [Projectile │ 10]
+ *   effect:  [element] [duration]       [...restrictions]
+ *            e.g. [Fire] [Scene]        ← duration is its OWN tag
+ *   special: [special_category] [timing] [...restrictions]
+ *            e.g. [Special] [Skill Timing]
+ *
+ * Rule: duration is never a value chip on the element tag. Each duration
+ * value (`instant`, `scene`, `turn`, `indefinite`) is a tag in its own
+ * right, with category `duration`.
+ */
 function deriveSubheaderTags(
   module: Module,
   tagsBySlug: Record<string, TagModel>
@@ -25,35 +39,31 @@ function deriveSubheaderTags(
 
   if (module.module_type === "range") {
     if (module.range_type) {
-      out.push({ slug: module.range_type })
+      out.push({ slug: module.range_type, value: module.range_value })
     }
-    out.push({
-      slug: "range_category",
-      value: module.range_value,
-    })
   } else if (module.module_type === "effect") {
     if (module.element) {
       out.push({ slug: module.element })
     }
     if (module.duration) {
-      out.push({ slug: "duration", value: module.duration })
-    }
-    if (!module.element && !module.duration) {
-      out.push({ slug: "effect_category" })
+      out.push({ slug: module.duration })
     }
   } else if (module.module_type === "special") {
+    out.push({ slug: "special_category" })
     if (module.timing) {
       out.push({ slug: module.timing })
     }
-    out.push({ slug: "special_category" })
   }
 
-  // Skip slugs already represented in the type-specific tags above.
+  // Skip slugs already emitted above so the tail pass (restrictions)
+  // doesn't duplicate them. Note: `module.duration` is the slug itself
+  // (e.g. "scene"), not the literal string "duration".
   const skip = new Set<string | undefined>([
     `${module.module_type}_category`,
     module.range_type,
     module.timing,
     module.element,
+    module.duration,
     "duration",
   ])
 

@@ -1,0 +1,104 @@
+.slot-cell {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 6px;
+  border: 1px solid #2b4f8a;
+  background: #1f3a5f;
+  color: #e0e8ff;
+  position: relative;
+  flex-shrink: 0;
+
+  &--empty {
+    background: rgba(15, 25, 45, 0.6);
+    border-style: dashed;
+    color: #6b7fa8;
+  }
+
+  &--editable {
+    cursor: pointer;
+
+    &:hover {
+      border-color: #7aa2f7;
+      background: #2b4f8a;
+    }
+  }
+
+  &--editable.slot-cell--filled {
+    cursor: grab;
+
+    &:active {
+      cursor: grabbing;
+    }
+  }
+}
+
+.slot-cell-add {
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: #7aa2f7;
+  line-height: 1;
+}
+
+.slot-cell-empty-mark {
+  font-size: 1.1rem;
+  color: #6b7fa8;
+}
+
+.slot-cell-remove {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #991b1b;
+  color: #ffffff;
+  border: 1px solid #4a1a1a;
+  font-size: 0.7rem;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0;
+  display: none;
+  align-items: center;
+  justify-content: center;
+
+  .slot-cell:hover & {
+    display: flex;
+  }
+}
+
+.slot-module-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.slot-module-preview-header {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding-bottom: 0.3rem;
+  border-bottom: 1px solid #3b5998;
+}
+
+.slot-module-preview-name {
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: #7aa2f7;
+  flex: 1;
+}
+
+.slot-module-preview-desc {
+  font-size: 0.82rem;
+  color: #c0d0f0;
+  line-height: 1.5;
+}
+
+.slot-module-preview-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}

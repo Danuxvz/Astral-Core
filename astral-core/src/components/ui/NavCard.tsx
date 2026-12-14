@@ -12,6 +12,7 @@ export interface NavCardProps {
   variant?: "default" | "featured"
   disabled?: boolean
   className?: string
+  badge?: ReactNode
 }
 
 export default function NavCard({
@@ -24,6 +25,7 @@ export default function NavCard({
   variant = "default",
   disabled = false,
   className = "",
+  badge,
 }: NavCardProps) {
   const classes = [
     "nav-card",
@@ -38,6 +40,9 @@ export default function NavCard({
 
   const content = (
     <>
+      {badge !== undefined && badge !== null && (
+        <span className="nav-card-badge">{badge}</span>
+      )}
       {icon && <div className="nav-card-icon">{icon}</div>}
       <h2 className="nav-card-title">{title}</h2>
       <p className="nav-card-description">{description}</p>

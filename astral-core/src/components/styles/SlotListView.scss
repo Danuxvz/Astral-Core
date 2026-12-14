@@ -1,0 +1,77 @@
+.slot-list-view {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.slot-list-node {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.slot-list-row {
+  display: flex;
+  gap: 0.6rem;
+  padding: 0.55rem 0.75rem;
+  border-radius: 8px;
+  border: 1px solid #2b4f8a;
+  background: rgba(15, 25, 45, 0.5);
+
+  &--range {
+    border-color: #e67e22;
+    background: rgba(230, 126, 34, 0.08);
+  }
+
+  &--special {
+    border-color: #8b5cf6;
+    background: rgba(139, 92, 246, 0.08);
+  }
+}
+
+.slot-list-icon {
+  display: flex;
+  align-items: flex-start;
+  flex-shrink: 0;
+}
+
+.slot-list-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  min-width: 0;
+}
+
+.slot-list-title {
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: #e0e8ff;
+}
+
+.slot-list-desc {
+  font-size: 0.82rem;
+  color: #c0d0f0;
+  line-height: 1.5;
+}
+
+.slot-list-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+
+.slot-list-children {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  border-left: 2px solid #2b4f8a;
+  padding-left: 0.75rem;
+  margin-left: 0.5rem;
+}
+
+.slot-list-empty {
+  color: #6b7fa8;
+  font-size: 0.85rem;
+  font-style: italic;
+  padding: 0.5rem 0;
+}

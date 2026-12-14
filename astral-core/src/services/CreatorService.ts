@@ -1,0 +1,58 @@
+import { supabase } from "../db/Supabase"
+import type { Session } from "@supabase/supabase-js"
+import type { DraftContentType } from "../types/Types"
+
+const TABLES: Record<DraftContentType, string> = {
+  module: "modules",
+  skill: "skills",
+  perk: "perks",
+  item: "items",
+  job: "jobs",
+  tag: "tags",
+  astral_core: "astral_cores",
+}
+
+export function isAdminSession(session: Session | null): boolean {
+  return session?.user?.app_metadata?.role === "admin"
+}
+
+export function getCreatorIdentity(session: Session | null): {
+  created_by: string
+  creator_tag: string | null
+} {
+  if (!session) {
+    return { created_by: "anonymous", creator_tag: null }
+  }
+  if (isAdminSession(session)) {
+    return {
+      created_by: "system",
+      creator_tag: session.user.email ?? null,
+    }
+  }
+  return {
+    created_by: session.user.id,
+    creator_tag: session.user.email ?? null,
+  }
+}
+
+export async function fetchContentCounts(
+  identity: string
+): Promise<Record<DraftContentType, number>> {
+  const entries = await Promise.all(
+    (Object.entries(TABLES) as [DraftContentType, string][]).map(
+      async ([type, table]) => {
+        const { count, error } = await supabase
+          .from(table)
+          .select("*", { count: "exact", head: true })
+          .eq("created_by", identity)
+
+        if (error) {
+          console.warn(`Failed to count ${table}:`, error)
+          return [type, 0] as const
+        }
+        return [type, count ?? 0] as const
+      }
+    )
+  )
+  return Object.fromEntries(entries) as Record<DraftContentType, number>
+}

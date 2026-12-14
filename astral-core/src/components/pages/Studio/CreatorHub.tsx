@@ -1,0 +1,59 @@
+import { useEffect } from "react"
+import NavCard from "../../ui/NavCard"
+import NavGrid from "../../ui/NavGrid"
+import { useSession } from "../../../db/useSession"
+import { useCreatorStore } from "../../../db/store/CreatorStore"
+import { CREATOR_NAV } from "./config"
+import "../../styles/Catalog.scss"
+
+export default function CreatorHub() {
+  const { session, loading: sessionLoading } = useSession()
+  const loadUserState = useCreatorStore((s) => s.loadUserState)
+  const reset = useCreatorStore((s) => s.reset)
+  const counts = useCreatorStore((s) => s.counts)
+  const isAuthenticated = useCreatorStore((s) => s.isAuthenticated)
+
+  useEffect(() => {
+    if (!sessionLoading) loadUserState(session)
+  }, [session, sessionLoading, loadUserState])
+
+  // Clean up the store when leaving the hub so stale counts don't linger.
+  useEffect(() => {
+    return () => reset()
+  }, [reset])
+
+  return (
+    <main className="catalog-page">
+      <header className="catalog-header">
+        <h1 className="catalog-title">Creator Studio</h1>
+        <p className="catalog-subtitle">
+          Design and publish your own content for Astral Core.
+        </p>
+      </header>
+
+      {!sessionLoading && !isAuthenticated && (
+        <p className="creator-hub-login-hint">
+          Inicia sesión para crear contenido y ver tus estadísticas.
+        </p>
+      )}
+
+      <section className="catalog-grid-section">
+        <NavGrid columns={3} maxWidth={1000}>
+          {CREATOR_NAV.map((item) => {
+            const count = counts?.[item.type]
+            return (
+              <NavCard
+                key={item.type}
+                title={item.title}
+                description={item.description}
+                color={item.color}
+                href={item.href}
+                badge={count}
+              />
+            )
+          })}
+        </NavGrid>
+      </section>
+    </main>
+  )
+}

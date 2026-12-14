@@ -15,6 +15,7 @@
   display: flex;
   align-items: baseline;
   gap: 0.5rem;
+  min-width: 0;
 }
 
 .app-logo {
@@ -35,10 +36,50 @@
   }
 }
 
-.page-title {
+/* ─── Breadcrumbs ─────────────────────────────────────────── */
+
+.breadcrumbs {
+  display: flex;
+  align-items: baseline;
+  gap: 0.3rem;
   font-size: 1rem;
-  color: #9ab4e6;
+  min-width: 0;
 }
+
+.breadcrumb-separator {
+  color: #6b7fa8;
+  user-select: none;
+}
+
+.page-title-link {
+  color: #9ab4e6;
+  text-decoration: none;
+  transition: color 0.15s ease;
+  white-space: nowrap;
+
+  &:visited {
+    color: #9ab4e6;
+  }
+
+  &:hover {
+    color: #7aa2f7;
+    text-decoration: none;
+  }
+
+  &:focus-visible {
+    outline: 2px solid #7aa2f7;
+    outline-offset: 2px;
+    border-radius: 3px;
+  }
+}
+
+/* Current page — plain text, no link affordance */
+.page-title {
+  color: #9ab4e6;
+  white-space: nowrap;
+}
+
+/* ─── Right side ──────────────────────────────────────────── */
 
 .header-right {
   display: flex;

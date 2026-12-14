@@ -1,0 +1,265 @@
+.skill-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  padding: 1rem;
+  color: #e0e8ff;
+  min-height: 100%;
+}
+
+.skill-editor-header {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid #1f3a5f;
+  flex-wrap: wrap;
+}
+
+.skill-editor-name {
+  flex: 1;
+  min-width: 140px;
+  background: #0b1a2f;
+  border: 1px solid #2b4f8a;
+  border-radius: 6px;
+  padding: 0.5rem 0.75rem;
+  color: #e0e8ff;
+  font-size: 0.95rem;
+  outline: none;
+
+  &::placeholder {
+    color: #6b7fa8;
+  }
+  &:focus {
+    border-color: #7aa2f7;
+  }
+}
+
+.skill-editor-costs {
+  display: inline-flex;
+  gap: 0.35rem;
+}
+
+.skill-editor-cost-pill {
+  padding: 0.2rem 0.55rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #ffffff;
+  border-radius: 6px;
+  white-space: nowrap;
+}
+
+.skill-editor-error {
+  padding: 0.5rem 0.75rem;
+  background: rgba(153, 27, 27, 0.2);
+  border: 1px solid #991b1b;
+  border-radius: 6px;
+  color: #f87171;
+  font-size: 0.8rem;
+}
+
+/* ─── Meta row: stats + restrictions side by side ─────────── */
+
+.skill-editor-meta-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid #1f3a5f;
+}
+
+.skill-editor-stats {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-shrink: 0;
+}
+
+.skill-editor-stat-select {
+  background: #0b1a2f;
+  border: 1px solid #2b4f8a;
+  border-radius: 6px;
+  padding: 0.3rem 0.4rem;
+  color: #e0e8ff;
+  font-size: 0.8rem;
+  font-weight: 600;
+  outline: none;
+  cursor: pointer;
+  min-width: 64px;
+  width: auto;
+
+  &:focus {
+    border-color: #7aa2f7;
+  }
+}
+
+.skill-editor-plus {
+  color: #9ab4e6;
+  font-weight: 700;
+  font-size: 0.85rem;
+}
+
+.skill-editor-restrictions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+}
+
+.skill-editor-restriction {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.25rem 0.5rem;
+  background: rgba(153, 27, 27, 0.2);
+  border: 1px solid #991b1b;
+  border-radius: 6px;
+  font-size: 0.78rem;
+  color: #f87171;
+  font-weight: 600;
+  cursor: help;
+}
+
+.skill-editor-restriction-remove {
+  background: transparent;
+  border: none;
+  color: #f87171;
+  cursor: pointer;
+  font-size: 0.9rem;
+  line-height: 1;
+  padding: 0;
+  margin-left: 0.1rem;
+
+  &:hover {
+    color: #ffffff;
+  }
+}
+
+.skill-editor-restriction-add {
+  font-weight: 400;
+  font-size: 0.75rem;
+  padding: 0.25rem 0.4rem;
+  min-width: 0;
+}
+
+/* ─── Slots section ───────────────────────────────────────── */
+
+.skill-editor-slots-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid #1f3a5f;
+}
+
+.skill-editor-slots-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.skill-editor-row-label {
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #9ab4e6;
+}
+
+.skill-editor-view-toggle {
+  background: transparent;
+  border: 1px solid #2b4f8a;
+  color: #9ab4e6;
+  padding: 0.25rem 0.65rem;
+  border-radius: 6px;
+  font-size: 0.72rem;
+  cursor: pointer;
+
+  &:hover {
+    border-color: #7aa2f7;
+    color: #7aa2f7;
+  }
+}
+
+/* ─── Description ─────────────────────────────────────────── */
+
+.skill-editor-desc-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.skill-editor-textarea {
+  background: #0b1a2f;
+  border: 1px solid #2b4f8a;
+  border-radius: 6px;
+  padding: 0.5rem 0.75rem;
+  color: #e0e8ff;
+  font-family: inherit;
+  font-size: 0.85rem;
+  line-height: 1.5;
+  resize: vertical;
+  min-height: 80px;
+  outline: none;
+
+  &::placeholder {
+    color: #6b7fa8;
+  }
+  &:focus {
+    border-color: #7aa2f7;
+  }
+}
+
+/* ─── Footer with Save ────────────────────────────────────── */
+
+.skill-editor-footer {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 0.5rem;
+  margin-top: auto;
+}
+
+.skill-editor-save {
+  background: #166534;
+  color: #ffffff;
+  border: 1px solid #22c55e;
+  border-radius: 6px;
+  padding: 0.55rem 1.4rem;
+  font-size: 0.9rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s ease;
+
+  &:hover:not(:disabled) {
+    background: #14532d;
+  }
+  &:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+}
+
+/* ─── EP battery chip ────────────────────────────────────── */
+.skill-editor-ep-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.2rem 0.55rem;
+  background: rgba(8, 145, 178, 0.18);
+  border: 1px solid #0891b2;
+  border-radius: 6px;
+  color: #22d3ee;
+  font-size: 0.78rem;
+  font-weight: 700;
+  white-space: nowrap;
+  margin-left: auto;
+
+  svg {
+    display: block;
+    color: #22d3ee;
+  }
+}

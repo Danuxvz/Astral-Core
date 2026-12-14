@@ -4,24 +4,15 @@ import LockIcon from "../../assets/icons/LockIcon"
 import ExclamationIcon from "../../assets/icons/ExclamationIcon"
 
 export interface TagCategoryPreset {
-  /** Pill background color. */
   bg: string
-  /** Pill text + icon color. */
   fg: string
-  /** Pill border color. Use a transparent value to suppress the outline. */
   border: string
-  /** Optional leading icon. Rendered in `fg` color. */
   icon?: ComponentType<SVGProps<SVGSVGElement>>
-  /** Fallback tooltip when the DB tag has no `description`. */
   defaultTooltip?: string
 }
 
-/**
- * Registry of visual categories.
- * `public.tags.category` values must match a key here to receive custom
- * styling. Anything unrecognized falls back to `DEFAULT_TAG_PRESET`.
- */
 export const TAG_CATEGORIES: Record<string, TagCategoryPreset> = {
+  // ── Rule-mechanic categories ──────────────────────────────
   reaction: {
     bg: "#e67e22",
     fg: "#ffffff",
@@ -47,10 +38,63 @@ export const TAG_CATEGORIES: Record<string, TagCategoryPreset> = {
     defaultTooltip:
       "This won't be activated unless the following cost is paid:",
   },
+
+  // ── Module-type categories ────────────────────────────────
+  effect: {
+    bg: "#3b82f6",
+    fg: "#ffffff",
+    border: "rgba(255, 255, 255, 0.18)",
+  },
+  range: {
+    bg: "#e67e22",
+    fg: "#ffffff",
+    border: "rgba(255, 255, 255, 0.2)",
+  },
+  special: {
+    bg: "#8b5cf6",
+    fg: "#ffffff",
+    border: "rgba(255, 255, 255, 0.2)",
+  },
+
+  // ── Duration family ───────────────────────────────────────
+  duration: {
+    bg: "#0891b2",
+    fg: "#ffffff",
+    border: "rgba(255, 255, 255, 0.18)",
+  },
+
+  // ── Perk family ───────────────────────────────────────────
+  // `perk` is the default — used by the `slot_bonus` tag category.
+  perk: {
+    bg: "#3b82f6",
+    fg: "#ffffff",
+    border: "rgba(255, 255, 255, 0.18)",
+  },
+  // Negative origin perks (Agotado, Paria…). Dark red — visually signals
+  // "this costs you something".
+  desventaja: {
+    bg: "#991b1b",
+    fg: "#ffffff",
+    border: "rgba(255, 255, 255, 0.2)",
+  },
+  // Restriction-granting perks (future catalog). Dark red-brown so they
+  // sit in the same family as desventajas but stay distinguishable.
+  restriccion_perk: {
+    bg: "#7c2d12",
+    fg: "#ffffff",
+    border: "rgba(255, 255, 255, 0.2)",
+  },
+  // Origen perks — neutral grey. They're normal perks, just not tied
+  // to any astral core.
+  origen: {
+    bg: "#4b5563",
+    fg: "#ffffff",
+    border: "rgba(255, 255, 255, 0.2)",
+  },
 }
 
 export const DEFAULT_TAG_PRESET: TagCategoryPreset = {
-  bg: "#3b82f6",                              // light blue
+  bg: "#3b82f6",
   fg: "#ffffff",
   border: "rgba(255, 255, 255, 0.18)",
 }

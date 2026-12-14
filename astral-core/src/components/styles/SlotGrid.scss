@@ -1,0 +1,37 @@
+.slot-grid {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 48px;
+}
+
+.slot-range-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.4rem 0.55rem;
+  border-radius: 10px;
+  border: 3px solid var(--range-border, #e67e22);
+  background: var(--range-bg, rgba(230, 126, 34, 0.14));
+  flex-wrap: wrap;
+  position: relative;
+  box-sizing: border-box;
+}
+
+.slot-grid--flat {
+  gap: 0.3rem;
+
+  .slot-cell {
+    width: 32px;
+    height: 32px;
+  }
+
+  .slot-cell-add {
+    font-size: 0.95rem;
+  }
+
+  .slot-cell-empty-mark {
+    font-size: 0.85rem;
+  }
+}

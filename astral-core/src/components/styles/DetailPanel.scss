@@ -84,3 +84,137 @@
   padding-top: 0.75rem;
   border-top: 1px solid #1f3a5f;
 }
+
+
+/* ============================================
+   Skill detail
+   ============================================ */
+.skill-detail {
+  .module-detail-header {
+    flex-wrap: wrap;
+  }
+}
+
+.skill-detail-costs {
+  display: inline-flex;
+  gap: 0.35rem;
+}
+
+.skill-detail-cost-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.15rem 0.5rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #ffffff;
+  background: #991b1b;
+  border-radius: 6px;
+}
+
+.skill-detail-slots {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.skill-detail-slots-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.skill-detail-slots-title {
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #9ab4e6;
+}
+
+.skill-detail-view-toggle {
+  background: transparent;
+  border: 1px solid #2b4f8a;
+  color: #9ab4e6;
+  padding: 0.25rem 0.65rem;
+  border-radius: 6px;
+  font-size: 0.75rem;
+  cursor: pointer;
+
+  &:hover {
+    border-color: #7aa2f7;
+    color: #7aa2f7;
+  }
+}
+
+.skill-detail-section-title {
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #9ab4e6;
+  margin: 0 0 0.5rem;
+}
+
+.skill-detail-restrictions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid #1f3a5f;
+}
+
+.skill-detail-restriction {
+  padding: 0.5rem 0.75rem;
+  background: rgba(153, 27, 27, 0.15);
+  border: 1px solid #991b1b;
+  border-radius: 8px;
+}
+
+.skill-detail-restriction-name {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: #f87171;
+  margin-bottom: 0.25rem;
+}
+
+.skill-detail-restriction-desc {
+  font-size: 0.82rem;
+  color: #e0e8ff;
+  line-height: 1.5;
+}
+
+.skill-detail-description {
+  padding-top: 0.75rem;
+  border-top: 1px solid #1f3a5f;
+  color: #ffffff;
+  line-height: 1.6;
+}
+
+/* ============================================
+   Skill card (list)
+   ============================================ */
+.skill-card {
+  gap: 0.4rem;
+}
+
+.skill-card-sp {
+  margin-left: auto;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #ffffff;
+  background: #991b1b;
+  padding: 0.1rem 0.45rem;
+  border-radius: 4px;
+}
+
+.skill-card-slots {
+  display: block;
+}
+
+.skill-card-meta {
+  font-size: 0.7rem;
+  color: #6b7fa8;
+  padding-top: 0.25rem;
+  border-top: 1px solid rgba(43, 79, 138, 0.5);
+}

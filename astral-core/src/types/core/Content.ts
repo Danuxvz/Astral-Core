@@ -6,6 +6,7 @@ export type ContentType =
   | "item"
   | "tag"
   | "catalog"
+  | "astral_core"
 
 export interface BaseContent {
   id: string
