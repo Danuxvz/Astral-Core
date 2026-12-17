@@ -1,6 +1,8 @@
 import type { ItemCardProps, SkillWithModules } from "../../../../types/Types"
 import SlotGrid from "../../../ui/SlotGrid"
 import BatteryIcon from "../../../ui/BatteryIcon"
+import StatDie from "../../../ui/StatDie"
+import CreatorBadge from "../../../ui/CreatorBadge"
 import "../../../styles/ItemCard.scss"
 
 export default function SkillCard({
@@ -42,12 +44,22 @@ export default function SkillCard({
 
       <div className="skill-card-meta">
         <span className="skill-card-stats">
-          {item.stat_a.toUpperCase()} + {item.stat_b.toUpperCase()}
+          <StatDie stat={item.stat_a} size={16} />
+          +
+          <StatDie stat={item.stat_b} size={16} />
         </span>
         <span className="skill-card-slot-count">
           {filledCount} / {item.slots}
         </span>
       </div>
+
+      {!item.isDraft && (
+        <CreatorBadge
+          createdBy={item.created_by}
+          creatorTag={item.creator_tag}
+          variant="card"
+        />
+      )}
     </button>
   )
 }

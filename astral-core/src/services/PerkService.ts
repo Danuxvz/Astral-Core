@@ -3,9 +3,11 @@ import { db } from "../db/Dexie"
 import type { Perk } from "../types/Types"
 
 const CACHE_KEY = "astral_perks_last_fetch"
-const CACHE_TTL = import.meta.env.DEV ? 5_000 : 10 * 60 * 1000
+const CACHE_TTL = 10 * 60 * 1000
 
-function mapPerkRow(row: any): Perk & { sync_status: "synced"; updated_at: string } {
+function mapPerkRow(
+  row: any
+): Perk & { sync_status: "synced"; updated_at: string } {
   const { content_type, ...rest } = row
   return {
     ...rest,
@@ -27,6 +29,7 @@ export async function fetchPerks(): Promise<Perk[]> {
   const { data, error } = await supabase
     .from("perks")
     .select("*")
+    .eq("status", "active")
     .order("name", { ascending: true })
 
   if (error) {

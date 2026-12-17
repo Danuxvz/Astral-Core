@@ -4,7 +4,10 @@ import ModuleIcon from "../../../ui/ModuleIcon"
 import Tag from "../../../ui/Tag"
 import RichText from "../../../ui/RichText"
 import TierDots from "../../../ui/TierDots"
-import { useCatalogStore, useCatalogsForModule } from "../../../../db/store/CatalogStore"
+import {
+  useCatalogStore,
+  useCatalogsForModule,
+} from "../../../../db/store/CatalogStore"
 import { useTagStore } from "../../../../db/store/TagStore"
 import "../../../styles/DetailPanel.scss"
 
@@ -15,22 +18,26 @@ interface ModuleDetailProps {
 interface DerivedTag {
   slug: string
   value?: ReactNode
+  category?: string
 }
 
-/**
- * Subheader tag list — auto-derived from the module's typed fields.
- *
- *   range:   [range_type │ value]       [...restrictions]
- *            e.g. [Projectile │ 10]
- *   effect:  [element] [duration]       [...restrictions]
- *            e.g. [Fire] [Scene]        ← duration is its OWN tag
- *   special: [special_category] [timing] [...restrictions]
- *            e.g. [Special] [Skill Timing]
- *
- * Rule: duration is never a value chip on the element tag. Each duration
- * value (`instant`, `scene`, `turn`, `indefinite`) is a tag in its own
- * right, with category `duration`.
- */
+function inferModuleTagCategory(
+  module: Module,
+  slug: string
+): string | undefined {
+  if (module.module_type === "range" && module.range_type === slug) {
+    return "range"
+  }
+  if (module.module_type === "effect" && module.element === slug) {
+    return "effect"
+  }
+  if (module.module_type === "special") {
+    if (slug === "special_category") return "special"
+    if (module.timing === slug) return "special"
+  }
+  return undefined
+}
+
 function deriveSubheaderTags(
   module: Module,
   tagsBySlug: Record<string, TagModel>
@@ -39,7 +46,16 @@ function deriveSubheaderTags(
 
   if (module.module_type === "range") {
     if (module.range_type) {
-      out.push({ slug: module.range_type, value: module.range_value })
+      const known = tagsBySlug[module.range_type]
+      if (known && known.category === "range") {
+        out.push({ slug: module.range_type, value: module.range_value })
+      } else {
+        out.push({
+          slug: module.range_type,
+          value: module.range_value,
+          category: "range",
+        })
+      }
     }
   } else if (module.module_type === "effect") {
     if (module.element) {
@@ -55,9 +71,6 @@ function deriveSubheaderTags(
     }
   }
 
-  // Skip slugs already emitted above so the tail pass (restrictions)
-  // doesn't duplicate them. Note: `module.duration` is the slug itself
-  // (e.g. "scene"), not the literal string "duration".
   const skip = new Set<string | undefined>([
     `${module.module_type}_category`,
     module.range_type,
@@ -69,7 +82,6 @@ function deriveSubheaderTags(
 
   for (const slug of module.tags ?? []) {
     if (skip.has(slug)) continue
-
     const cat = tagsBySlug[slug]?.category
     if (slug === "cost" || cat === "restriction" || cat === "requirement") {
       out.push({ slug })
@@ -101,11 +113,19 @@ export default function ModuleDetail({ item }: ModuleDetailProps) {
     [item, tagsBySlug]
   )
 
+  const tintColor =
+    item.icon_tint && catalogs[0]?.color ? catalogs[0].color : undefined
+
   return (
     <article className="module-detail">
       <header className="module-detail-header">
         <div className="module-detail-icon">
-          <ModuleIcon icon={item.icon} alt={item.name} size={64} />
+          <ModuleIcon
+            icon={item.icon}
+            alt={item.name}
+            size={64}
+            tintColor={tintColor}
+          />
         </div>
 
         <h2 className="module-detail-name">{item.name}</h2>
@@ -122,7 +142,12 @@ export default function ModuleDetail({ item }: ModuleDetailProps) {
       {subheaderTags.length > 0 && (
         <div className="module-detail-subheader-tags">
           {subheaderTags.map((t, i) => (
-            <Tag key={`${t.slug}-${i}`} slug={t.slug} value={t.value} />
+            <Tag
+              key={`${t.slug}-${i}`}
+              slug={t.slug}
+              value={t.value}
+              category={t.category}
+            />
           ))}
         </div>
       )}
@@ -134,7 +159,11 @@ export default function ModuleDetail({ item }: ModuleDetailProps) {
       {item.tags && item.tags.length > 0 && (
         <div className="module-detail-tag-list">
           {item.tags.map((slug) => (
-            <Tag key={slug} slug={slug} />
+            <Tag
+              key={slug}
+              slug={slug}
+              category={inferModuleTagCategory(item, slug)}
+            />
           ))}
         </div>
       )}

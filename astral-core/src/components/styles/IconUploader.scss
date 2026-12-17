@@ -1,0 +1,36 @@
+.icon-uploader {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  flex-shrink: 0;
+}
+
+.icon-uploader-preview {
+  width: 64px;
+  height: 64px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #1f3a5f;
+  border: 1px dashed #3b5998;
+  border-radius: 8px;
+  cursor: pointer;
+  padding: 0;
+  transition: border-color 0.15s ease;
+
+  &:hover {
+    border-color: #7aa2f7;
+  }
+}
+
+.icon-uploader-placeholder {
+  font-size: 1.5rem;
+  color: #6b7fa8;
+  line-height: 1;
+}
+
+.icon-uploader-error {
+  font-size: 0.7rem;
+  color: #f87171;
+  max-width: 80px;
+}

@@ -1,10 +1,4 @@
-import type { ContentType } from "../core/Content"
-
-export type ContentStatus =
-  | "active"
-  | "hidden"
-  | "flagged"
-  | "removed"
+import type { ContentType, ContentStatus } from "../core/Content"
 
 export interface PublishedMeta {
   status: ContentStatus

@@ -16,14 +16,16 @@ export function isAdminSession(session: Session | null): boolean {
   return session?.user?.app_metadata?.role === "admin"
 }
 
-export function getCreatorIdentity(session: Session | null): {
-  created_by: string
-  creator_tag: string | null
-} {
+export function getCreatorIdentity(
+  session: Session | null,
+  adminMode: boolean = false
+): { created_by: string; creator_tag: string | null } {
   if (!session) {
     return { created_by: "anonymous", creator_tag: null }
   }
-  if (isAdminSession(session)) {
+  // `adminMode` only fires for admin sessions. Non-admins still attribute
+  // content to their own user id even if the persisted flag is stale.
+  if (isAdminSession(session) && adminMode) {
     return {
       created_by: "system",
       creator_tag: session.user.email ?? null,

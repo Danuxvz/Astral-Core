@@ -39,12 +39,9 @@ export interface SkillRestrictionDef
 export interface SkillWithModules extends Skill {
   modules: (SkillModule & { module: Module })[]
   restriction_ids: string[]
-  /** True when this entry is an unsaved draft, not a published row. */
-  isDraft?: boolean
 }
 
 export interface SkillDraftPayload {
-  /** The id the skill will carry when saved. Stable across draft sessions. */
   skillId: string
   name: string
   description: string

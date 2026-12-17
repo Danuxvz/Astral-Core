@@ -8,6 +8,12 @@ export type ContentType =
   | "catalog"
   | "astral_core"
 
+export type ContentStatus =
+  | "active"
+  | "hidden"
+  | "flagged"
+  | "removed"
+
 export interface BaseContent {
   id: string
   created_by: string
@@ -17,4 +23,8 @@ export interface BaseContent {
   description: string
   contentType: ContentType
   tags?: string[]
+
+  /** Publication state. `active` (default) = public; `hidden` = owner-only. */
+  status?: ContentStatus
+  isDraft?: boolean
 }

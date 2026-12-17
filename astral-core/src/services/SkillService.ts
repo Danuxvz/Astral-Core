@@ -19,10 +19,12 @@ function mapSkillRow(row: any): Skill {
 }
 
 async function fetchSkillsFull(
-  userId?: string
+  userId?: string,
+  status?: string
 ): Promise<SkillWithModules[]> {
   let q = supabase.from("skills").select("*").order("name", { ascending: true })
   if (userId) q = q.eq("created_by", userId)
+  if (status) q = q.eq("status", status)
 
   const skillsRes = await q
   if (skillsRes.error) {
@@ -117,7 +119,7 @@ export function fetchUserSkillsFull(
 }
 
 export function fetchAllSkillsFull(): Promise<SkillWithModules[]> {
-  return fetchSkillsFull()
+  return fetchSkillsFull(undefined, "active")
 }
 
 export async function saveSkill(payload: {
@@ -140,6 +142,7 @@ export async function saveSkill(payload: {
     module_restriction_id?: string | null
   }[]
   restrictions: string[]
+  status?: "active" | "hidden" | "flagged" | "removed"
 }): Promise<void> {
   const { error: skillErr } = await supabase.from("skills").upsert({
     id: payload.id,
@@ -154,6 +157,7 @@ export async function saveSkill(payload: {
     slots: payload.slots,
     sp_cost: payload.sp_cost,
     ep_cost: payload.ep_cost,
+    status: payload.status ?? "active",
   })
   if (skillErr) throw skillErr
 

@@ -3,6 +3,7 @@ import SearchBar from "../../ui/SearchBar"
 import FilterPanel from "../../ui/FilterPanel"
 import ItemList from "../../ui/ItemList"
 import DetailPanel from "../../ui/DetailPanel"
+import SortToggle from "../../ui/SortToggle"
 import type { CatalogBrowserConfig, FilterValue } from "../../../types/Types"
 import "../../styles/CatalogBrowser.scss"
 
@@ -23,6 +24,27 @@ export default function CatalogBrowserPage<T, C = undefined>({
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [selectedId, setSelectedId] = useState<string | null>(null)
+
+  // Sort mode — defaults to the first mode if the config offers any
+  const [sortModeKey, setSortModeKey] = useState<string>(
+    config.sortModes?.[0]?.key ?? ""
+  )
+
+  const activeSortMode = useMemo(() => {
+    if (!config.sortModes?.length) return null
+    return (
+      config.sortModes.find((m) => m.key === sortModeKey) ??
+      config.sortModes[0]
+    )
+  }, [config.sortModes, sortModeKey])
+
+  const sortFn = activeSortMode?.sort ?? config.sort
+  const activeGroupBy =
+    activeSortMode?.groupBy !== undefined
+      ? activeSortMode.groupBy
+      : config.groupBy
+  const formatGroupLabel =
+    activeSortMode?.formatGroupLabel ?? config.formatGroupLabel
 
   // Load on collection change
   useEffect(() => {
@@ -67,20 +89,20 @@ export default function CatalogBrowserPage<T, C = undefined>({
       return true
     })
 
-    if (!config.sort) return filtered
+    if (!sortFn) return filtered
 
     const sorted = [...filtered]
-    sorted.sort((a, b) => config.sort!(a, b, context as C))
+    sorted.sort((a, b) => sortFn(a, b, context as C))
     return sorted
-  }, [items, search, activeFilters, config, context])
+  }, [items, search, activeFilters, config, context, sortFn])
 
   // Memoize the groupBy wrapper so ItemList's memoization stays effective
   const groupByFn = useMemo(
     () =>
-      config.groupBy
-        ? (item: T) => config.groupBy!(item, context as C)
+      activeGroupBy
+        ? (item: T) => activeGroupBy(item, context as C)
         : undefined,
-    [config, context]
+    [activeGroupBy, context]
   )
 
   const selected = useMemo(
@@ -112,6 +134,9 @@ export default function CatalogBrowserPage<T, C = undefined>({
     [config]
   )
 
+  const showSortToggle =
+    !!config.sortModes && config.sortModes.length > 1
+
   return (
     <main className="catalog-browser">
       <header className="catalog-browser-header">
@@ -125,6 +150,15 @@ export default function CatalogBrowserPage<T, C = undefined>({
             value={search}
             onChange={setSearch}
             placeholder={`Search ${config.collection}…`}
+            trailing={
+              showSortToggle ? (
+                <SortToggle
+                  modes={config.sortModes!}
+                  currentKey={sortModeKey}
+                  onChange={setSortModeKey}
+                />
+              ) : undefined
+            }
           />
 
           <FilterPanel
@@ -146,7 +180,7 @@ export default function CatalogBrowserPage<T, C = undefined>({
             ItemCard={config.ItemCard}
             emptyMessage={`No ${config.collection} match your search.`}
             groupBy={groupByFn}
-            formatGroupLabel={config.formatGroupLabel}
+            formatGroupLabel={formatGroupLabel}
           />
         </section>
 

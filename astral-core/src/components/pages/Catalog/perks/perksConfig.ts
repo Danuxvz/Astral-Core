@@ -80,7 +80,7 @@ function tagOptions(items: Perk[]): FilterOption[] {
   return [...set].sort().map((slug) => ({ value: slug, label: slug }))
 }
 
-/* ---- Sort: tier > astral core > perk name ---- */
+/* ---- Sort helpers ---- */
 
 const SORT_LAST = "\uffff"
 
@@ -102,6 +102,10 @@ function tierThenAstralCore(
   return a.name.localeCompare(b.name)
 }
 
+function alphabeticalPerk(a: Perk, b: Perk): number {
+  return a.name.localeCompare(b.name)
+}
+
 /* ---- Config ---- */
 
 export const perksConfig: CatalogBrowserConfig<Perk, AstralCoreMap> = {
@@ -117,8 +121,19 @@ export const perksConfig: CatalogBrowserConfig<Perk, AstralCoreMap> = {
     p.description.toLowerCase().includes(q) ||
     (p.tags ?? []).some((t) => t.toLowerCase().includes(q)),
 
-  sort: tierThenAstralCore,
-  groupBy: (p) => `Tier ${p.tier}`,
+  sortModes: [
+    {
+      key: "tier-astral",
+      label: "tier",
+      sort: tierThenAstralCore,
+      groupBy: (p) => `Tier ${p.tier}`,
+    },
+    {
+      key: "alpha",
+      label: "abc",
+      sort: alphabeticalPerk,
+    },
+  ],
 
   filters: [
     {

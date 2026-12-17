@@ -1,0 +1,27 @@
+.sort-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.45rem 0.7rem;
+  background: #1f3a5f;
+  color: #c0d0f0;
+  border: 1px solid #3b5998;
+  border-radius: 6px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s ease;
+
+  &:hover {
+    background: #193157;
+    border-color: #5176c6;
+  }
+}
+
+.sort-toggle-icon {
+  color: #7aa2f7;
+  font-size: 0.9rem;
+  line-height: 1;
+}

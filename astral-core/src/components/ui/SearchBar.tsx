@@ -1,3 +1,4 @@
+import type { ReactNode } from "react"
 import "../styles/SearchBar.scss"
 
 export interface SearchBarProps {
@@ -6,6 +7,8 @@ export interface SearchBarProps {
   placeholder?: string
   className?: string
   id?: string
+  /** Optional node rendered next to the input (e.g. sort toggle). */
+  trailing?: ReactNode
 }
 
 export default function SearchBar({
@@ -14,6 +17,7 @@ export default function SearchBar({
   placeholder = "Search…",
   className = "",
   id,
+  trailing,
 }: SearchBarProps) {
   return (
     <div className={`search-bar ${className}`.trim()}>
@@ -25,6 +29,7 @@ export default function SearchBar({
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
       />
+      {trailing}
     </div>
   )
 }

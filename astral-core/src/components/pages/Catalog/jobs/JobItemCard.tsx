@@ -1,6 +1,7 @@
 import { useEffect } from "react"
 import type { ItemCardProps } from "../../../../types/Types"
 import type { Job } from "../../../../types/Types"
+import CreatorBadge from "../../../ui/CreatorBadge"
 import { useCatalogStore, useCatalogById } from "../../../../db/store/CatalogStore"
 import "../../../styles/ItemCard.scss"
 
@@ -36,6 +37,11 @@ export default function JobItemCard({
         )}
       </div>
 
+      <CreatorBadge
+        createdBy={item.created_by}
+        creatorTag={item.creator_tag}
+        variant="card"
+      />
     </button>
   )
 }

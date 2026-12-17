@@ -25,9 +25,12 @@ export interface Module extends BaseContent {
   module_type: ModuleCategory
   icon: string
 
-  // Range-only
-  range_type?: RangeType
-  range_value?: number
+  /** Tint the icon's white regions to the associated constellation's color. */
+  icon_tint?: boolean
+
+  // Range-only — `range_type` accepts custom strings beyond the RangeType union
+  range_type?: string
+  range_value?: number | string
 
   // Effect-only
   duration?: string

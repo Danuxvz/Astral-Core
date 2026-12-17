@@ -3,6 +3,7 @@ import NavCard from "../../ui/NavCard"
 import NavGrid from "../../ui/NavGrid"
 import { useSession } from "../../../db/useSession"
 import { useCreatorStore } from "../../../db/store/CreatorStore"
+import { useAdminModeStore } from "../../../db/store/AdminModeStore"
 import { CREATOR_NAV } from "./config"
 import "../../styles/Catalog.scss"
 
@@ -12,10 +13,14 @@ export default function CreatorHub() {
   const reset = useCreatorStore((s) => s.reset)
   const counts = useCreatorStore((s) => s.counts)
   const isAuthenticated = useCreatorStore((s) => s.isAuthenticated)
+  const isAdmin = useCreatorStore((s) => s.isAdmin)
+
+  const adminMode = useAdminModeStore((s) => s.adminMode)
+  const toggleAdminMode = useAdminModeStore((s) => s.toggle)
 
   useEffect(() => {
-    if (!sessionLoading) loadUserState(session)
-  }, [session, sessionLoading, loadUserState])
+    if (!sessionLoading) loadUserState(session, adminMode)
+  }, [session, sessionLoading, loadUserState, adminMode])
 
   // Clean up the store when leaving the hub so stale counts don't linger.
   useEffect(() => {
@@ -29,6 +34,21 @@ export default function CreatorHub() {
         <p className="catalog-subtitle">
           Design and publish your own content for Astral Core.
         </p>
+
+        {!sessionLoading && isAdmin && (
+          <button
+            type="button"
+            className={`admin-mode-toggle${adminMode ? " is-on" : ""}`}
+            onClick={toggleAdminMode}
+            title={
+              adminMode
+                ? "Creando como sistema (admin)"
+                : "Creando como usuario normal"
+            }
+          >
+            {adminMode ? "🛡️ Admin Mode: ON" : "👤 Admin Mode: OFF"}
+          </button>
+        )}
       </header>
 
       {!sessionLoading && !isAuthenticated && (

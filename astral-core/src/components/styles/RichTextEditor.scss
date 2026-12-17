@@ -1,0 +1,354 @@
+/* ============================================
+   Editor shell
+   ============================================ */
+
+.rich-text-editor {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid #2b4f8a;
+  border-radius: 8px;
+  background: #0b1a2f;
+  overflow: hidden;
+  transition: border-color 0.15s ease;
+
+  &:focus-within {
+    border-color: #7aa2f7;
+  }
+}
+
+.rte-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.4rem 0.5rem;
+  border-bottom: 1px solid #1f3a5f;
+  background: rgba(11, 26, 47, 0.6);
+  flex-shrink: 0;
+}
+
+.rte-toolbar-sep {
+  width: 1px;
+  height: 18px;
+  background: #1f3a5f;
+  margin: 0 0.2rem;
+}
+
+.rte-toolbar-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  height: 26px;
+  padding: 0 0.5rem;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  color: #9ab4e6;
+  font-size: 0.85rem;
+  font-family: inherit;
+  cursor: pointer;
+  transition: all 0.15s ease;
+
+  &:hover:not(:disabled) {
+    background: rgba(122, 162, 247, 0.15);
+    border-color: rgba(122, 162, 247, 0.4);
+    color: #c0d0f0;
+  }
+
+  &:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+}
+
+.rte-toolbar-btn--tag {
+  font-size: 0.78rem;
+  font-weight: 600;
+  padding: 0 0.55rem;
+  color: #7aa2f7;
+
+  &:hover:not(:disabled) {
+    background: rgba(122, 162, 247, 0.2);
+    border-color: #7aa2f7;
+    color: #ffffff;
+  }
+}
+
+.rte-content {
+  padding: 0.65rem 0.75rem;
+  color: #e0e8ff;
+  font-family: inherit;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-wrap: break-word;
+  outline: none;
+  cursor: text;
+  flex: 1;
+  overflow-y: auto;
+
+  &[data-empty="true"]::before {
+    content: attr(data-placeholder);
+    color: #6b7fa8;
+    pointer-events: none;
+  }
+
+  b,
+  strong {
+    font-weight: 700;
+    color: #ffffff;
+  }
+
+  i,
+  em {
+    font-style: italic;
+  }
+
+  &::selection,
+  *::selection {
+    background: rgba(122, 162, 247, 0.4);
+  }
+}
+
+/* ============================================
+   Token pills inside the editor
+   ============================================ */
+
+.rte-token {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.1rem 0.45rem;
+  margin: 0 0.05rem;
+  border-radius: 0.3rem;
+  background: rgba(122, 162, 247, 0.18);
+  border: 1px solid rgba(122, 162, 247, 0.5);
+  color: #a5b8fc;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  user-select: none;
+  white-space: nowrap;
+  vertical-align: middle;
+  line-height: 1.2;
+  transition: background 0.15s ease;
+
+  &:hover {
+    background: rgba(122, 162, 247, 0.35);
+  }
+}
+
+/* ============================================
+   Modals
+   ============================================ */
+
+.rte-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.6);
+  z-index: 9000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem;
+  backdrop-filter: blur(2px);
+}
+
+.rte-modal {
+  background: #0b1a2f;
+  border: 1px solid #3b5998;
+  border-radius: 12px;
+  width: 100%;
+  max-width: 480px;
+  max-height: 80vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6);
+}
+
+.rte-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid #1f3a5f;
+  flex-shrink: 0;
+
+  h3 {
+    margin: 0;
+    font-size: 1rem;
+    color: #7aa2f7;
+  }
+}
+
+.rte-modal-close {
+  background: transparent;
+  border: none;
+  color: #9ab4e6;
+  font-size: 1.4rem;
+  cursor: pointer;
+  padding: 0;
+  line-height: 1;
+  width: 24px;
+  height: 24px;
+
+  &:hover {
+    color: #7aa2f7;
+  }
+}
+
+.rte-modal-search {
+  margin: 0.6rem 0.75rem 0;
+  padding: 0.5rem 0.75rem;
+  background: #0b1a2f;
+  border: 1px solid #2b4f8a;
+  border-radius: 6px;
+  color: #e0e8ff;
+  font-size: 0.85rem;
+  outline: none;
+  flex-shrink: 0;
+
+  &::placeholder {
+    color: #6b7fa8;
+  }
+  &:focus {
+    border-color: #7aa2f7;
+  }
+}
+
+.rte-modal-body {
+  padding: 0.75rem;
+  overflow-y: auto;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.rte-modal-empty {
+  padding: 1.5rem;
+  text-align: center;
+  color: #6b7fa8;
+  font-size: 0.85rem;
+}
+
+/* ─── Picker item ───────────────────────────────────────── */
+
+.rte-picker-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.35rem;
+  padding: 0.55rem 0.65rem;
+  background: #1f3a5f;
+  border: 1px solid #2b4f8a;
+  border-radius: 6px;
+  text-align: left;
+  cursor: pointer;
+  font-family: inherit;
+  color: inherit;
+  transition: background 0.15s ease;
+
+  &:hover {
+    background: #2b4f8a;
+    border-color: #7aa2f7;
+  }
+}
+
+.rte-picker-item-hint {
+  font-size: 0.72rem;
+  color: #9ab4e6;
+  line-height: 1.35;
+}
+
+/* ─── Edit modal fields ─────────────────────────────────── */
+
+.rte-edit-preview {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  background: rgba(122, 162, 247, 0.08);
+  border: 1px solid rgba(122, 162, 247, 0.25);
+  border-radius: 6px;
+}
+
+.rte-edit-hint {
+  font-size: 0.78rem;
+  color: #9ab4e6;
+  line-height: 1.4;
+  margin: 0;
+  padding: 0 0.15rem;
+}
+
+.rte-edit-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+
+  span {
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: #9ab4e6;
+  }
+
+  input {
+    padding: 0.5rem 0.75rem;
+    background: #0b1a2f;
+    border: 1px solid #2b4f8a;
+    border-radius: 6px;
+    color: #e0e8ff;
+    font-size: 0.85rem;
+    font-family: inherit;
+    outline: none;
+
+    &::placeholder {
+      color: #6b7fa8;
+    }
+    &:focus {
+      border-color: #7aa2f7;
+    }
+  }
+}
+
+.rte-modal-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem;
+  border-top: 1px solid #1f3a5f;
+  flex-shrink: 0;
+}
+
+.rte-modal-btn {
+  padding: 0.45rem 1rem;
+  border-radius: 6px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  font-family: inherit;
+  transition: all 0.15s ease;
+}
+
+.rte-modal-btn--cancel {
+  background: transparent;
+  border: 1px solid #4a6fa5;
+  color: #9ab4e6;
+
+  &:hover {
+    background: #3b4f7a;
+    color: #ffffff;
+  }
+}
+
+.rte-modal-btn--save {
+  background: #166534;
+  border: 1px solid #22c55e;
+  color: #ffffff;
+
+  &:hover {
+    background: #14532d;
+  }
+}

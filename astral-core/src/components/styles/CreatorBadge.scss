@@ -1,0 +1,29 @@
+.creator-badge {
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  color: #6b7fa8;
+  opacity: 0.75;
+  pointer-events: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  user-select: none;
+  z-index: 1;
+}
+
+.creator-badge--card {
+  position: absolute;
+  bottom: 0.25rem;
+  right: 0.5rem;
+  font-size: 0.6rem;
+  max-width: 50%;
+}
+
+.creator-badge--detail {
+  position: absolute;
+  bottom: 0.5rem;
+  right: 1.25rem;
+  font-size: 0.72rem;
+  max-width: 60%;
+}

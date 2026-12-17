@@ -4,6 +4,7 @@ import type { Perk } from "../../../../types/Types"
 import ModuleIcon from "../../../ui/ModuleIcon"
 import Tag from "../../../ui/Tag"
 import TierDots from "../../../ui/TierDots"
+import CreatorBadge from "../../../ui/CreatorBadge"
 import {
   useCatalogStore,
   useAstralCoreById,
@@ -63,6 +64,12 @@ export default function PerkItemCard({
           )}
         </div>
       )}
+
+      <CreatorBadge
+        createdBy={item.created_by}
+        creatorTag={item.creator_tag}
+        variant="card"
+      />
     </button>
   )
 }

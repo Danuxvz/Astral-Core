@@ -2,6 +2,7 @@ import { create } from "zustand"
 import type { Session } from "@supabase/supabase-js"
 import {
   fetchContentCounts,
+  getCreatorIdentity,
   isAdminSession,
 } from "../../services/CreatorService"
 import type { DraftContentType } from "../../types/Types"
@@ -15,7 +16,7 @@ interface CreatorStore {
   isLoading: boolean
   error: string | null
 
-  loadUserState: (session: Session | null) => Promise<void>
+  loadUserState: (session: Session | null, adminMode?: boolean) => Promise<void>
   reset: () => void
 }
 
@@ -33,22 +34,16 @@ const EMPTY: Pick<
 export const useCreatorStore = create<CreatorStore>((set) => ({
   ...EMPTY,
 
-  loadUserState: async (session) => {
+  loadUserState: async (session, adminMode = false) => {
     if (!session) {
       set(EMPTY)
       return
     }
 
     const isAdmin = isAdminSession(session)
-    // Admins count against "system", regular users against their own id.
-    const identity = isAdmin ? "system" : session.user.id
+    const identity = getCreatorIdentity(session, adminMode).created_by
 
-    set({
-      isLoading: true,
-      error: null,
-      isAuthenticated: true,
-      isAdmin,
-    })
+    set({ isLoading: true, error: null, isAuthenticated: true, isAdmin })
 
     try {
       const counts = await fetchContentCounts(identity)

@@ -1,39 +1,78 @@
 import { Fragment, type ReactNode } from "react"
 import Tag from "./Tag"
 
-const TOKEN = /\[\[([^\]|:]+)(?::([^\]|]+))?(?:\|([^\]]+))?\]\]/g
-
 interface RichTextProps {
   text: string
   values?: Record<string, string | number>
 }
 
+const TAG_RE = /^\[\[([^\]|:]+)(?::([^\]|]+))?(?:\|([^\]]+))?\]\]/
+
+
 export default function RichText({ text, values }: RichTextProps) {
   const parts: ReactNode[] = []
-  let last = 0
-  let match: RegExpExecArray | null
   let i = 0
+  let key = 0
 
-  TOKEN.lastIndex = 0
-  while ((match = TOKEN.exec(text))) {
-    if (match.index > last) {
-      parts.push(<Fragment key={`t${i++}`}>{text.slice(last, match.index)}</Fragment>)
+  while (i < text.length) {
+    // ── Tag: [[...]] ─────────────────────────────────────────
+    if (text[i] === "[" && text[i + 1] === "[") {
+      const m = text.slice(i).match(TAG_RE)
+      if (m) {
+        const [, slug, value, label] = m
+        parts.push(
+          <Tag
+            key={`tag${key++}`}
+            slug={slug}
+            value={value}
+            values={values}
+          >
+            {label}
+          </Tag>
+        )
+        i += m[0].length
+        continue
+      }
     }
-    const [, slug, value, label] = match
-    parts.push(
-      <Tag
-        key={`tag${i++}`}
-        slug={slug}
-        value={value}
-        values={values}
-      >
-        {label}
-      </Tag>
-    )
-    last = match.index + match[0].length
+
+    // ── Bold: **...** ────────────────────────────────────────
+    if (text[i] === "*" && text[i + 1] === "*") {
+      const end = text.indexOf("**", i + 2)
+      if (end !== -1) {
+        parts.push(
+          <strong key={`b${key++}`}>{text.slice(i + 2, end)}</strong>
+        )
+        i = end + 2
+        continue
+      }
+    }
+
+    // ── Italic: *...* ────────────────────────────────────────
+    if (text[i] === "*" && text[i + 1] !== "*") {
+      const end = text.indexOf("*", i + 1)
+      if (end !== -1 && text[end + 1] !== "*") {
+        const content = text.slice(i + 1, end)
+        // Guard against false positives like "2 * 3 = 6"
+        if (
+          content.length > 0 &&
+          content.trim().length > 0 &&
+          !/^\s/.test(content) &&
+          !/\s$/.test(content)
+        ) {
+          parts.push(<em key={`i${key++}`}>{content}</em>)
+          i = end + 1
+          continue
+        }
+      }
+    }
+
+    // ── Plain text chunk ─────────────────────────────────────
+    let j = i
+    while (j < text.length && text[j] !== "[" && text[j] !== "*") j++
+    if (j === i) j = i + 1 // safety net
+    parts.push(<Fragment key={`t${key++}`}>{text.slice(i, j)}</Fragment>)
+    i = j
   }
-  if (last < text.length) {
-    parts.push(<Fragment key={`t${i++}`}>{text.slice(last)}</Fragment>)
-  }
+
   return <>{parts}</>
 }

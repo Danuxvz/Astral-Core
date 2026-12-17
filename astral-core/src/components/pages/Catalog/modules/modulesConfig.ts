@@ -1,5 +1,6 @@
 import type {
   CatalogBrowserConfig,
+  FilterDef,
   FilterOption,
   Catalog,
 } from "../../../../types/Types"
@@ -9,16 +10,15 @@ import TagFilterOption from "../../../ui/FilterOption"
 import ModuleItemCard from "./ModuleItemCard"
 import ModuleDetail from "./ModuleDetail"
 
-/* ---- Filter option builders ---- */
-
 function tierOptions(items: Module[]): FilterOption[] {
   const set = new Set<number>()
   for (const m of items) {
     if (typeof m.tier === "number") set.add(m.tier)
   }
-  return [...set]
-    .sort((a, b) => a - b)
-    .map((t) => ({ value: t, label: `Tier ${t}` }))
+  return [...set].sort((a, b) => a - b).map((t) => ({
+    value: t,
+    label: `Tier ${t}`,
+  }))
 }
 
 function moduleTypeOptions(items: Module[]): FilterOption[] {
@@ -26,12 +26,10 @@ function moduleTypeOptions(items: Module[]): FilterOption[] {
   for (const m of items) {
     if (m.module_type) set.add(m.module_type)
   }
-  return [...set]
-    .sort()
-    .map((t) => ({
-      value: t,
-      label: t.charAt(0).toUpperCase() + t.slice(1),
-    }))
+  return [...set].sort().map((t) => ({
+    value: t,
+    label: t.charAt(0).toUpperCase() + t.slice(1),
+  }))
 }
 
 function constellationOptions(
@@ -57,7 +55,7 @@ function tagOptions(items: Module[]): FilterOption[] {
   return [...set].sort().map((slug) => ({ value: slug, label: slug }))
 }
 
-/* ---- Default sort: tier → constellation name → module name ---- */
+/* ---- Sort helpers ---- */
 
 const SORT_LAST = "\uffff"
 
@@ -79,28 +77,16 @@ function tierThenConstellation(
   return a.name.localeCompare(b.name)
 }
 
-/* ---- Config (pure data — no JSX) ---- */
+function alphabeticalModule(a: Module, b: Module): number {
+  return a.name.localeCompare(b.name)
+}
 
-export const modulesConfig: CatalogBrowserConfig<
+/** Filters reusable by the studio page. */
+export function buildModuleFilters(): FilterDef<
   Module,
   Record<string, Catalog[]>
-> = {
-  collection: "modules",
-  title: "Modules",
-  subtitle: "Browse every module in Astral Core.",
-
-  load: fetchModules,
-  getId: (m) => m.id,
-
-  searchMatch: (m, q) =>
-    m.name.toLowerCase().includes(q) ||
-    m.description.toLowerCase().includes(q) ||
-    (m.tags ?? []).some((t) => t.toLowerCase().includes(q)),
-
-  sort: tierThenConstellation,
-  groupBy: (m) => `Tier ${m.tier}`,
-
-  filters: [
+>[] {
+  return [
     {
       key: "tier",
       label: "Tier",
@@ -130,7 +116,40 @@ export const modulesConfig: CatalogBrowserConfig<
       match: (m, values) => (m.tags ?? []).some((t) => values.includes(t)),
       renderOption: TagFilterOption,
     },
+  ]
+}
+
+export const modulesConfig: CatalogBrowserConfig<
+  Module,
+  Record<string, Catalog[]>
+> = {
+  collection: "modules",
+  title: "Modules",
+  subtitle: "Browse every module in Astral Core.",
+
+  load: fetchModules,
+  getId: (m) => m.id,
+
+  searchMatch: (m, q) =>
+    m.name.toLowerCase().includes(q) ||
+    m.description.toLowerCase().includes(q) ||
+    (m.tags ?? []).some((t) => t.toLowerCase().includes(q)),
+
+  sortModes: [
+    {
+      key: "tier-constellation",
+      label: "tier",
+      sort: tierThenConstellation,
+      groupBy: (m) => `Tier ${m.tier}`,
+    },
+    {
+      key: "alpha",
+      label: "abc",
+      sort: alphabeticalModule,
+    },
   ],
+
+  filters: buildModuleFilters(),
 
   ItemCard: ModuleItemCard,
   DetailView: ModuleDetail,

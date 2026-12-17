@@ -54,6 +54,21 @@ export function buildSkillFilters(): FilterDef<SkillWithModules>[] {
   ]
 }
 
+/* ---- Sort helpers ---- */
+
+function bySpCostDesc(a: SkillWithModules, b: SkillWithModules): number {
+  return b.spCost - a.spCost || a.name.localeCompare(b.name)
+}
+
+function alphabeticalSkill(
+  a: SkillWithModules,
+  b: SkillWithModules
+): number {
+  return a.name.localeCompare(b.name)
+}
+
+/* ---- Config ---- */
+
 export const catalogSkillsConfig: CatalogBrowserConfig<SkillWithModules> = {
   collection: "skills",
   title: "Skills",
@@ -66,8 +81,18 @@ export const catalogSkillsConfig: CatalogBrowserConfig<SkillWithModules> = {
     s.name.toLowerCase().includes(q) ||
     s.description.toLowerCase().includes(q),
 
-  sort: (a, b) => b.spCost - a.spCost || a.name.localeCompare(b.name),
-  groupBy: () => null,
+  sortModes: [
+    {
+      key: "sp",
+      label: "cost",
+      sort: bySpCostDesc,
+    },
+    {
+      key: "alpha",
+      label: "abc",
+      sort: alphabeticalSkill,
+    },
+  ],
 
   filters: buildSkillFilters(),
 

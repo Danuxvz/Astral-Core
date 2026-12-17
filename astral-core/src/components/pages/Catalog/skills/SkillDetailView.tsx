@@ -4,6 +4,7 @@ import SlotGrid from "../../../ui/SlotGrid"
 import SlotListView from "../../../ui/SlotListView"
 import RichText from "../../../ui/RichText"
 import BatteryIcon from "../../../ui/BatteryIcon"
+import StatDie from "../../../ui/StatDie"
 import { useSkillRestrictionStore } from "../../../../db/store/SkillRestrictionStore"
 import "../../../styles/DetailPanel.scss"
 
@@ -30,7 +31,9 @@ export default function SkillDetailView({ item }: SkillDetailViewProps) {
         <h2 className="module-detail-name">{item.name}</h2>
 
         <span className="skill-detail-stats">
-          {item.stat_a.toUpperCase()} + {item.stat_b.toUpperCase()}
+          <StatDie stat={item.stat_a} size={22} />
+          <span className="skill-detail-stat-plus">+</span>
+          <StatDie stat={item.stat_b} size={22} />
         </span>
 
         <div className="skill-detail-costs">

@@ -1,0 +1,23 @@
+.tier-selector {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.15rem;
+}
+
+.tier-selector-dot {
+  background: transparent;
+  border: none;
+  padding: 0.15rem;
+  cursor: pointer;
+  color: #6b7fa8;
+  line-height: 1;
+  transition: color 0.15s ease;
+
+  &.is-filled {
+    color: #7aa2f7;
+  }
+
+  &:hover {
+    color: #9ab4e6;
+  }
+}

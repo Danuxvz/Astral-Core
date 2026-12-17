@@ -9,6 +9,7 @@ export * from "./core/Module"
 export * from "./core/Perk"
 export * from "./core/Skill"
 export * from "./core/Alignment"
+export * from "./core/ModuleDraft"
 
 export * from "./local/Sync"
 export * from "./public/Published"

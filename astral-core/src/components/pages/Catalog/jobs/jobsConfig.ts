@@ -41,7 +41,7 @@ function constellationOptions(
   return options
 }
 
-/* ---- Sort: constellation name (Origen last), then job name ---- */
+/* ---- Sort helpers ---- */
 
 const SORT_LAST = "\uffff"
 
@@ -64,6 +64,10 @@ function byConstellationThenName(
   return a.name.localeCompare(b.name)
 }
 
+function alphabeticalJob(a: Job, b: Job): number {
+  return a.name.localeCompare(b.name)
+}
+
 /* ---- Config ---- */
 
 export const jobsConfig: CatalogBrowserConfig<Job, CatalogById> = {
@@ -79,8 +83,18 @@ export const jobsConfig: CatalogBrowserConfig<Job, CatalogById> = {
     j.description.toLowerCase().includes(q) ||
     j.effects.toLowerCase().includes(q),
 
-  sort: byConstellationThenName,
-  groupBy: () => null,
+  sortModes: [
+    {
+      key: "constellation",
+      label: "source",
+      sort: byConstellationThenName,
+    },
+    {
+      key: "alpha",
+      label: "abc",
+      sort: alphabeticalJob,
+    },
+  ],
 
   filters: [
     {

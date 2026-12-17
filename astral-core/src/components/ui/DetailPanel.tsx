@@ -1,4 +1,5 @@
 import type { ComponentType, ReactNode } from "react"
+import CreatorBadge from "./CreatorBadge"
 import "../styles/DetailPanel.scss"
 
 export interface DetailPanelProps<T> {
@@ -23,9 +24,23 @@ export default function DetailPanel<T>({
       </div>
     )
   }
+
+  // Content items all expose created_by + creator_tag. Cast so the generic
+  // panel works without constraining T to BaseContent.
+  const anyItem = item as any
+  const createdBy: string | undefined = anyItem?.created_by
+  const creatorTag: string | null | undefined = anyItem?.creator_tag
+
   return (
     <div className={`detail-panel ${className}`.trim()}>
       <DetailView item={item} />
+      {createdBy && (
+        <CreatorBadge
+          createdBy={createdBy}
+          creatorTag={creatorTag}
+          variant="detail"
+        />
+      )}
     </div>
   )
 }
