@@ -12,6 +12,9 @@ import CatalogPlaceholder from "./components/pages/Catalog/pages/CatalogPlacehol
 import CreatorHub from "./components/pages/Studio/CreatorHub"
 import ModuleStudioPage from "./components/pages/Studio/modules/ModuleStudioPage"
 import SkillStudioPage from "./components/pages/Studio/skills/SkillStudioPage"
+import JobStudioPage from "./components/pages/Studio/jobs/JobStudioPage"
+import TagStudioPage from "./components/pages/Studio/tags/TagStudioPage"
+import PerkStudioPage from "./components/pages/Studio/perks/PerkStudioPage"
 import ComingSoon from "./components/pages/ComingSoon"
 import TagTest from "./components/dev/TagTest"
 import ToastContainer from "./components/ui/ToastContainer"
@@ -42,6 +45,9 @@ function Shell() {
           <Route path="/studio" element={<CreatorHub />} />
           <Route path="/studio/module" element={<ModuleStudioPage />} />
           <Route path="/studio/skill" element={<SkillStudioPage />} />
+          <Route path="/studio/tag" element={<TagStudioPage />} />
+          <Route path="/studio/job" element={<JobStudioPage />} />
+          <Route path="/studio/perk" element={<PerkStudioPage />} />
           <Route path="/studio/:type/new" element={<ComingSoon title="Content Creator" />} />
 
           <Route path="/rules" element={<ComingSoon title="Rules" />} />

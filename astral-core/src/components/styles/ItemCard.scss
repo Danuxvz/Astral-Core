@@ -169,3 +169,26 @@
 .skill-card-slot-count {
   color: #6b7fa8;
 }
+
+.tag-card {
+  gap: 0.35rem;
+}
+
+.tag-card-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.tag-card-slug {
+  margin-left: auto;
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 0.72rem;
+  color: #6b7fa8;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 45%;
+  text-align: right;
+}

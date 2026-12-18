@@ -1,5 +1,6 @@
 import type {
   CatalogBrowserConfig,
+  FilterDef,
   FilterOption,
   Catalog,
 } from "../../../../types/Types"
@@ -68,6 +69,21 @@ function alphabeticalJob(a: Job, b: Job): number {
   return a.name.localeCompare(b.name)
 }
 
+/** Filters reusable by the studio page. */
+export function buildJobFilters(): FilterDef<Job, CatalogById>[] {
+  return [
+    {
+      key: "constellation",
+      label: "Constelación",
+      options: constellationOptions,
+      match: (job, values) => {
+        if (!job.catalog_id) return values.includes(ORIGEN_SLUG)
+        return values.includes(job.catalog_id)
+      },
+    },
+  ]
+}
+
 /* ---- Config ---- */
 
 export const jobsConfig: CatalogBrowserConfig<Job, CatalogById> = {
@@ -86,27 +102,17 @@ export const jobsConfig: CatalogBrowserConfig<Job, CatalogById> = {
   sortModes: [
     {
       key: "constellation",
-      label: "source",
+      label: "Constelación",
       sort: byConstellationThenName,
     },
     {
       key: "alpha",
-      label: "abc",
+      label: "Alfabético",
       sort: alphabeticalJob,
     },
   ],
 
-  filters: [
-    {
-      key: "constellation",
-      label: "Constelación",
-      options: constellationOptions,
-      match: (job, values) => {
-        if (!job.catalog_id) return values.includes(ORIGEN_SLUG)
-        return values.includes(job.catalog_id)
-      },
-    },
-  ],
+  filters: buildJobFilters(),
 
   ItemCard: JobItemCard,
   DetailView: JobDetail,

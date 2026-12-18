@@ -21,7 +21,6 @@ interface DerivedTag {
 }
 
 const TYPE_TAG_SLUG: Partial<Record<PerkType, string>> = {
-  Desventaja: "desventaja",
   Restricción: "restriccion_perk",
 }
 
@@ -36,15 +35,26 @@ function deriveSubheaderTags(
     out.push({ slug: typeSlug })
   }
 
-  if (perk.slot_bonus) {
-    out.push({ slug: "slot_bonus", value: perk.slot_bonus })
+  // Slot bonus — display for positive (grants) and negative (removes)
+  // values. Restricción perks can take slots away (e.g. a perk that
+  // costs the character a module slot).
+  if (
+    perk.slots_bonus !== undefined &&
+    perk.slots_bonus !== null &&
+    perk.slots_bonus !== 0
+  ) {
+    const display =
+      perk.slots_bonus > 0
+        ? `+${perk.slots_bonus} ☐`
+        : `${perk.slots_bonus} ☐`
+    out.push({ slug: "slot_bonus", value: display })
   }
 
   const skip = new Set<string>([
-    "desventaja",
     "restriccion_perk",
     "slot_bonus",
     "perk",
+    "desventaja",
   ])
 
   for (const slug of perk.tags ?? []) {
@@ -81,19 +91,17 @@ export default function PerkDetail({ item }: PerkDetailProps) {
     [item, tagsBySlug]
   )
 
-  const astralLabel = item.astral_core_id
-    ? astralCore?.name
-    : "Origen"
+  const astralLabel = item.astral_core_id ? astralCore?.name : "Origen"
 
-  // Icon belongs to the astral core, not the perk.
-  const astralIcon = astralCore?.icon
+  // Perk's own icon first, astral core's icon as fallback.
+  const icon = item.icon || astralCore?.icon
 
   return (
     <article className="module-detail">
       <header className="module-detail-header">
-        {astralIcon && (
+        {icon && (
           <div className="module-detail-icon">
-            <ModuleIcon icon={astralIcon} alt="" size={64} />
+            <ModuleIcon icon={icon} alt="" size={64} />
           </div>
         )}
 

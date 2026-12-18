@@ -1,13 +1,35 @@
 import { supabase } from "../db/Supabase"
 import { db } from "../db/Dexie"
-import type { SkillRestrictionDef } from "../types/Types"
+import type { Perk, SkillRestrictionDef } from "../types/Types"
+import { fetchRestrictionPerks } from "./PerkService"
 
 const CACHE_KEY = "astral_skill_restriction_defs_last_fetch"
 const CACHE_TTL = import.meta.env.DEV ? 5_000 : 30 * 60 * 1000
 
-export async function fetchSkillRestrictionDefs(): Promise<
-  SkillRestrictionDef[]
-> {
+/**
+ * Convert a restriction-type Perk into the SkillRestrictionDef shape
+ * the skill editor consumes.
+ *
+ * Note: `ep_cost` and `no_passive` are hardcoded defaults here. The
+ * base rules table (`skill_restriction_defs`) still authors those
+ * fields for things like Acción Doble (no_passive = true) — but
+ * restriction *perks* convey their EP/passive information through the
+ * description text, not structured fields.
+ */
+function perkToRestrictionDef(perk: Perk): SkillRestrictionDef {
+  return {
+    id: perk.id,
+    created_by: perk.created_by,
+    creator_tag: perk.creator_tag,
+    name: perk.name,
+    description: perk.description,
+    slots_bonus: perk.slots_bonus ?? 0,
+    ep_cost: 0,
+    no_passive: false,
+  }
+}
+
+async function fetchBaseRestrictions(): Promise<SkillRestrictionDef[]> {
   const last = Number(localStorage.getItem(CACHE_KEY) || 0)
   const now = Date.now()
 
@@ -24,7 +46,7 @@ export async function fetchSkillRestrictionDefs(): Promise<
     .order("sort_order", { ascending: true })
 
   if (error) {
-    console.error("Failed to fetch skill restriction defs", error)
+    console.error("Failed to fetch base skill restriction defs", error)
     const cached = await db.skill_restriction_defs.toArray()
     return cached as unknown as SkillRestrictionDef[]
   }
@@ -36,4 +58,15 @@ export async function fetchSkillRestrictionDefs(): Promise<
   }
 
   return (data ?? []) as SkillRestrictionDef[]
+}
+
+export async function fetchSkillRestrictionDefs(): Promise<
+  SkillRestrictionDef[]
+> {
+  const [baseDefs, restrictionPerks] = await Promise.all([
+    fetchBaseRestrictions(),
+    fetchRestrictionPerks(),
+  ])
+
+  return [...baseDefs, ...restrictionPerks.map(perkToRestrictionDef)]
 }

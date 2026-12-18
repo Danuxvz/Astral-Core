@@ -81,23 +81,41 @@ export default function IconUploader({
 
   return (
     <div className="icon-uploader">
-      <button
-        type="button"
-        className="icon-uploader-preview"
-        onClick={() => inputRef.current?.click()}
-        title="Cambiar icono"
-      >
-        {value ? (
-          <ModuleIcon
-            icon={value}
-            alt=""
-            size={size}
-            tintColor={tintColor}
-          />
-        ) : (
-          <span className="icon-uploader-placeholder">+</span>
+      <div className="icon-uploader-box">
+        <button
+          type="button"
+          className="icon-uploader-preview"
+          onClick={() => inputRef.current?.click()}
+          title={value ? "Cambiar icono" : "Añadir icono"}
+        >
+          {value ? (
+            <ModuleIcon
+              icon={value}
+              alt=""
+              size={size}
+              tintColor={tintColor}
+            />
+          ) : (
+            <span className="icon-uploader-placeholder">+</span>
+          )}
+        </button>
+
+        {value && (
+          <button
+            type="button"
+            className="icon-uploader-clear"
+            onClick={(e) => {
+              e.stopPropagation()
+              onChange("")
+            }}
+            aria-label="Quitar icono"
+            title="Quitar icono"
+          >
+            ×
+          </button>
         )}
-      </button>
+      </div>
+
       <input
         ref={inputRef}
         type="file"
@@ -105,6 +123,7 @@ export default function IconUploader({
         onChange={handleFile}
         style={{ display: "none" }}
       />
+
       {error && <div className="icon-uploader-error">{error}</div>}
     </div>
   )

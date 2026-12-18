@@ -1,5 +1,6 @@
 import type {
   CatalogBrowserConfig,
+  FilterDef,
   FilterOption,
   AstralCore,
 } from "../../../../types/Types"
@@ -9,26 +10,23 @@ import TagFilterOption from "../../../ui/FilterOption"
 import PerkItemCard from "./PerkItemCard"
 import PerkDetail from "./PerkDetail"
 
-/** Sentinel value for perks with no astral core ("Origen"). */
 const ORIGEN_SLUG = "__origen__"
 
 type AstralCoreMap = Record<string, AstralCore>
-
-/* ---- Filter option builders ---- */
 
 function tierOptions(items: Perk[]): FilterOption[] {
   const set = new Set<number>()
   for (const p of items) {
     if (typeof p.tier === "number") set.add(p.tier)
   }
-  return [...set]
-    .sort((a, b) => a - b)
-    .map((t) => ({ value: t, label: `Tier ${t}` }))
+  return [...set].sort((a, b) => a - b).map((t) => ({
+    value: t,
+    label: `Tier ${t}`,
+  }))
 }
 
 const PERK_TYPE_LABELS: Record<Perk["perk_type"], string> = {
   Perk: "Perk",
-  Desventaja: "Desventaja",
   Restricción: "Restricción",
 }
 
@@ -37,12 +35,10 @@ function perkTypeOptions(items: Perk[]): FilterOption[] {
   for (const p of items) {
     if (p.perk_type) set.add(p.perk_type)
   }
-  return [...set]
-    .sort()
-    .map((t) => ({
-      value: t,
-      label: PERK_TYPE_LABELS[t as Perk["perk_type"]] ?? t,
-    }))
+  return [...set].sort().map((t) => ({
+    value: t,
+    label: PERK_TYPE_LABELS[t as Perk["perk_type"]] ?? t,
+  }))
 }
 
 function astralCoreOptions(
@@ -68,7 +64,6 @@ function astralCoreOptions(
   if (hasOrigen) {
     options.push({ value: ORIGEN_SLUG, label: "Origen" })
   }
-
   return options
 }
 
@@ -79,8 +74,6 @@ function tagOptions(items: Perk[]): FilterOption[] {
   }
   return [...set].sort().map((slug) => ({ value: slug, label: slug }))
 }
-
-/* ---- Sort helpers ---- */
 
 const SORT_LAST = "\uffff"
 
@@ -106,36 +99,8 @@ function alphabeticalPerk(a: Perk, b: Perk): number {
   return a.name.localeCompare(b.name)
 }
 
-/* ---- Config ---- */
-
-export const perksConfig: CatalogBrowserConfig<Perk, AstralCoreMap> = {
-  collection: "perks",
-  title: "Perks",
-  subtitle: "Explora todos los perks de Astral Core.",
-
-  load: fetchPerks,
-  getId: (p) => p.id,
-
-  searchMatch: (p, q) =>
-    p.name.toLowerCase().includes(q) ||
-    p.description.toLowerCase().includes(q) ||
-    (p.tags ?? []).some((t) => t.toLowerCase().includes(q)),
-
-  sortModes: [
-    {
-      key: "tier-astral",
-      label: "tier",
-      sort: tierThenAstralCore,
-      groupBy: (p) => `Tier ${p.tier}`,
-    },
-    {
-      key: "alpha",
-      label: "abc",
-      sort: alphabeticalPerk,
-    },
-  ],
-
-  filters: [
+export function buildPerkFilters(): FilterDef<Perk, AstralCoreMap>[] {
+  return [
     {
       key: "tier",
       label: "Tier",
@@ -165,7 +130,37 @@ export const perksConfig: CatalogBrowserConfig<Perk, AstralCoreMap> = {
       match: (p, values) => (p.tags ?? []).some((t) => values.includes(t)),
       renderOption: TagFilterOption,
     },
+  ]
+}
+
+export const perksConfig: CatalogBrowserConfig<Perk, AstralCoreMap> = {
+  collection: "perks",
+  title: "Perks",
+  subtitle: "Explora todos los perks de Astral Core.",
+
+  load: fetchPerks,
+  getId: (p) => p.id,
+
+  searchMatch: (p, q) =>
+    p.name.toLowerCase().includes(q) ||
+    p.description.toLowerCase().includes(q) ||
+    (p.tags ?? []).some((t) => t.toLowerCase().includes(q)),
+
+  sortModes: [
+    {
+      key: "tier-astral",
+      label: "tier",
+      sort: tierThenAstralCore,
+      groupBy: (p) => `Tier ${p.tier}`,
+    },
+    {
+      key: "alpha",
+      label: "abc",
+      sort: alphabeticalPerk,
+    },
   ],
+
+  filters: buildPerkFilters(),
 
   ItemCard: PerkItemCard,
   DetailView: PerkDetail,

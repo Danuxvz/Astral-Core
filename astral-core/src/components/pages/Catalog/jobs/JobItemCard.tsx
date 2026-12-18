@@ -2,7 +2,10 @@ import { useEffect } from "react"
 import type { ItemCardProps } from "../../../../types/Types"
 import type { Job } from "../../../../types/Types"
 import CreatorBadge from "../../../ui/CreatorBadge"
-import { useCatalogStore, useCatalogById } from "../../../../db/store/CatalogStore"
+import {
+  useCatalogStore,
+  useCatalogById,
+} from "../../../../db/store/CatalogStore"
 import "../../../styles/ItemCard.scss"
 
 export default function JobItemCard({
@@ -25,11 +28,20 @@ export default function JobItemCard({
   return (
     <button
       type="button"
-      className={`module-card${selected ? " is-selected" : ""}`}
+      className={
+        "module-card" +
+        (selected ? " is-selected" : "") +
+        (item.isDraft ? " skill-card--draft" : "")
+      }
       onClick={onClick}
     >
       <div className="module-card-top">
-        <span className="module-card-name">{item.name}</span>
+        <span className="module-card-name">
+          {item.name || "(sin nombre)"}
+        </span>
+        {item.isDraft && (
+          <span className="skill-card-draft-badge">draft</span>
+        )}
         {constellationLabel && (
           <span className="module-card-constellation" title={constellationLabel}>
             {constellationLabel}
@@ -37,11 +49,13 @@ export default function JobItemCard({
         )}
       </div>
 
-      <CreatorBadge
-        createdBy={item.created_by}
-        creatorTag={item.creator_tag}
-        variant="card"
-      />
+      {!item.isDraft && (
+        <CreatorBadge
+          createdBy={item.created_by}
+          creatorTag={item.creator_tag}
+          variant="card"
+        />
+      )}
     </button>
   )
 }

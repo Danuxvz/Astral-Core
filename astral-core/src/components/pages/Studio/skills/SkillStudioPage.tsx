@@ -9,6 +9,8 @@ import SearchBar from "../../../ui/SearchBar"
 import FilterPanel from "../../../ui/FilterPanel"
 import ItemList from "../../../ui/ItemList"
 import { useSession } from "../../../../db/useSession"
+import { useAdminModeStore } from "../../../../db/store/AdminModeStore"
+import { useToastStore } from "../../../../db/store/ToastStore"
 import { getCreatorIdentity } from "../../../../services/CreatorService"
 import { fetchUserSkillsFull } from "../../../../services/SkillService"
 import {
@@ -30,7 +32,11 @@ type EditingTarget =
 
 export default function SkillStudioPage() {
   const { session, loading: sessionLoading } = useSession()
-  const identity = useMemo(() => getCreatorIdentity(session), [session])
+  const adminMode = useAdminModeStore((s) => s.adminMode)
+  const identity = useMemo(
+    () => getCreatorIdentity(session, adminMode),
+    [session, adminMode]
+  )
   const userId = resolveDraftUserId(session)
 
   const modulesById = useModuleStore((s) => s.byId)
@@ -98,7 +104,7 @@ export default function SkillStudioPage() {
 
     if (newDraft) {
       const payload = newDraft.payload as SkillDraftPayload
-      items.push(draftToSkillWithModules(payload, modulesById, "new"))
+      items.push(draftToSkillWithModules(payload, modulesById, null))
     }
 
     for (const skill of skills) {
@@ -151,7 +157,10 @@ export default function SkillStudioPage() {
 
   const handleSelect = (item: SkillWithModules) => {
     if (item.isDraft) {
-      if (newDraft && (newDraft.payload as SkillDraftPayload).skillId === item.id) {
+      if (
+        newDraft &&
+        (newDraft.payload as SkillDraftPayload).skillId === item.id
+      ) {
         setEditing({ kind: "new" })
         return
       }
@@ -173,6 +182,19 @@ export default function SkillStudioPage() {
   const handleDraftClear = async (originId: string | null) => {
     await clearDraftForOrigin("skill", userId, originId)
     setDrafts(await listDraftsOfType("skill", userId))
+  }
+
+  const refreshAfterSave = async () => {
+    try {
+      const [skillData, draftData] = await Promise.all([
+        fetchUserSkillsFull(identity.created_by),
+        listDraftsOfType("skill", userId),
+      ])
+      setSkills(skillData)
+      setDrafts(draftData)
+    } catch (err) {
+      console.error("Refresh after save failed:", err)
+    }
   }
 
   // ── Render target selection ────────────────────────────────
@@ -264,7 +286,7 @@ export default function SkillStudioPage() {
             selectedId={
               editing.kind === "new"
                 ? newDraft
-                  ? ((newDraft.payload as SkillDraftPayload).skillId ?? null)
+                  ? (newDraft.payload as SkillDraftPayload).skillId ?? null
                   : null
                 : editing.kind === "skill"
                 ? editing.skillId
@@ -288,9 +310,11 @@ export default function SkillStudioPage() {
               initialData={editorProps.initialData}
               draftPayload={editorProps.draftPayload}
               originId={editorProps.originId}
-              onSaved={(id) => {
+              onSaved={async () => {
+                setEditing({ kind: "none" })
+                await refreshAfterSave()
                 setReloadKey((k) => k + 1)
-                setEditing({ kind: "skill", skillId: id })
+                useToastStore.getState().push("¡Skill guardado!", "success")
               }}
               onDraftSave={handleDraftSave}
               onDraftClear={handleDraftClear}
@@ -326,7 +350,7 @@ function draftToSkillWithModules(
 
   return {
     id: payload.skillId,
-    created_by: originId ? originId : "draft",
+    created_by: originId ?? "draft",
     name: payload.name,
     description: payload.description,
     contentType: "skill",

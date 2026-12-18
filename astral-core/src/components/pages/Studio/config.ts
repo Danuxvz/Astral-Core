@@ -43,11 +43,4 @@ export const CREATOR_NAV: CreatorNavItem[] = [
     color: "#d4a017",
     href: "/studio/tag",
   },
-//   {
-//     type: "astral_core",
-//     title: "Astral Cores",
-//     description: "Design custom astral cores.",
-//     color: "#a855f7",
-//     href: "/studio/astral_core",
-//   },
 ]

@@ -29,6 +29,7 @@ export async function fetchJobs(): Promise<Job[]> {
   const { data, error } = await supabase
     .from("jobs")
     .select("*")
+    .eq("status", "active")
     .order("name", { ascending: true })
 
   if (error) {
@@ -45,4 +46,54 @@ export async function fetchJobs(): Promise<Job[]> {
   }
 
   return (data ?? []).map(mapJobRow) as Job[]
+}
+
+/** User's own jobs — includes hidden. Bypasses the active filter. */
+export async function fetchUserJobs(userId: string): Promise<Job[]> {
+  const { data, error } = await supabase
+    .from("jobs")
+    .select("*")
+    .eq("created_by", userId)
+    .order("name", { ascending: true })
+
+  if (error) {
+    console.error("Failed to fetch user jobs", error)
+    return []
+  }
+
+  return (data ?? []).map(mapJobRow) as Job[]
+}
+
+export async function saveJob(payload: {
+  id: string
+  created_by: string
+  creator_tag?: string | null
+  name: string
+  description: string
+  effects: string
+  expert: boolean
+  catalog_id?: string | null
+  status?: "active" | "hidden"
+}): Promise<void> {
+  const { error } = await supabase.from("jobs").upsert({
+    id: payload.id,
+    created_by: payload.created_by,
+    creator_tag: payload.creator_tag ?? null,
+    name: payload.name,
+    description: payload.description,
+    content_type: "job",
+    effects: payload.effects,
+    expert: payload.expert,
+    catalog_id: payload.catalog_id ?? null,
+    status: payload.status ?? "active",
+    updated_at: new Date().toISOString(),
+  })
+  if (error) throw error
+  localStorage.removeItem(CACHE_KEY)
+}
+
+export async function deleteJob(id: string): Promise<void> {
+  const { error } = await supabase.from("jobs").delete().eq("id", id)
+  if (error) throw error
+  localStorage.removeItem(CACHE_KEY)
 }

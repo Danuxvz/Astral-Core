@@ -52,7 +52,7 @@ export default function Tag({
   const Icon = preset.icon
   const bg = bgColor ?? tag?.bg_color ?? preset.bg
   const fg = fgColor ?? tag?.text_color ?? preset.fg
-  const border = borderColor ?? preset.border
+  const border = borderColor ?? tag?.border_color ?? preset.border
 
   const hasValue = value !== undefined && value !== null && value !== ""
 

@@ -29,23 +29,28 @@ export default function PerkItemCard({
   const visibleTags = item.tags?.slice(0, MAX_TAGS) ?? []
   const extraTags = Math.max(0, (item.tags?.length ?? 0) - visibleTags.length)
 
-  const astralLabel = item.astral_core_id
-    ? astralCore?.name
-    : "Origen"
+  const astralLabel = item.astral_core_id ? astralCore?.name : "Origen"
 
-  const astralIcon = astralCore?.icon
+  const icon = item.icon || astralCore?.icon
 
   return (
     <button
       type="button"
-      className={`module-card${selected ? " is-selected" : ""}`}
+      className={
+        "module-card" +
+        (selected ? " is-selected" : "") +
+        (item.isDraft ? " skill-card--draft" : "")
+      }
       onClick={onClick}
     >
       <div className="module-card-top">
-        {astralIcon && (
-          <ModuleIcon icon={astralIcon} alt="" size={24} />
+        {icon && <ModuleIcon icon={icon} alt="" size={24} />}
+        <span className="module-card-name">
+          {item.name || "(sin nombre)"}
+        </span>
+        {item.isDraft && (
+          <span className="skill-card-draft-badge">draft</span>
         )}
-        <span className="module-card-name">{item.name}</span>
         <TierDots tier={item.tier} size={7} />
         {astralLabel && (
           <span className="module-card-constellation" title={astralLabel}>
@@ -65,11 +70,13 @@ export default function PerkItemCard({
         </div>
       )}
 
-      <CreatorBadge
-        createdBy={item.created_by}
-        creatorTag={item.creator_tag}
-        variant="card"
-      />
+      {!item.isDraft && (
+        <CreatorBadge
+          createdBy={item.created_by}
+          creatorTag={item.creator_tag}
+          variant="card"
+        />
+      )}
     </button>
   )
 }

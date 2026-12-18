@@ -3,7 +3,8 @@ import { db } from "../db/Dexie"
 import type { Perk } from "../types/Types"
 
 const CACHE_KEY = "astral_perks_last_fetch"
-const CACHE_TTL = 10 * 60 * 1000
+const CACHE_TTL = import.meta.env.DEV ? 5_000 : 10 * 60 * 1000
+const RESTRICTION_CACHE_KEY = "astral_skill_restriction_defs_last_fetch"
 
 function mapPerkRow(
   row: any
@@ -46,4 +47,80 @@ export async function fetchPerks(): Promise<Perk[]> {
   }
 
   return (data ?? []).map(mapPerkRow) as Perk[]
+}
+
+export async function fetchUserPerks(userId: string): Promise<Perk[]> {
+  const { data, error } = await supabase
+    .from("perks")
+    .select("*")
+    .eq("created_by", userId)
+    .order("name", { ascending: true })
+
+  if (error) {
+    console.error("Failed to fetch user perks", error)
+    return []
+  }
+
+  return (data ?? []).map(mapPerkRow) as Perk[]
+}
+
+export async function fetchRestrictionPerks(): Promise<Perk[]> {
+  const { data, error } = await supabase
+    .from("perks")
+    .select("*")
+    .eq("perk_type", "Restricción")
+    .eq("status", "active")
+    .order("name", { ascending: true })
+
+  if (error) {
+    console.error("Failed to fetch restriction perks", error)
+    return []
+  }
+
+  return (data ?? []).map(mapPerkRow) as Perk[]
+}
+
+export async function savePerk(payload: {
+  id: string
+  created_by: string
+  creator_tag?: string | null
+  name: string
+  description: string
+  tier: number
+  perk_type: "Perk" | "Restricción"
+  icon: string
+  tags: string[]
+  astral_core_id?: string | null
+  slots_bonus?: number | null
+  status?: "active" | "hidden"
+}): Promise<void> {
+  const { error } = await supabase.from("perks").upsert({
+    id: payload.id,
+    created_by: payload.created_by,
+    creator_tag: payload.creator_tag ?? null,
+    name: payload.name,
+    description: payload.description,
+    content_type: "perk",
+    tier: payload.tier,
+    perk_type: payload.perk_type,
+    icon: payload.icon,
+    tags: payload.tags,
+    astral_core_id: payload.astral_core_id ?? null,
+    slots_bonus: payload.slots_bonus ?? null,
+    status: payload.status ?? "active",
+    updated_at: new Date().toISOString(),
+  })
+  if (error) throw error
+
+  localStorage.removeItem(CACHE_KEY)
+  if (payload.perk_type === "Restricción") {
+    localStorage.removeItem(RESTRICTION_CACHE_KEY)
+  }
+}
+
+export async function deletePerk(id: string): Promise<void> {
+  const { error } = await supabase.from("perks").delete().eq("id", id)
+  if (error) throw error
+  localStorage.removeItem(CACHE_KEY)
+  localStorage.removeItem(RESTRICTION_CACHE_KEY)
 }

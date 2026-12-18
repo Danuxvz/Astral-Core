@@ -44,9 +44,9 @@ export default function SkillCard({
 
       <div className="skill-card-meta">
         <span className="skill-card-stats">
-          <StatDie stat={item.stat_a} size={16} />
+          <StatDie stat={item.stat_a} size={24} />
           +
-          <StatDie stat={item.stat_b} size={16} />
+          <StatDie stat={item.stat_b} size={24} />
         </span>
         <span className="skill-card-slot-count">
           {filledCount} / {item.slots}
