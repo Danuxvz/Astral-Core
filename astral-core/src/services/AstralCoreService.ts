@@ -1,17 +1,41 @@
 import { supabase } from "../db/Supabase"
 import { db } from "../db/Dexie"
-import type { AstralCore } from "../types/Types"
+import type { AstralCore, StatUpgrade } from "../types/Types"
 
 const CACHE_KEY = "astral_astral_cores_last_fetch"
 const CACHE_TTL = import.meta.env.DEV ? 5_000 : 30 * 60 * 1000
 
+/**
+ * Coerce the raw JSONB `stat_upgrades` column into a well-typed record.
+ * Keys are tier numbers-as-strings; values are arrays of validated
+ * { stat, value } pairs. Malformed entries are dropped.
+ */
+function normalizeStatUpgrades(
+  raw: unknown
+): Record<string, StatUpgrade[]> {
+  if (!raw || typeof raw !== "object") return {}
+  const out: Record<string, StatUpgrade[]> = {}
+  for (const [key, list] of Object.entries(raw as Record<string, unknown>)) {
+    if (!Array.isArray(list)) continue
+    const valid = list.filter((item: any) => {
+      if (!item || typeof item !== "object") return false
+      if (typeof item.stat !== "string" || typeof item.value !== "number")
+        return false
+      return true
+    }) as StatUpgrade[]
+    if (valid.length > 0) out[key] = valid
+  }
+  return out
+}
+
 function mapAstralCoreRow(
   row: any
 ): AstralCore & { sync_status: "synced"; updated_at: string } {
-  const { content_type, ...rest } = row
+  const { content_type, stat_upgrades, ...rest } = row
   return {
     ...rest,
     contentType: content_type ?? "astral_core",
+    stat_upgrades: normalizeStatUpgrades(stat_upgrades),
     sync_status: "synced",
     updated_at: row.updated_at ?? new Date().toISOString(),
   }

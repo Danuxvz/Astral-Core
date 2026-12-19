@@ -31,7 +31,6 @@ const TYPE_LABELS: Record<PerkType, string> = {
   Restricción: "Restricción",
 }
 
-// Cores that get pinned to the top of the astral core select, in order.
 const CORE_SORT_PRIORITY = ["Desventaja"]
 
 function sortCores<T extends { name: string }>(cores: T[]): T[] {
@@ -43,6 +42,16 @@ function sortCores<T extends { name: string }>(cores: T[]): T[] {
     if (bi !== -1) return 1
     return a.name.localeCompare(b.name)
   })
+}
+
+/**
+ * Normalize a legacy `perkType` value. "Desventaja" was a PerkType
+ * before it became an Astral Core — old drafts may still carry it.
+ */
+function normalizePerkType(raw: unknown): PerkType {
+  if (raw === "Restricción") return "Restricción"
+  // "Perk", "Desventaja", undefined, or anything else → Perk
+  return "Perk"
 }
 
 export default function PerkEditor({
@@ -63,18 +72,25 @@ export default function PerkEditor({
 
   const seeded = useMemo(() => {
     if (draftPayload) {
+      // Defensive: old drafts predate `tags`, `icon`, `hasSlotBonus`,
+      // `slotsBonus` and the Desventaja→Perk type change. Fill in
+      // safe defaults so the editor doesn't crash on `tags.map` etc.
+      const raw = draftPayload as Partial<PerkDraftPayload> & {
+        perkType?: unknown
+      }
       return {
-        perkId: draftPayload.perkId,
-        name: draftPayload.name,
-        description: draftPayload.description,
-        tier: draftPayload.tier,
-        perkType: draftPayload.perkType,
-        icon: draftPayload.icon,
-        astralCoreId: draftPayload.astralCoreId,
-        tags: draftPayload.tags,
-        hasSlotBonus: draftPayload.hasSlotBonus,
-        slotsBonus: draftPayload.slotsBonus,
-        isPublished: draftPayload.isPublished,
+        perkId: raw.perkId ?? crypto.randomUUID(),
+        name: raw.name ?? "",
+        description: raw.description ?? "",
+        tier: typeof raw.tier === "number" ? raw.tier : 1,
+        perkType: normalizePerkType(raw.perkType),
+        icon: raw.icon ?? "",
+        astralCoreId: raw.astralCoreId ?? null,
+        tags: Array.isArray(raw.tags) ? raw.tags : [],
+        hasSlotBonus: raw.hasSlotBonus ?? false,
+        slotsBonus:
+          typeof raw.slotsBonus === "string" ? raw.slotsBonus : "",
+        isPublished: raw.isPublished ?? true,
       }
     }
     if (initialData) {
@@ -84,14 +100,13 @@ export default function PerkEditor({
         slotNum !== undefined && slotNum !== null && slotNum !== 0
       return {
         perkId: initialData.id,
-        name: initialData.name,
-        description: initialData.description,
-        tier: initialData.tier,
-        perkType: initialData.perk_type as PerkType,
+        name: initialData.name ?? "",
+        description: initialData.description ?? "",
+        tier: initialData.tier ?? 1,
+        perkType: normalizePerkType(initialData.perk_type),
         icon: initialData.icon ?? "",
         astralCoreId: initialData.astral_core_id ?? null,
-        tags: initialData.tags ?? [],
-        // Restrictions always give slots — toggle is forced on.
+        tags: Array.isArray(initialData.tags) ? initialData.tags : [],
         hasSlotBonus: isRestriction ? true : hasSlotValue,
         slotsBonus: hasSlotValue ? String(slotNum) : "",
         isPublished: initialData.status !== "hidden",
@@ -141,9 +156,6 @@ export default function PerkEditor({
 
   const sortedCores = useMemo(() => sortCores(astralCores), [astralCores])
 
-  // When switching from Restricción (which always shows the slot input)
-  // to Perk, auto-enable the toggle if the user already has a number in
-  // the field — otherwise their slot value would silently disappear.
   const handleSetType = (t: PerkType) => {
     setPerkType(t)
     if (t === "Perk" && !hasSlotBonus && slotsBonus.trim() !== "") {
@@ -330,6 +342,9 @@ export default function PerkEditor({
   }
 
   const isRestriction = perkType === "Restricción"
+  // Defensive — should always be an array thanks to seeding, but guard
+  // against any future write path that forgets to include `tags`.
+  const safeTags = Array.isArray(tags) ? tags : []
 
   return (
     <div className="perk-editor">
@@ -362,7 +377,6 @@ export default function PerkEditor({
           ))}
         </div>
 
-        {/* Slot toggle — only for Perks (Restricción always gives slots) */}
         {!isRestriction && (
           <>
             <label className="perk-editor-checkbox perk-editor-slot-toggle">
@@ -387,7 +401,6 @@ export default function PerkEditor({
           </>
         )}
 
-        {/* Slot input — always visible for Restrictions */}
         {isRestriction && (
           <label className="perk-editor-restriction-slots">
             <span>Espacios:</span>
@@ -433,7 +446,7 @@ export default function PerkEditor({
       <div className="perk-editor-tags">
         <span className="perk-editor-label">Etiquetas</span>
         <div className="perk-editor-tag-list">
-          {tags.map((slug) => (
+          {safeTags.map((slug) => (
             <span key={slug} className="perk-editor-tag-pill">
               <Tag slug={slug} nonInteractive />
               <button

@@ -9,46 +9,45 @@ export type CatalogNavItem = Pick<
 export const CATALOG_FEATURED: CatalogNavItem = {
   title: "Rueda de Constelaciones",
   description:
-    "Explore the complete constellation wheel — every module, skill, and perk charted in one place.",
+    "Cada Modulo, Astral Core, y Stat tree alineados por constelacion.",
   color: "#d4a017",
   href: "/catalogs/constellations",
 }
 
-/** Everything else. Add a new object here to add a new catalog subpage. */
 export const CATALOG_NAV: CatalogNavItem[] = [
   {
     title: "Modules",
-    description: "Browse all modules by tier, type, and effect",
+    description: "Todos los módulos por nivel, tipo y efecto",
     color: "#2c6e91",
     href: "/catalogs/modules",
   },
   {
     title: "Skills",
-    description: "Search skills by slots, cost, and source",
+    description: "Habilidades con costo y fuente",
     color: "#c0392b",
     href: "/catalogs/skills",
   },
   {
     title: "Perks",
-    description: "Explore perks and restrictions",
+    description: "Los perks y las restrictiones",
     color: "#7aa2f7",
     href: "/catalogs/perks",
   },
   {
     title: "Items",
-    description: "Equipment and components",
+    description: "Equipamiento, consumibles y componentes",
     color: "#b34180",
     href: "/catalogs/items",
   },
   {
     title: "Jobs",
-    description: "Jobs and their effects",
+    description: "Trabajos y sus efectos",
     color: "#16a34a",
     href: "/catalogs/jobs",
   },
   {
     title: "Characters",
-    description: "Public characters from the community",
+    description: "Personajes públicos de la comunidad",
     color: "#f97316",
     href: "/catalogs/characters",
   },

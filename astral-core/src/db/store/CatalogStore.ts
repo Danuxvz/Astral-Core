@@ -4,6 +4,7 @@ import { fetchAstralCores } from "../../services/AstralCoreService"
 import type { AstralCore, Catalog } from "../../types/Types"
 
 const EMPTY: Catalog[] = []
+const EMPTY_CORES: AstralCore[] = []
 
 function buildModuleIndex(catalogs: Catalog[]): Record<string, Catalog[]> {
   const map: Record<string, Catalog[]> = {}
@@ -22,6 +23,27 @@ function buildCatalogById(catalogs: Catalog[]): Record<string, Catalog> {
   return map
 }
 
+function buildCoresByCatalog(
+  cores: AstralCore[]
+): Record<string, AstralCore[]> {
+  const map: Record<string, AstralCore[]> = {}
+  for (const ac of cores) {
+    if (!ac.catalog_id) continue
+    if (!map[ac.catalog_id]) map[ac.catalog_id] = []
+    map[ac.catalog_id].push(ac)
+  }
+  // Sort cores within each catalog by sort_order, then name
+  for (const list of Object.values(map)) {
+    list.sort((a, b) => {
+      const as = a.sort_order ?? 999
+      const bs = b.sort_order ?? 999
+      if (as !== bs) return as - bs
+      return a.name.localeCompare(b.name)
+    })
+  }
+  return map
+}
+
 interface CatalogStore {
   catalogs: Catalog[]
   catalogById: Record<string, Catalog>
@@ -29,6 +51,7 @@ interface CatalogStore {
 
   astralCores: AstralCore[]
   astralCoreById: Record<string, AstralCore>
+  coresByCatalog: Record<string, AstralCore[]>
 
   loaded: boolean
   isLoading: boolean
@@ -45,6 +68,7 @@ export const useCatalogStore = create<CatalogStore>((set, get) => ({
   moduleToCatalogs: {},
   astralCores: [],
   astralCoreById: {},
+  coresByCatalog: {},
   loaded: false,
   isLoading: false,
   error: null,
@@ -69,6 +93,7 @@ export const useCatalogStore = create<CatalogStore>((set, get) => ({
         moduleToCatalogs: buildModuleIndex(catalogs),
         astralCores,
         astralCoreById,
+        coresByCatalog: buildCoresByCatalog(astralCores),
         loaded: true,
         isLoading: false,
       })
@@ -97,4 +122,8 @@ export function useCatalogById(
   id: string | null | undefined
 ): Catalog | undefined {
   return useCatalogStore((s) => (id ? s.catalogById[id] : undefined))
+}
+
+export function useCoresForCatalog(catalogId: string): AstralCore[] {
+  return useCatalogStore((s) => s.coresByCatalog[catalogId] ?? EMPTY_CORES)
 }

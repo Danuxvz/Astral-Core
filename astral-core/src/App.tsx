@@ -4,6 +4,7 @@ import Background from "./components/Background"
 import Header from "./components/pages/Header"
 import Landing from "./components/pages/Landing/Landing"
 import CatalogPage from "./components/pages/Catalog/Catalog"
+import ConstellationsCatalog from "./components/pages/Catalog/constellations/ConstellationsCatalog"
 import ModulesCatalog from "./components/pages/Catalog/modules/ModulesCatalog"
 import PerksCatalog from "./components/pages/Catalog/perks/PerksCatalog"
 import JobsCatalog from "./components/pages/Catalog/jobs/JobsCatalog"
@@ -34,6 +35,7 @@ function Shell() {
           <Route path="/" element={<Landing />} />
 
           <Route path="/catalogs" element={<CatalogPage />} />
+          <Route path="/catalogs/constellations" element={<ConstellationsCatalog />} />
           <Route path="/catalogs/modules" element={<ModulesCatalog />} />
           <Route path="/catalogs/perks" element={<PerksCatalog />} />
           <Route path="/catalogs/jobs" element={<JobsCatalog />} />
