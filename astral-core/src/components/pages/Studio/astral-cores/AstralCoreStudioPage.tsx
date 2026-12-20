@@ -934,10 +934,10 @@ export default function AstralCoreStudioPage() {
               </label>
 
               <section className="acs-subsection acs-unlock-section">
-                <div className="acs-subsection-heading"><div><span className="acs-section-kicker">UNLOCK REWARDS</span><h3>En creación de personaje</h3></div></div>
-                <p className="acs-association-help">Módulos adicionales que se desbloquean automáticamente al crear un personaje con este Core.</p>
+                <div className="acs-subsection-heading"><div><span className="acs-section-kicker">UNLOCK REWARDS</span></div></div>
                 <div className="acs-unlock-slot-field">
                   <span className="acs-row-label">Módulos iniciales</span>
+                  <p className="acs-association-help">Módulos adicionales que se desbloquean automáticamente al crear un personaje con este Core.</p>
                   <SlotGrid
                     slots={creationModuleSlots}
                     mode="edit"
@@ -949,10 +949,9 @@ export default function AstralCoreStudioPage() {
                     onSlotRemove={removeCreationModule}
                   />
                 </div>
-                <div className="acs-subsection-heading"><div><span className="acs-section-kicker">UNLOCK</span><h3>En desbloqueo</h3></div></div>
-                <p className="acs-association-help">Contenido concedido al desbloquear este Astral Core.</p>
                 <div className="acs-unlock-slot-field">
                   <span className="acs-row-label">Módulos al desbloquear</span>
+                  <p className="acs-association-help">Contenido concedido al desbloquear este Astral Core.</p>
                   <SlotGrid
                     slots={unlockModuleSlots}
                     mode="edit"

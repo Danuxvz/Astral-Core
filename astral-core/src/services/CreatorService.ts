@@ -6,6 +6,7 @@ const TABLES: Record<DraftContentType, string> = {
   module: "modules",
   skill: "skills",
   perk: "perks",
+  catalog: "catalogs",
   item: "items",
   job: "jobs",
   tag: "tags",

@@ -9,3 +9,4 @@ export interface Catalog extends BaseContent, Alignable {
   alignment_position?: number | null
   is_central?: boolean
 }
+
