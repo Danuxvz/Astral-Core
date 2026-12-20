@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react"
 import SearchBar from "../../ui/SearchBar"
 import FilterPanel from "../../ui/FilterPanel"
 import ItemList from "../../ui/ItemList"
@@ -12,11 +12,13 @@ type ActiveFilters = Record<string, FilterValue[]>
 export interface CatalogBrowserPageProps<T, C = undefined> {
   config: CatalogBrowserConfig<T, C>
   context?: C
+  toolbar?: ReactNode
 }
 
 export default function CatalogBrowserPage<T, C = undefined>({
   config,
   context,
+  toolbar,
 }: CatalogBrowserPageProps<T, C>) {
   const [search, setSearch] = useState("")
   const [activeFilters, setActiveFilters] = useState<ActiveFilters>({})
@@ -24,37 +26,23 @@ export default function CatalogBrowserPage<T, C = undefined>({
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [selectedId, setSelectedId] = useState<string | null>(null)
-
-  // Sort mode — defaults to the first mode if the config offers any
-  const [sortModeKey, setSortModeKey] = useState<string>(
-    config.sortModes?.[0]?.key ?? ""
-  )
+  const [sortModeKey, setSortModeKey] = useState<string>(config.sortModes?.[0]?.key ?? "")
 
   const activeSortMode = useMemo(() => {
     if (!config.sortModes?.length) return null
-    return (
-      config.sortModes.find((m) => m.key === sortModeKey) ??
-      config.sortModes[0]
-    )
+    return config.sortModes.find((mode) => mode.key === sortModeKey) ?? config.sortModes[0]
   }, [config.sortModes, sortModeKey])
 
   const sortFn = activeSortMode?.sort ?? config.sort
-  const activeGroupBy =
-    activeSortMode?.groupBy !== undefined
-      ? activeSortMode.groupBy
-      : config.groupBy
-  const formatGroupLabel =
-    activeSortMode?.formatGroupLabel ?? config.formatGroupLabel
+  const activeGroupBy = activeSortMode?.groupBy !== undefined ? activeSortMode.groupBy : config.groupBy
+  const formatGroupLabel = activeSortMode?.formatGroupLabel ?? config.formatGroupLabel
 
-  // Load on collection change
   useEffect(() => {
     let cancelled = false
     setLoading(true)
     setError(null)
     setSelectedId(null)
-
-    config
-      .load()
+    config.load()
       .then((data) => {
         if (cancelled) return
         setItems(data)
@@ -66,76 +54,48 @@ export default function CatalogBrowserPage<T, C = undefined>({
         setError("Failed to load content.")
         setLoading(false)
       })
-
-    return () => {
-      cancelled = true
-    }
+    return () => { cancelled = true }
   }, [config])
 
-  // Filter → sort
   const visibleItems = useMemo(() => {
     const q = search.trim().toLowerCase()
-
     const filtered = items.filter((item) => {
       if (q && !config.searchMatch(item, q)) return false
-
       for (const filter of config.filters) {
         const values = activeFilters[filter.key]
-        if (values && values.length > 0) {
-          if (!filter.match(item, values, context as C)) return false
-        }
+        if (values && values.length > 0 && !filter.match(item, values, context as C)) return false
       }
-
       return true
     })
-
     if (!sortFn) return filtered
-
     const sorted = [...filtered]
     sorted.sort((a, b) => sortFn(a, b, context as C))
     return sorted
   }, [items, search, activeFilters, config, context, sortFn])
 
-  // Memoize the groupBy wrapper so ItemList's memoization stays effective
   const groupByFn = useMemo(
-    () =>
-      activeGroupBy
-        ? (item: T) => activeGroupBy(item, context as C)
-        : undefined,
+    () => activeGroupBy ? (item: T) => activeGroupBy(item, context as C) : undefined,
     [activeGroupBy, context]
   )
 
   const selected = useMemo(
-    () => visibleItems.find((i) => config.getId(i) === selectedId) ?? null,
+    () => visibleItems.find((item) => config.getId(item) === selectedId) ?? null,
     [visibleItems, selectedId, config]
   )
 
-  const handleToggleFilter = useCallback(
-    (key: string, value: FilterValue) => {
-      setActiveFilters((prev) => {
-        const current = prev[key] ?? []
-        const exists = current.includes(value)
-        const next = exists
-          ? current.filter((v) => v !== value)
-          : [...current, value]
-        return { ...prev, [key]: next }
-      })
-    },
-    []
-  )
+  const handleToggleFilter = useCallback((key: string, value: FilterValue) => {
+    setActiveFilters((previous) => {
+      const current = previous[key] ?? []
+      return { ...previous, [key]: current.includes(value) ? current.filter((v) => v !== value) : [...current, value] }
+    })
+  }, [])
 
   const handleClearFilters = useCallback(() => setActiveFilters({}), [])
-
-  const handleSelect = useCallback(
-    (item: T) => {
-      const id = config.getId(item)
-      setSelectedId((current) => (current === id ? null : id))
-    },
-    [config]
-  )
-
-  const showSortToggle =
-    !!config.sortModes && config.sortModes.length > 1
+  const handleSelect = useCallback((item: T) => {
+    const id = config.getId(item)
+    setSelectedId((current) => current === id ? null : id)
+  }, [config])
+  const showSortToggle = Boolean(config.sortModes && config.sortModes.length > 1)
 
   return (
     <main className="catalog-browser">
@@ -143,24 +103,15 @@ export default function CatalogBrowserPage<T, C = undefined>({
         <h1>{config.title}</h1>
         {config.subtitle && <p>{config.subtitle}</p>}
       </header>
-
       <div className="catalog-browser-layout">
         <section className="catalog-browser-left">
+          {toolbar}
           <SearchBar
             value={search}
             onChange={setSearch}
             placeholder={`Search ${config.collection}…`}
-            trailing={
-              showSortToggle ? (
-                <SortToggle
-                  modes={config.sortModes!}
-                  currentKey={sortModeKey}
-                  onChange={setSortModeKey}
-                />
-              ) : undefined
-            }
+            trailing={showSortToggle ? <SortToggle modes={config.sortModes!} currentKey={sortModeKey} onChange={setSortModeKey} /> : undefined}
           />
-
           <FilterPanel
             filters={config.filters}
             items={items}
@@ -169,7 +120,6 @@ export default function CatalogBrowserPage<T, C = undefined>({
             onClear={handleClearFilters}
             context={context as C}
           />
-
           <ItemList
             items={visibleItems}
             loading={loading}
@@ -183,13 +133,8 @@ export default function CatalogBrowserPage<T, C = undefined>({
             formatGroupLabel={formatGroupLabel}
           />
         </section>
-
         <section className="catalog-browser-right">
-          <DetailPanel
-            item={selected}
-            DetailView={config.DetailView}
-            empty={config.EmptyDetail}
-          />
+          <DetailPanel item={selected} DetailView={config.DetailView} empty={config.EmptyDetail} />
         </section>
       </div>
     </main>

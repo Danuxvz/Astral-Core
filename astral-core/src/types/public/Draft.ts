@@ -1,6 +1,6 @@
 import type { ContentType } from "../core/Content"
 
-export type DraftContentType = Exclude<ContentType, "catalog">
+export type DraftContentType = ContentType
 
 export interface DraftRecord {
   id: string

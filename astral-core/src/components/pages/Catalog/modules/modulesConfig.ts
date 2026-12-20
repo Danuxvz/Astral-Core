@@ -1,156 +1,57 @@
-import type {
-  CatalogBrowserConfig,
-  FilterDef,
-  FilterOption,
-  Catalog,
-} from "../../../../types/Types"
-import type { Module } from "../../../../types/Types"
+import type { CatalogBrowserConfig, FilterDef, FilterOption, Catalog, Module } from "../../../../types/Types"
 import { fetchModules } from "../../../../services/ModuleService"
 import TagFilterOption from "../../../ui/FilterOption"
 import ModuleItemCard from "./ModuleItemCard"
 import ModuleDetail from "./ModuleDetail"
 
+const SORT_LAST = "\uffff"
+const MODULE_TYPE_ORDER: Record<string, number> = { effect: 0, range: 1, special: 2 }
+
 function tierOptions(items: Module[]): FilterOption[] {
-  const set = new Set<number>()
-  for (const m of items) {
-    if (typeof m.tier === "number") set.add(m.tier)
-  }
-  return [...set].sort((a, b) => a - b).map((t) => ({
-    value: t,
-    label: `Tier ${t}`,
-  }))
+  const set = new Set(items.map((m) => m.tier).filter((t): t is number => typeof t === "number"))
+  return [...set].sort((a, b) => a - b).map((t) => ({ value: t, label: `Tier ${t}` }))
 }
-
 function moduleTypeOptions(items: Module[]): FilterOption[] {
-  const set = new Set<string>()
-  for (const m of items) {
-    if (m.module_type) set.add(m.module_type)
-  }
-  return [...set].sort().map((t) => ({
-    value: t,
-    label: t.charAt(0).toUpperCase() + t.slice(1),
-  }))
+  const set = new Set(items.map((m) => m.module_type).filter(Boolean))
+  return [...set].sort().map((t) => ({ value: t, label: t.charAt(0).toUpperCase() + t.slice(1) }))
 }
-
-function constellationOptions(
-  items: Module[],
-  moduleToCatalogs: Record<string, Catalog[]>
-): FilterOption[] {
+function constellationOptions(items: Module[], moduleToCatalogs: Record<string, Catalog[]>): FilterOption[] {
   const seen = new Map<string, string>()
-  for (const item of items) {
-    for (const catalog of moduleToCatalogs[item.id] ?? []) {
-      if (!seen.has(catalog.id)) seen.set(catalog.id, catalog.name)
-    }
-  }
-  return [...seen]
-    .sort((a, b) => a[1].localeCompare(b[1]))
-    .map(([id, name]) => ({ value: id, label: name }))
+  for (const item of items) for (const catalog of moduleToCatalogs[item.id] ?? []) if (!seen.has(catalog.id)) seen.set(catalog.id, catalog.name)
+  return [...seen].sort((a, b) => a[1].localeCompare(b[1])).map(([id, name]) => ({ value: id, label: name }))
 }
-
 function tagOptions(items: Module[]): FilterOption[] {
   const set = new Set<string>()
-  for (const item of items) {
-    for (const slug of item.tags ?? []) set.add(slug)
-  }
+  for (const item of items) for (const slug of item.tags ?? []) set.add(slug)
   return [...set].sort().map((slug) => ({ value: slug, label: slug }))
 }
-
-/* ---- Sort helpers ---- */
-
-const SORT_LAST = "\uffff"
-
-function tierThenConstellation(
-  a: Module,
-  b: Module,
-  moduleToCatalogs: Record<string, Catalog[]>
-): number {
-  if (a.tier !== b.tier) return a.tier - b.tier
-
-  const aCats = moduleToCatalogs[a.id] ?? []
-  const bCats = moduleToCatalogs[b.id] ?? []
-  const aName = aCats.length > 0 ? aCats[0].name : SORT_LAST
-  const bName = bCats.length > 0 ? bCats[0].name : SORT_LAST
-
-  const byConstellation = aName.localeCompare(bName)
-  if (byConstellation !== 0) return byConstellation
-
-  return a.name.localeCompare(b.name)
+function moduleCatalogName(module: Module, moduleToCatalogs: Record<string, Catalog[]>): string {
+  return (moduleToCatalogs[module.id] ?? []).filter((catalog) => catalog.name.toLowerCase() !== "abismo").map((catalog) => catalog.name).sort((a, b) => a.localeCompare(b))[0] ?? SORT_LAST
 }
-
-function alphabeticalModule(a: Module, b: Module): number {
-  return a.name.localeCompare(b.name)
+function tierThenTypeThenCatalog(a: Module, b: Module, moduleToCatalogs: Record<string, Catalog[]>): number {
+  return a.tier - b.tier || (MODULE_TYPE_ORDER[a.module_type] ?? 9) - (MODULE_TYPE_ORDER[b.module_type] ?? 9) || moduleCatalogName(a, moduleToCatalogs).localeCompare(moduleCatalogName(b, moduleToCatalogs)) || a.name.localeCompare(b.name)
 }
+function tierThenCatalogThenType(a: Module, b: Module, moduleToCatalogs: Record<string, Catalog[]>): number {
+  return a.tier - b.tier || moduleCatalogName(a, moduleToCatalogs).localeCompare(moduleCatalogName(b, moduleToCatalogs)) || (MODULE_TYPE_ORDER[a.module_type] ?? 9) - (MODULE_TYPE_ORDER[b.module_type] ?? 9) || a.name.localeCompare(b.name)
+}
+function tierThenAlphabetical(a: Module, b: Module): number { return a.tier - b.tier || a.name.localeCompare(b.name) }
 
-/** Filters reusable by the studio page. */
-export function buildModuleFilters(): FilterDef<
-  Module,
-  Record<string, Catalog[]>
->[] {
+export function buildModuleFilters(): FilterDef<Module, Record<string, Catalog[]>>[] {
   return [
-    {
-      key: "tier",
-      label: "Tier",
-      options: (items) => tierOptions(items),
-      match: (m, values) => values.includes(m.tier),
-    },
-    {
-      key: "module_type",
-      label: "Type",
-      options: (items) => moduleTypeOptions(items),
-      match: (m, values) => values.includes(m.module_type),
-    },
-    {
-      key: "constellation",
-      label: "Constellation",
-      options: constellationOptions,
-      match: (m, values, moduleToCatalogs) => {
-        const cats = moduleToCatalogs[m.id] ?? []
-        return cats.some((c) => values.includes(c.id))
-      },
-    },
-    {
-      key: "tags",
-      label: "Tags",
-      layout: "tags",
-      options: (items) => tagOptions(items),
-      match: (m, values) => (m.tags ?? []).some((t) => values.includes(t)),
-      renderOption: TagFilterOption,
-    },
+    { key: "tier", label: "Tier", options: (items) => tierOptions(items), match: (m, values) => values.includes(m.tier) },
+    { key: "module_type", label: "Type", options: (items) => moduleTypeOptions(items), match: (m, values) => values.includes(m.module_type) },
+    { key: "constellation", label: "Constellation", options: constellationOptions, match: (m, values, moduleToCatalogs) => (moduleToCatalogs[m.id] ?? []).some((c) => values.includes(c.id)) },
+    { key: "tags", label: "Tags", layout: "tags", options: (items) => tagOptions(items), match: (m, values) => (m.tags ?? []).some((t) => values.includes(t)), renderOption: TagFilterOption },
   ]
 }
 
-export const modulesConfig: CatalogBrowserConfig<
-  Module,
-  Record<string, Catalog[]>
-> = {
-  collection: "modules",
-  title: "Modules",
-  subtitle: "Browse every module in Astral Core.",
-
-  load: fetchModules,
-  getId: (m) => m.id,
-
-  searchMatch: (m, q) =>
-    m.name.toLowerCase().includes(q) ||
-    m.description.toLowerCase().includes(q) ||
-    (m.tags ?? []).some((t) => t.toLowerCase().includes(q)),
-
+export const modulesConfig: CatalogBrowserConfig<Module, Record<string, Catalog[]>> = {
+  collection: "modules", title: "Modules", subtitle: "Browse every module in Astral Core.", load: fetchModules, getId: (m) => m.id,
+  searchMatch: (m, q) => m.name.toLowerCase().includes(q) || m.description.toLowerCase().includes(q) || (m.tags ?? []).some((t) => t.toLowerCase().includes(q)),
   sortModes: [
-    {
-      key: "tier-constellation",
-      label: "tier",
-      sort: tierThenConstellation,
-      groupBy: (m) => `Tier ${m.tier}`,
-    },
-    {
-      key: "alpha",
-      label: "abc",
-      sort: alphabeticalModule,
-    },
+    { key: "type", label: "type", sort: tierThenTypeThenCatalog, groupBy: (m) => `Tier ${m.tier}` },
+    { key: "catalog", label: "catalog", sort: tierThenCatalogThenType, groupBy: (m) => `Tier ${m.tier}` },
+    { key: "alpha", label: "abc", sort: tierThenAlphabetical, groupBy: (m) => `Tier ${m.tier}` },
   ],
-
-  filters: buildModuleFilters(),
-
-  ItemCard: ModuleItemCard,
-  DetailView: ModuleDetail,
+  filters: buildModuleFilters(), ItemCard: ModuleItemCard, DetailView: ModuleDetail,
 }

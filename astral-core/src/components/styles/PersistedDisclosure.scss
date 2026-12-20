@@ -1,0 +1,58 @@
+.persisted-disclosure {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.persisted-disclosure-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  width: 100%;
+  padding: 0.55rem 0.7rem;
+  border: 1px solid #2b4f8a;
+  border-radius: 7px;
+  background: rgba(31, 58, 95, 0.72);
+  color: #9ab4e6;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+
+  &:hover {
+    border-color: #7aa2f7;
+    background: rgba(43, 79, 138, 0.72);
+  }
+
+  &:focus-visible {
+    outline: 2px solid #7aa2f7;
+    outline-offset: 2px;
+  }
+}
+
+.persisted-disclosure-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-width: 0;
+}
+
+.persisted-disclosure-indicator {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 1.2rem;
+  width: 1.2rem;
+  height: 1.2rem;
+  border-radius: 4px;
+  background: rgba(122, 162, 247, 0.12);
+  color: #c0d0f0;
+  font-size: 1rem;
+  line-height: 1;
+}
+
+.persisted-disclosure-content {
+  min-width: 0;
+  padding-top: 0.55rem;
+}

@@ -34,6 +34,7 @@ const STUDIO_SEGMENT_LABELS: Record<string, string> = {
   job: 'Jobs',
   tag: 'Tags',
   astral_core: 'Astral Cores',
+  'astral-core': 'Astral Core Studio',
 }
 
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)

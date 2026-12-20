@@ -1,0 +1,41 @@
+/* Collapsible tiers keep the original constellation wheel language:
+   centered tier dots, no button chrome, with only a small chevron at right. */
+.cv-tier-disclosure {
+  .persisted-disclosure-header {
+    position: relative;
+    justify-content: center;
+    min-height: 28px;
+    padding: 0.15rem 1.5rem;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    color: inherit;
+
+    &:hover {
+      border-color: transparent;
+      background: transparent;
+      filter: brightness(1.18);
+    }
+  }
+
+  .persisted-disclosure-title {
+    justify-content: center;
+  }
+
+  .persisted-disclosure-indicator.is-chevron {
+    position: absolute;
+    right: 0.35rem;
+    top: 50%;
+    transform: translateY(-50%);
+    width: auto;
+    height: auto;
+    border-radius: 0;
+    background: transparent;
+    color: #9ab4e6;
+    font-size: 1rem;
+  }
+
+  .persisted-disclosure-content {
+    padding-top: 0.45rem;
+  }
+}

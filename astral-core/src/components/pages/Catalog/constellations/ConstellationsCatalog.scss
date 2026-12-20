@@ -1,0 +1,24 @@
+
+/* Persistable tier collapse controls */
+.cv-tier-disclosure {
+  .persisted-disclosure-header {
+    justify-content: center;
+    min-height: 40px;
+    padding: 0.35rem 0.75rem;
+    background: rgba(15, 25, 45, 0.65);
+  }
+
+  .persisted-disclosure-title {
+    justify-content: center;
+  }
+
+  .persisted-disclosure-content {
+    padding-top: 0.6rem;
+  }
+}
+
+.cv-tier-count {
+  color: #6b7fa8;
+  font-size: 0.7rem;
+  font-weight: 500;
+}

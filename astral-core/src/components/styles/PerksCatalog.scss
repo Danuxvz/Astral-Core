@@ -1,0 +1,40 @@
+.perk-catalog-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.2rem;
+  padding: 0.2rem;
+  border: 1px solid #2b4f8a;
+  border-radius: 8px;
+  background: #0b1a2f;
+
+  button {
+    min-height: 36px;
+    padding: 0.4rem 0.75rem;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    background: transparent;
+    color: #9ab4e6;
+    font-family: inherit;
+    font-size: 0.82rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+
+    &:hover {
+      background: rgba(43, 79, 138, 0.55);
+      color: #e0e8ff;
+    }
+
+    &.is-active {
+      border-color: #7aa2f7;
+      background: #1f3a5f;
+      color: #ffffff;
+      box-shadow: 0 0 0 1px rgba(122, 162, 247, 0.18);
+    }
+
+    &:focus-visible {
+      outline: 2px solid #7aa2f7;
+      outline-offset: 2px;
+    }
+  }
+}
