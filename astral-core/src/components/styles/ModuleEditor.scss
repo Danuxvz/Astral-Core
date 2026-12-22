@@ -58,15 +58,24 @@
   font-size: 0.78rem;
   font-weight: 600;
 
+  input,
   select {
-    min-width: 130px;
-    max-width: 220px;
     background: #0b1a2f;
     border: 1px solid #2b4f8a;
     border-radius: 6px;
     padding: 0.35rem 0.55rem;
     color: #e0e8ff;
     font: inherit;
+    min-width: 0;
+  }
+
+  input {
+    width: 150px;
+    max-width: 32vw;
+  }
+
+  select {
+    min-width: 76px;
   }
 }
 
@@ -144,8 +153,9 @@
 }
 
 .module-editor-tags {
-  flex: 1 1 100%;
+  width: 45%;
   display: flex;
+  flex-wrap: wrap;
   flex-direction: column;
   gap: 0.4rem;
   padding-bottom: 0.25rem;

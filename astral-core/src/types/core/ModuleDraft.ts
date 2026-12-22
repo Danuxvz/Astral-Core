@@ -16,5 +16,6 @@ export interface ModuleDraftPayload {
   description: string
   tags?: string[]
   costTagSlug?: string | null
+  costValue?: string
   isPublished: boolean
 }

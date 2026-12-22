@@ -9,7 +9,7 @@ export type CatalogNavItem = Pick<
 export const CATALOG_FEATURED: CatalogNavItem = {
   title: "Rueda de Constelaciones",
   description:
-    "Cada Modulo, Astral Core, y Stat tree alineados por constelacion.",
+    "",
   color: "#d4a017",
   href: "/catalogs/constellations",
 }
@@ -17,37 +17,37 @@ export const CATALOG_FEATURED: CatalogNavItem = {
 export const CATALOG_NAV: CatalogNavItem[] = [
   {
     title: "Modules",
-    description: "Todos los módulos por nivel, tipo y efecto",
+    description: "",
     color: "#2c6e91",
     href: "/catalogs/modules",
   },
   {
     title: "Skills",
-    description: "Habilidades con costo y fuente",
+    description: "",
     color: "#c0392b",
     href: "/catalogs/skills",
   },
   {
     title: "Perks",
-    description: "Los perks y las restrictiones",
+    description: "",
     color: "#7aa2f7",
     href: "/catalogs/perks",
   },
   {
     title: "Items",
-    description: "Equipamiento, consumibles y componentes",
+    description: "",
     color: "#b34180",
     href: "/catalogs/items",
   },
   {
     title: "Jobs",
-    description: "Trabajos y sus efectos",
+    description: "",
     color: "#16a34a",
     href: "/catalogs/jobs",
   },
   {
     title: "Characters",
-    description: "Personajes públicos de la comunidad",
+    description: "",
     color: "#f97316",
     href: "/catalogs/characters",
   },

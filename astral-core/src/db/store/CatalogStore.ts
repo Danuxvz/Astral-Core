@@ -6,9 +6,21 @@ import type { AstralCore, Catalog } from "../../types/Types"
 const EMPTY: Catalog[] = []
 const EMPTY_CORES: AstralCore[] = []
 
+/** Abismo is a mirror catalog: keep it in the catalog data for the wheel, but
+ * never include it in ordinary module-to-catalog membership lists. */
+export function isAbyssalCatalog(
+  catalog: Catalog | null | undefined
+): boolean {
+  if (!catalog) return false
+  const isCentral =
+    (catalog as Catalog & { is_central?: boolean }).is_central === true
+  return isCentral || catalog.name.trim().toLocaleLowerCase() === "abismo"
+}
+
 function buildModuleIndex(catalogs: Catalog[]): Record<string, Catalog[]> {
   const map: Record<string, Catalog[]> = {}
   for (const catalog of catalogs) {
+    if (isAbyssalCatalog(catalog)) continue
     for (const moduleId of catalog.modules ?? []) {
       if (!map[moduleId]) map[moduleId] = []
       map[moduleId].push(catalog)
@@ -32,7 +44,6 @@ function buildCoresByCatalog(
     if (!map[ac.catalog_id]) map[ac.catalog_id] = []
     map[ac.catalog_id].push(ac)
   }
-  // Sort cores within each catalog by sort_order, then name
   for (const list of Object.values(map)) {
     list.sort((a, b) => {
       const as = a.sort_order ?? 999
@@ -45,8 +56,10 @@ function buildCoresByCatalog(
 }
 
 interface CatalogStore {
+  /** All catalogs, including Abismo. Needed by the constellation wheel. */
   catalogs: Catalog[]
   catalogById: Record<string, Catalog>
+  /** Ordinary memberships only. Abismo is intentionally omitted. */
   moduleToCatalogs: Record<string, Catalog[]>
 
   astralCores: AstralCore[]

@@ -22,9 +22,27 @@ function constellationOptions(items: Module[], moduleToCatalogs: Record<string, 
   for (const item of items) for (const catalog of moduleToCatalogs[item.id] ?? []) if (!seen.has(catalog.id)) seen.set(catalog.id, catalog.name)
   return [...seen].sort((a, b) => a[1].localeCompare(b[1])).map(([id, name]) => ({ value: id, label: name }))
 }
+function requirementTagSlug(item: Module): string {
+  if (item.cost_tag === "ep_cost" || item.cost_tag === "hp_cost") {
+    return item.cost_value?.trim() ? item.cost_tag : ""
+  }
+  return item.cost_value?.trim() || item.cost_tag || ""
+}
+
+function moduleTagSlugs(item: Module): string[] {
+  const requirement = requirementTagSlug(item)
+  return [
+    ...(item.tags ?? []).filter(
+      (slug) => slug !== item.cost_tag && slug !== "ep_cost" && slug !== "hp_cost"
+    ),
+    ...(requirement ? [requirement] : []),
+    ...extractRichTextTagSlugs(item.description),
+  ]
+}
+
 function tagOptions(items: Module[]): FilterOption[] {
   const set = new Set<string>()
-  for (const item of items) for (const slug of [...(item.tags ?? []), ...(item.cost_tag ? [item.cost_tag] : []), ...extractRichTextTagSlugs(item.description)]) set.add(slug)
+  for (const item of items) for (const slug of moduleTagSlugs(item)) set.add(slug)
   return [...set].sort().map((slug) => ({ value: slug, label: slug }))
 }
 function moduleCatalogName(module: Module, moduleToCatalogs: Record<string, Catalog[]>): string {
@@ -43,13 +61,13 @@ export function buildModuleFilters(): FilterDef<Module, Record<string, Catalog[]
     { key: "tier", label: "Tier", options: (items) => tierOptions(items), match: (m, values) => values.includes(m.tier) },
     { key: "module_type", label: "Tipo", options: (items) => moduleTypeOptions(items), match: (m, values) => values.includes(m.module_type) },
     { key: "constellation", label: "Constellación", options: constellationOptions, match: (m, values, moduleToCatalogs) => (moduleToCatalogs[m.id] ?? []).some((c) => values.includes(c.id)) },
-    { key: "tags", label: "Etiquetas", layout: "tags", options: (items) => tagOptions(items), match: (m, values) => [...(m.tags ?? []), ...(m.cost_tag ? [m.cost_tag] : []), ...extractRichTextTagSlugs(m.description)].some((t) => values.includes(t)), renderOption: TagFilterOption },
+    { key: "tags", label: "Etiquetas", layout: "tags", options: (items) => tagOptions(items), match: (m, values) => moduleTagSlugs(m).some((t) => values.includes(t)), renderOption: TagFilterOption },
   ]
 }
 
 export const modulesConfig: CatalogBrowserConfig<Module, Record<string, Catalog[]>> = {
   collection: "módulos", title: "Módulos", subtitle: "Explora todos los módulos de Astral Core.", load: fetchModules, getId: (m) => m.id,
-  searchMatch: (m, q) => m.name.toLowerCase().includes(q) || m.description.toLowerCase().includes(q) || [...(m.tags ?? []), ...(m.cost_tag ? [m.cost_tag] : []), ...extractRichTextTagSlugs(m.description)].some((t) => t.toLowerCase().includes(q)),
+  searchMatch: (m, q) => m.name.toLowerCase().includes(q) || m.description.toLowerCase().includes(q) || moduleTagSlugs(m).some((t) => t.toLowerCase().includes(q)),
   sortModes: [
     { key: "type", label: "Tipo", sort: tierThenTypeThenCatalog, groupBy: (m) => `Tier ${m.tier}` },
     { key: "catalog", label: "Constelación", sort: tierThenCatalogThenType, groupBy: (m) => `Tier ${m.tier}` },

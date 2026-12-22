@@ -43,10 +43,10 @@ async function syncModuleCatalog(moduleId: string, targetCatalogId: string | nul
 }
 
 export async function saveModule(payload: {
-  id: string; created_by: string; creator_tag?: string | null; name: string; description: string; tags: string[]; tier: number; module_type: string; icon: string; icon_tint: boolean; cost_tag?: string | null; range_type?: string | null; range_value?: string | null; duration?: string | null; element?: string | null; timing?: string | null; status?: "active" | "hidden"; catalog_id?: string | null
+  id: string; created_by: string; creator_tag?: string | null; name: string; description: string; tags: string[]; tier: number; module_type: string; icon: string; icon_tint: boolean; cost_tag?: string | null; cost_value?: string | null; range_type?: string | null; range_value?: string | null; duration?: string | null; element?: string | null; timing?: string | null; status?: "active" | "hidden"; catalog_id?: string | null
 }): Promise<void> {
   const { error } = await supabase.from("modules").upsert({
-    id: payload.id, created_by: payload.created_by, creator_tag: payload.creator_tag ?? null, name: payload.name, description: payload.description, content_type: "module", tags: payload.tags, tier: payload.tier, module_type: payload.module_type, icon: payload.icon, icon_tint: payload.icon_tint, cost_tag: payload.cost_tag ?? null, range_type: payload.range_type ?? null, range_value: payload.range_value ?? null, duration: payload.duration ?? null, element: payload.element ?? null, timing: payload.timing ?? null, status: payload.status ?? "active", updated_at: new Date().toISOString(),
+    id: payload.id, created_by: payload.created_by, creator_tag: payload.creator_tag ?? null, name: payload.name, description: payload.description, content_type: "module", tags: payload.tags, tier: payload.tier, module_type: payload.module_type, icon: payload.icon, icon_tint: payload.icon_tint, cost_tag: payload.cost_tag ?? null, cost_value: payload.cost_value ?? null, range_type: payload.range_type ?? null, range_value: payload.range_value ?? null, duration: payload.duration ?? null, element: payload.element ?? null, timing: payload.timing ?? null, status: payload.status ?? "active", updated_at: new Date().toISOString(),
   })
   if (error) throw error
   if (payload.catalog_id !== undefined) await syncModuleCatalog(payload.id, payload.catalog_id ?? null)

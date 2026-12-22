@@ -7,14 +7,14 @@ interface ModuleTagListProps {
   className?: string
 }
 
-/**
- * Shared module-tag renderer. It keeps every stored tag and adds metadata
- * fields that are maintained outside the `tags` array (notably duration).
- * Built-in metadata gets its proper visual category; custom tags still use
- * the category stored in the tags table.
- */
+/** Shared module-tag renderer, including requirement/cost tags. */
 export default function ModuleTagList({ module, className = "" }: ModuleTagListProps) {
-  const slugs = [...(module.tags ?? []), ...(module.cost_tag ? [module.cost_tag] : []), ...extractRichTextTagSlugs(module.description)]
+  const slugs = [
+    ...(module.tags ?? []).filter(
+      (slug) => slug !== module.cost_tag && slug !== "ep_cost" && slug !== "hp_cost"
+    ),
+    ...extractRichTextTagSlugs(module.description),
+  ]
 
   if (module.module_type === "effect") {
     if (module.element) slugs.push(module.element)
@@ -27,7 +27,17 @@ export default function ModuleTagList({ module, className = "" }: ModuleTagListP
   }
 
   const uniqueSlugs = Array.from(new Set(slugs.filter((slug) => slug.length > 0)))
-  if (uniqueSlugs.length === 0) return null
+
+  const costValue = module.cost_value?.trim() ?? ""
+  const isTypedCost = module.cost_tag === "ep_cost" || module.cost_tag === "hp_cost"
+  // Older records may have a custom requirement slug in cost_tag. Keep it
+  // visible as a requirement until that record is edited and saved again.
+  const requirementSlug = isTypedCost
+    ? (costValue ? module.cost_tag! : "")
+    : costValue || module.cost_tag || ""
+  const requirementValue = isTypedCost ? costValue || undefined : undefined
+
+  if (uniqueSlugs.length === 0 && !requirementSlug) return null
 
   const categoryFor = (slug: string): string | undefined => {
     if (module.module_type === "range" && module.range_type === slug) return "range"
@@ -43,6 +53,14 @@ export default function ModuleTagList({ module, className = "" }: ModuleTagListP
 
   return (
     <div className={className}>
+      {requirementSlug && (
+        <Tag
+          key="module-requirement"
+          slug={requirementSlug}
+          value={requirementValue}
+          category="requirement"
+        />
+      )}
       {uniqueSlugs.map((slug) => (
         <Tag key={slug} slug={slug} category={categoryFor(slug)} />
       ))}

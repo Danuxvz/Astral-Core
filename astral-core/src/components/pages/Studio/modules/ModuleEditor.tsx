@@ -6,7 +6,7 @@ import type {
   Catalog,
 } from "../../../../types/Types"
 import { useSession } from "../../../../db/useSession"
-import { useCatalogStore } from "../../../../db/store/CatalogStore"
+import { isAbyssalCatalog, useCatalogStore } from "../../../../db/store/CatalogStore"
 import { useTagStore } from "../../../../db/store/TagStore"
 import { useAdminModeStore } from "../../../../db/store/AdminModeStore"
 import { getCreatorIdentity } from "../../../../services/CreatorService"
@@ -70,6 +70,7 @@ export default function ModuleEditor({
   )
 
   const moduleToCatalogs = useCatalogStore((s) => s.moduleToCatalogs)
+  const catalogById = useCatalogStore((s) => s.catalogById)
 
   const seeded = useMemo(() => {
     if (draftPayload) {
@@ -85,10 +86,21 @@ export default function ModuleEditor({
         duration: draftPayload.duration,
         element: draftPayload.element,
         timing: draftPayload.timing,
-        catalogId: draftPayload.catalogId,
+        catalogId:
+          draftPayload.catalogId && !isAbyssalCatalog(catalogById[draftPayload.catalogId])
+            ? draftPayload.catalogId
+            : null,
         description: draftPayload.description,
         tags: Array.isArray(draftPayload.tags) ? draftPayload.tags : [],
-        costTagSlug: draftPayload.costTagSlug ?? "",
+        costTagSlug:
+          draftPayload.costTagSlug === "ep_cost" || draftPayload.costTagSlug === "hp_cost"
+            ? draftPayload.costTagSlug
+            : "",
+        costValue:
+          draftPayload.costValue ??
+          (draftPayload.costTagSlug && draftPayload.costTagSlug !== "ep_cost" && draftPayload.costTagSlug !== "hp_cost"
+            ? draftPayload.costTagSlug
+            : ""),
         isPublished: draftPayload.isPublished,
       }
     }
@@ -111,8 +123,17 @@ export default function ModuleEditor({
         tags: (initialData.tags ?? []).filter((slug) => !new Set([
           ...ELEMENT_DEFAULTS, ...RANGE_TYPE_DEFAULTS, ...TIMING_DEFAULTS,
           ...DURATION_DEFAULTS, "special_category", initialData.cost_tag ?? "",
+          "ep_cost", "hp_cost",
         ]).has(slug)),
-        costTagSlug: initialData.cost_tag ?? "",
+        costTagSlug:
+          initialData.cost_tag === "ep_cost" || initialData.cost_tag === "hp_cost"
+            ? initialData.cost_tag
+            : "",
+        costValue:
+          initialData.cost_value ??
+          (initialData.cost_tag && initialData.cost_tag !== "ep_cost" && initialData.cost_tag !== "hp_cost"
+            ? initialData.cost_tag
+            : ""),
         isPublished: initialData.status !== "hidden",
       }
     }
@@ -132,9 +153,10 @@ export default function ModuleEditor({
       description: "",
       tags: [] as string[],
       costTagSlug: "",
+      costValue: "",
       isPublished: true,
     }
-  }, [initialData, draftPayload, moduleToCatalogs])
+  }, [initialData, draftPayload, moduleToCatalogs, catalogById])
 
   const [moduleId] = useState(seeded.moduleId)
   const [name, setName] = useState(seeded.name)
@@ -151,6 +173,7 @@ export default function ModuleEditor({
   const [description, setDescription] = useState(seeded.description)
   const [tags, setTags] = useState<string[]>(seeded.tags)
   const [costTagSlug, setCostTagSlug] = useState<string>(seeded.costTagSlug)
+  const [costValue, setCostValue] = useState<string>(seeded.costValue)
   const [showTagPicker, setShowTagPicker] = useState(false)
   const [isPublished, setIsPublished] = useState(seeded.isPublished)
 
@@ -173,7 +196,6 @@ export default function ModuleEditor({
   const catalogLoaded = useCatalogStore((s) => s.loaded)
   const loadCatalogs = useCatalogStore((s) => s.loadCatalogs)
   const catalogs = useCatalogStore((s) => s.catalogs)
-  const catalogById = useCatalogStore((s) => s.catalogById)
 
   const tagLoaded = useTagStore((s) => s.loaded)
   const loadTags = useTagStore((s) => s.loadTags)
@@ -184,42 +206,45 @@ export default function ModuleEditor({
     if (!tagLoaded) loadTags()
   }, [catalogLoaded, loadCatalogs, tagLoaded, loadTags])
 
-  const tagLabel = (slug: string) => tagsBySlug[slug]?.name ?? slug
-  const restrictionTags = Object.values(tagsBySlug)
-    .filter((tag) => tag.category === "restriction")
-    .sort((a, b) => a.name.localeCompare(b.name))
+  useEffect(() => {
+    if (!catalogLoaded || !catalogId) return
+    if (isAbyssalCatalog(catalogById[catalogId])) setCatalogId(null)
+  }, [catalogLoaded, catalogId, catalogById])
 
+  const tagLabel = (slug: string) => tagsBySlug[slug]?.name ?? slug
   const selectedCatalog: Catalog | undefined = catalogId
     ? catalogById[catalogId]
     : undefined
   const previewTintColor =
-    iconTint && selectedCatalog?.color ? selectedCatalog.color : undefined
+    iconTint && selectedCatalog?.color && !isAbyssalCatalog(selectedCatalog)
+      ? selectedCatalog.color
+      : undefined
 
-  // Snapshot of current state — 13 fields, matches stateSnapshot below.
+  // Snapshot of the editable fields, including both cost type and value.
   const stateSnapshot = useMemo(
     () =>
       JSON.stringify({
         name, icon, iconTint, moduleType, tier, rangeType, rangeValue,
-        duration, element, timing, catalogId, description, tags, costTagSlug, isPublished,
+        duration, element, timing, catalogId, description, tags, costTagSlug, costValue, isPublished,
       }),
     [name, icon, iconTint, moduleType, tier, rangeType, rangeValue,
-     duration, element, timing, catalogId, description, tags, costTagSlug, isPublished]
+     duration, element, timing, catalogId, description, tags, costTagSlug, costValue, isPublished]
   )
 
   const lastPersistedRef = useRef(stateSnapshot)
 
   const latestStateRef = useRef<ModuleDraftPayload>({
     moduleId, name, icon, iconTint, moduleType, tier, rangeType, rangeValue,
-    duration, element, timing, catalogId, description, tags, costTagSlug, isPublished,
+    duration, element, timing, catalogId, description, tags, costTagSlug, costValue, isPublished,
   })
 
   useEffect(() => {
     latestStateRef.current = {
       moduleId, name, icon, iconTint, moduleType, tier, rangeType, rangeValue,
-      duration, element, timing, catalogId, description, tags, costTagSlug, isPublished,
+      duration, element, timing, catalogId, description, tags, costTagSlug, costValue, isPublished,
     }
   }, [moduleId, name, icon, iconTint, moduleType, tier, rangeType, rangeValue,
-     duration, element, timing, catalogId, description, tags, costTagSlug, isPublished])
+     duration, element, timing, catalogId, description, tags, costTagSlug, costValue, isPublished])
 
   // On unmount: persist draft ONLY if state actually changed.
   // NOTE: exclude `moduleId` from the comparison — `stateSnapshot` doesn't
@@ -242,6 +267,7 @@ export default function ModuleEditor({
         description: latestStateRef.current.description,
         tags: latestStateRef.current.tags,
         costTagSlug: latestStateRef.current.costTagSlug,
+        costValue: latestStateRef.current.costValue,
         isPublished: latestStateRef.current.isPublished,
       })
       if (currentSnapshot === lastPersistedRef.current) return
@@ -258,14 +284,13 @@ export default function ModuleEditor({
   }, [])
 
   function buildTags(): string[] {
-    const arr: string[] = [...tags]
+    const arr: string[] = tags.filter((slug) => slug !== "ep_cost" && slug !== "hp_cost")
     if (moduleType === "effect" && element) arr.push(element)
     if (moduleType === "range" && rangeType) arr.push(rangeType)
     if (moduleType === "special") {
       arr.push("special_category")
       if (timing) arr.push(timing)
     }
-    if (costTagSlug) arr.push(costTagSlug)
     return Array.from(new Set(arr))
   }
 
@@ -298,7 +323,8 @@ export default function ModuleEditor({
         name: name.trim(),
         description,
         tags: buildTags(),
-        cost_tag: costTagSlug || null,
+        cost_tag: costValue.trim() ? costTagSlug || null : null,
+        cost_value: costValue.trim() || null,
         tier,
         module_type: moduleType,
         icon,
@@ -371,15 +397,22 @@ export default function ModuleEditor({
           ))}
         </div>
         <label className="module-editor-cost-field">
-          <span>Costo</span>
-          <select value={costTagSlug} onChange={(event) => setCostTagSlug(event.target.value)}>
-            <option value="">— Sin costo —</option>
-            {costTagSlug && !restrictionTags.some((tag) => tag.slug === costTagSlug) && (
-              <option value={costTagSlug}>{tagLabel(costTagSlug)}</option>
-            )}
-            {restrictionTags.map((tag) => (
-              <option key={tag.slug} value={tag.slug}>{tag.name}</option>
-            ))}
+          <span>Requisito:</span>
+          <input
+            type="text"
+            value={costValue}
+            onChange={(event) => setCostValue(event.target.value)}
+            placeholder="Valor o requisito"
+            aria-label="Valor del costo o texto del requisito"
+          />
+          <select
+            value={costTagSlug}
+            onChange={(event) => setCostTagSlug(event.target.value)}
+            aria-label="Tipo de requisito"
+          >
+            <option value="">misc</option>
+            <option value="ep_cost">EP</option>
+            <option value="hp_cost">HP</option>
           </select>
         </label>
       </div>
@@ -498,7 +531,7 @@ export default function ModuleEditor({
             }}
           >
             <option value="">— Sin constelación —</option>
-            {catalogs.map((c) => (
+            {catalogs.filter((c) => !isAbyssalCatalog(c)).map((c) => (
               <option key={c.id} value={c.id}>{c.name}</option>
             ))}
           </select>

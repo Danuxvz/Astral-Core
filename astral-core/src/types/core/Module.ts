@@ -25,13 +25,12 @@ export interface Module extends BaseContent {
   module_type: ModuleCategory
   icon: string
 
-  /** Tint the icon's white regions to the associated constellation's color. */
   icon_tint?: boolean
 
-  /** Slug for the restriction-category tag identifying this module's cost. */
   cost_tag?: string | null
+  cost_value?: string | null
 
-  // Range-only — `range_type` accepts custom strings beyond the RangeType union
+  // Range-only
   range_type?: string
   range_value?: number | string
 
