@@ -46,6 +46,28 @@
   gap: 0.75rem;
   padding-bottom: 0.75rem;
   border-bottom: 1px solid #1f3a5f;
+  flex-wrap: wrap;
+}
+
+.module-editor-cost-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin-left: auto;
+  color: #9ab4e6;
+  font-size: 0.78rem;
+  font-weight: 600;
+
+  select {
+    min-width: 130px;
+    max-width: 220px;
+    background: #0b1a2f;
+    border: 1px solid #2b4f8a;
+    border-radius: 6px;
+    padding: 0.35rem 0.55rem;
+    color: #e0e8ff;
+    font: inherit;
+  }
 }
 
 .module-editor-label {
@@ -119,6 +141,64 @@
     &::placeholder { color: #6b7fa8; }
     &:focus { border-color: #7aa2f7; }
   }
+}
+
+.module-editor-tags {
+  flex: 1 1 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding-bottom: 0.25rem;
+}
+
+.module-editor-tag-list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.module-editor-tag-pill {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.module-editor-tag-remove {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 1px solid #4a1a1a;
+  background: #991b1b;
+  color: #fff;
+  cursor: pointer;
+  padding: 0;
+  font-size: 0.7rem;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+
+  .module-editor-tag-pill:hover & { opacity: 1; }
+}
+
+.module-editor-tag-add {
+  background: #1f3a5f;
+  border: 1px dashed #3b5998;
+  border-radius: 6px;
+  color: #9ab4e6;
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 0.3rem 0.65rem;
+  cursor: pointer;
+  font-family: inherit;
+
+  &:hover { background: #2b4f8a; border-color: #7aa2f7; color: #fff; }
 }
 
 .module-editor-checkbox {

@@ -9,6 +9,7 @@ export interface FilterPanelProps<T, C = undefined> {
   onToggle: (key: string, value: FilterValue) => void
   onClear: () => void
   context: C
+
 }
 
 export default function FilterPanel<T, C = undefined>({
@@ -43,10 +44,10 @@ export default function FilterPanel<T, C = undefined>({
       <button
         type="button"
         className={`filter-panel-toggle${open ? " is-open" : ""}`}
-        onClick={() => setOpen((v) => !v)}
+        onClick={() => setOpen(() => !open)}
         aria-expanded={open}
       >
-        Filters
+        Filtros
         {activeCount > 0 && (
           <span className="filter-panel-count">{activeCount}</span>
         )}
@@ -104,7 +105,7 @@ export default function FilterPanel<T, C = undefined>({
               className="filter-panel-clear"
               onClick={onClear}
             >
-              Clear all filters
+              Limpiar filtros
             </button>
           )}
         </div>

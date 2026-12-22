@@ -14,5 +14,7 @@ export interface ModuleDraftPayload {
   timing: string
   catalogId: string | null
   description: string
+  tags?: string[]
+  costTagSlug?: string | null
   isPublished: boolean
 }
