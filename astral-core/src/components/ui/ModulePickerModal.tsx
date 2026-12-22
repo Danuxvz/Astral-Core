@@ -5,24 +5,32 @@ import { useModuleStore } from "../../db/store/ModuleStore"
 import { useCatalogStore } from "../../db/store/CatalogStore"
 import SearchBar from "./SearchBar"
 import FilterPanel from "./FilterPanel"
-import ModuleIcon from "./ModuleIcon"
+import CatalogModuleIcon from "./CatalogModuleIcon"
 import HoverPopup from "./HoverPopup"
 import RichText from "./RichText"
-import Tag from "./Tag"
+import ModuleTagList from "./ModuleTagList"
 import TierDots from "./TierDots"
 import { modulesConfig } from "../pages/Catalog/modules/modulesConfig"
 import "../styles/ModulePickerModal.scss"
 
+export type ModulePickerSortMode = "type" | "catalog" | "alpha"
+
 interface ModulePickerModalProps {
   onPick: (module: Module) => void
   onClose: () => void
+  /** Existing selections are highlighted without changing the normal Skill Studio picker. */
+  selectedIds?: string[]
+  /** Optional tier-preserving sort override. The default matches Skill Studio. */
+  sortMode?: ModulePickerSortMode
+  /** Explicit source catalog; omitted in general pickers to prefer normal constellations. */
+  catalogContext?: Catalog | null
 }
 
-function ModulePreview({ module }: { module: Module }) {
+function ModulePreview({ module, catalogContext }: { module: Module; catalogContext?: Catalog | null }) {
   return (
     <div className="module-picker-preview">
       <div className="module-picker-preview-header">
-        <ModuleIcon icon={module.icon} alt="" size={22} />
+        <CatalogModuleIcon module={module} alt="" size={22} catalogContext={catalogContext} />
         <span className="module-picker-preview-name">{module.name}</span>
         <TierDots tier={module.tier} size={7} />
       </div>
@@ -31,13 +39,7 @@ function ModulePreview({ module }: { module: Module }) {
           <RichText text={module.description} />
         </div>
       )}
-      {module.tags && module.tags.length > 0 && (
-        <div className="module-picker-preview-tags">
-          {module.tags.map((slug) => (
-            <Tag key={slug} slug={slug} />
-          ))}
-        </div>
-      )}
+      <ModuleTagList module={module} className="module-picker-preview-tags" />
     </div>
   )
 }
@@ -52,6 +54,9 @@ function moduleSearchMatch(m: Module, q: string): boolean {
 export default function ModulePickerModal({
   onPick,
   onClose,
+  selectedIds = [],
+  sortMode = "catalog",
+  catalogContext,
 }: ModulePickerModalProps) {
   const modules = useModuleStore((s) => s.modules)
   const loadModules = useModuleStore((s) => s.load)
@@ -107,22 +112,25 @@ export default function ModulePickerModal({
       byTier.get(m.tier)!.push(m)
     }
 
-    // Sort modules within tier by first constellation name, then name
+    const typeOrder: Record<string, number> = { effect: 0, range: 1, special: 2 }
+    const catalogName = (module: Module) =>
+      moduleToCatalogs[module.id]?.[0]?.name ?? "\uffff"
+
+    // Tiers are always the primary grouping. The default catalog ordering
+    // intentionally matches Skill Studio's existing picker behavior.
     const sorted: [number, Module[]][] = []
     for (const [tier, list] of [...byTier.entries()].sort((a, b) => a[0] - b[0])) {
       const sortedList = [...list].sort((a, b) => {
-        const aCats = moduleToCatalogs[a.id] ?? []
-        const bCats = moduleToCatalogs[b.id] ?? []
-        const aName = aCats[0]?.name ?? "\uffff"
-        const bName = bCats[0]?.name ?? "\uffff"
-        const byConst = aName.localeCompare(bName)
-        if (byConst !== 0) return byConst
-        return a.name.localeCompare(b.name)
+        if (sortMode === "alpha") return a.name.localeCompare(b.name)
+        const byType = (typeOrder[a.module_type] ?? 9) - (typeOrder[b.module_type] ?? 9)
+        const byCatalog = catalogName(a).localeCompare(catalogName(b))
+        if (sortMode === "type") return byType || byCatalog || a.name.localeCompare(b.name)
+        return byCatalog || a.name.localeCompare(b.name)
       })
       sorted.push([tier, sortedList])
     }
     return sorted
-  }, [modules, search, activeFilters, moduleToCatalogs])
+  }, [modules, search, activeFilters, moduleToCatalogs, sortMode])
 
   return createPortal(
     <div className="module-picker-backdrop" onClick={onClose}>
@@ -165,22 +173,28 @@ export default function ModulePickerModal({
               <section key={tier} className="module-picker-tier">
                 <div className="module-picker-tier-label">Tier {tier}</div>
                 <div className="module-picker-grid">
-                  {list.map((m) => (
-                    <HoverPopup
-                      key={m.id}
-                      content={<ModulePreview module={m} />}
-                      maxWidth={320}
-                    >
-                      <button
-                        type="button"
-                        className="module-picker-cell"
-                        onClick={() => onPick(m)}
-                        aria-label={m.name}
+                  {list.map((m) => {
+                    const selected = selectedIds.includes(m.id)
+                    return (
+                      <HoverPopup
+                        key={m.id}
+                        content={<ModulePreview module={m} catalogContext={catalogContext} />}
+                        maxWidth={320}
                       >
-                        <ModuleIcon icon={m.icon} alt="" size={28} />
-                      </button>
-                    </HoverPopup>
-                  ))}
+                        <button
+                          type="button"
+                          className={`module-picker-cell${selected ? " is-selected" : ""}`}
+                          onClick={() => onPick(m)}
+                          aria-label={m.name}
+                          aria-pressed={selected}
+                          title={selected ? `${m.name} · Ya seleccionado` : m.name}
+                        >
+                          <CatalogModuleIcon module={m} alt="" size={28} catalogContext={catalogContext} />
+                          {selected && <span className="module-picker-selected-mark" aria-hidden="true">✓</span>}
+                        </button>
+                      </HoverPopup>
+                    )
+                  })}
                 </div>
               </section>
             ))

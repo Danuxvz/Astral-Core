@@ -85,6 +85,7 @@
 }
 
 .module-picker-cell {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -94,6 +95,7 @@
   border: 1px solid #2b4f8a;
   border-radius: 6px;
   cursor: pointer;
+  position: relative;
   transition:
     background 0.15s ease,
     border-color 0.15s ease;
@@ -102,6 +104,35 @@
     background: #2b4f8a;
     border-color: #7aa2f7;
   }
+
+  &.is-selected {
+    background: rgba(22, 101, 52, 0.55);
+    border-color: #4ade80;
+    box-shadow: 0 0 0 1px rgba(74, 222, 128, 0.22);
+
+    &:hover {
+      background: rgba(22, 101, 52, 0.72);
+      border-color: #86efac;
+    }
+  }
+}
+
+.module-picker-selected-mark {
+  position: absolute;
+  right: -5px;
+  bottom: -5px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border: 1px solid #052e16;
+  border-radius: 50%;
+  background: #16a34a;
+  color: #f0fdf4;
+  font-size: 0.65rem;
+  font-weight: 800;
+  line-height: 1;
 }
 
 .module-picker-empty {

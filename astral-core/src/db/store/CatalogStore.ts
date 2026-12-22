@@ -26,30 +26,44 @@ function buildModuleIndex(catalogs: Catalog[]): Record<string, Catalog[]> {
       map[moduleId].push(catalog)
     }
   }
+  for (const list of Object.values(map)) {
+    list.sort((a, b) => {
+      const aPosition = a.alignment_position ?? 999
+      const bPosition = b.alignment_position ?? 999
+      return aPosition - bPosition || a.name.localeCompare(b.name)
+    })
+  }
+  return map
+}
+
+/** Preserve Abismo membership separately for contexts that explicitly use it. */
+function buildAbyssalModuleIndex(catalogs: Catalog[]): Record<string, true> {
+  const map: Record<string, true> = {}
+  for (const catalog of catalogs) {
+    if (!isAbyssalCatalog(catalog)) continue
+    for (const moduleId of catalog.modules ?? []) map[moduleId] = true
+  }
   return map
 }
 
 function buildCatalogById(catalogs: Catalog[]): Record<string, Catalog> {
   const map: Record<string, Catalog> = {}
-  for (const c of catalogs) map[c.id] = c
+  for (const catalog of catalogs) map[catalog.id] = catalog
   return map
 }
 
-function buildCoresByCatalog(
-  cores: AstralCore[]
-): Record<string, AstralCore[]> {
+function buildCoresByCatalog(cores: AstralCore[]): Record<string, AstralCore[]> {
   const map: Record<string, AstralCore[]> = {}
-  for (const ac of cores) {
-    if (!ac.catalog_id) continue
-    if (!map[ac.catalog_id]) map[ac.catalog_id] = []
-    map[ac.catalog_id].push(ac)
+  for (const core of cores) {
+    if (!core.catalog_id) continue
+    if (!map[core.catalog_id]) map[core.catalog_id] = []
+    map[core.catalog_id].push(core)
   }
   for (const list of Object.values(map)) {
     list.sort((a, b) => {
-      const as = a.sort_order ?? 999
-      const bs = b.sort_order ?? 999
-      if (as !== bs) return as - bs
-      return a.name.localeCompare(b.name)
+      const aOrder = a.sort_order ?? 999
+      const bOrder = b.sort_order ?? 999
+      return aOrder - bOrder || a.name.localeCompare(b.name)
     })
   }
   return map
@@ -61,17 +75,17 @@ interface CatalogStore {
   catalogById: Record<string, Catalog>
   /** Ordinary memberships only. Abismo is intentionally omitted. */
   moduleToCatalogs: Record<string, Catalog[]>
-
+  abyssalCatalog: Catalog | null
+  abyssalModuleIds: Record<string, true>
   astralCores: AstralCore[]
   astralCoreById: Record<string, AstralCore>
   coresByCatalog: Record<string, AstralCore[]>
-
   loaded: boolean
   isLoading: boolean
   error: string | null
-
   loadCatalogs: (force?: boolean) => Promise<void>
   getCatalogsForModule: (moduleId: string) => Catalog[]
+  isModuleAbyssal: (moduleId: string) => boolean
   getAstralCore: (id: string | null | undefined) => AstralCore | undefined
 }
 
@@ -79,6 +93,8 @@ export const useCatalogStore = create<CatalogStore>((set, get) => ({
   catalogs: [],
   catalogById: {},
   moduleToCatalogs: {},
+  abyssalCatalog: null,
+  abyssalModuleIds: {},
   astralCores: [],
   astralCoreById: {},
   coresByCatalog: {},
@@ -87,23 +103,27 @@ export const useCatalogStore = create<CatalogStore>((set, get) => ({
   error: null,
 
   loadCatalogs: async (force = false) => {
-    if (get().isLoading) return
-    if (get().loaded && !force) return
-
+    if (get().isLoading || (get().loaded && !force)) return
     set({ isLoading: true, error: null })
     try {
       const [catalogs, astralCores] = await Promise.all([
         fetchCatalogs(),
         fetchAstralCores(),
       ])
-
       const astralCoreById: Record<string, AstralCore> = {}
-      for (const ac of astralCores) astralCoreById[ac.id] = ac
+      for (const core of astralCores) astralCoreById[core.id] = core
+
+      const abyssalCatalog =
+        catalogs.find((catalog) => catalog.is_central === true) ??
+        catalogs.find((catalog) => isAbyssalCatalog(catalog)) ??
+        null
 
       set({
         catalogs,
         catalogById: buildCatalogById(catalogs),
         moduleToCatalogs: buildModuleIndex(catalogs),
+        abyssalCatalog,
+        abyssalModuleIds: buildAbyssalModuleIndex(catalogs),
         astralCores,
         astralCoreById,
         coresByCatalog: buildCoresByCatalog(astralCores),
@@ -117,24 +137,28 @@ export const useCatalogStore = create<CatalogStore>((set, get) => ({
 
   getCatalogsForModule: (moduleId) =>
     get().moduleToCatalogs[moduleId] ?? EMPTY,
-
+  isModuleAbyssal: (moduleId) => Boolean(get().abyssalModuleIds[moduleId]),
   getAstralCore: (id) => (id ? get().astralCoreById[id] : undefined),
 }))
 
 export function useCatalogsForModule(moduleId: string): Catalog[] {
-  return useCatalogStore((s) => s.moduleToCatalogs[moduleId] ?? EMPTY)
+  return useCatalogStore((state) => state.moduleToCatalogs[moduleId] ?? EMPTY)
+}
+
+export function useIsModuleAbyssal(moduleId: string): boolean {
+  return useCatalogStore((state) => Boolean(state.abyssalModuleIds[moduleId]))
 }
 
 export function useAstralCoreById(
   id: string | null | undefined
 ): AstralCore | undefined {
-  return useCatalogStore((s) => (id ? s.astralCoreById[id] : undefined))
+  return useCatalogStore((state) => (id ? state.astralCoreById[id] : undefined))
 }
 
 export function useCatalogById(
   id: string | null | undefined
 ): Catalog | undefined {
-  return useCatalogStore((s) => (id ? s.catalogById[id] : undefined))
+  return useCatalogStore((state) => (id ? state.catalogById[id] : undefined))
 }
 
 export function useCoresForCatalog(catalogId: string): AstralCore[] {

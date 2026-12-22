@@ -39,7 +39,6 @@ function moduleTagSlugs(item: Module): string[] {
     ...extractRichTextTagSlugs(item.description),
   ]
 }
-
 function tagOptions(items: Module[]): FilterOption[] {
   const set = new Set<string>()
   for (const item of items) for (const slug of moduleTagSlugs(item)) set.add(slug)

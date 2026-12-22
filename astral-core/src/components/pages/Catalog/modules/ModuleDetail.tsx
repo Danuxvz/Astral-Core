@@ -36,7 +36,6 @@ function deriveSubheaderTags(module: Module, tagsBySlug: Record<string, TagModel
     if (module.timing) out.push({ slug: module.timing, category: "special" })
   }
 
-
   return out
 }
 

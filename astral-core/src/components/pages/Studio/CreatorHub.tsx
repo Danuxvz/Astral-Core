@@ -72,6 +72,17 @@ export default function CreatorHub() {
               />
             )
           })}
+          {isAdmin && (
+            <NavCard
+              key="astral-core-admin"
+              title="Astral Core Studio"
+              description="Manage constellation catalogs, Astral Cores, stat progression, and content links."
+              color="#8b78d6"
+              href="/studio/astral-core"
+              variant="featured"
+              badge="ADMIN"
+            />
+          )}
         </NavGrid>
       </section>
     </main>

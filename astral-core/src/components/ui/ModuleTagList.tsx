@@ -27,7 +27,6 @@ export default function ModuleTagList({ module, className = "" }: ModuleTagListP
   }
 
   const uniqueSlugs = Array.from(new Set(slugs.filter((slug) => slug.length > 0)))
-
   const costValue = module.cost_value?.trim() ?? ""
   const isTypedCost = module.cost_tag === "ep_cost" || module.cost_tag === "hp_cost"
   // Older records may have a custom requirement slug in cost_tag. Keep it

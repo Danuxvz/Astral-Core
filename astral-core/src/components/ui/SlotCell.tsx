@@ -1,7 +1,7 @@
 import type { Module } from "../../types/Types"
-import ModuleIcon from "./ModuleIcon"
+import CatalogModuleIcon from "./CatalogModuleIcon"
 import RichText from "./RichText"
-import Tag from "./Tag"
+import ModuleTagList from "./ModuleTagList"
 import TierDots from "./TierDots"
 import HoverPopup from "./HoverPopup"
 import "../styles/SlotCell.scss"
@@ -22,7 +22,7 @@ function ModulePreview({ module }: { module: Module }) {
   return (
     <div className="slot-module-preview">
       <div className="slot-module-preview-header">
-        <ModuleIcon icon={module.icon} alt="" size={22} />
+        <CatalogModuleIcon module={module} size={22} alt="" />
         <span className="slot-module-preview-name">{module.name}</span>
         <TierDots tier={module.tier} size={7} />
       </div>
@@ -31,13 +31,7 @@ function ModulePreview({ module }: { module: Module }) {
           <RichText text={module.description} />
         </div>
       )}
-      {module.tags && module.tags.length > 0 && (
-        <div className="slot-module-preview-tags">
-          {module.tags.map((slug) => (
-            <Tag key={slug} slug={slug} />
-          ))}
-        </div>
-      )}
+      <ModuleTagList module={module} className="slot-module-preview-tags" />
     </div>
   )
 }
@@ -91,7 +85,7 @@ export default function SlotCell({
       onDragOver={onDragOver}
       onDrop={onDrop}
     >
-      <ModuleIcon icon={module.icon} alt={module.name} size={24} />
+      <CatalogModuleIcon module={module} alt={module.name} size={24} />
       {isEdit && onRemove && (
         <button
           type="button"
@@ -109,10 +103,7 @@ export default function SlotCell({
   )
 
   return (
-    <HoverPopup
-      content={<ModulePreview module={module} />}
-      maxWidth={320}
-    >
+    <HoverPopup content={<ModulePreview module={module} />} maxWidth={320}>
       {cell}
     </HoverPopup>
   )
