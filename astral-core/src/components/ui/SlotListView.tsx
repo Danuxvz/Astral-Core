@@ -1,8 +1,13 @@
-import { useMemo } from "react"
+import { useEffect, useMemo } from "react"
 import type { Module, SkillModule } from "../../types/Types"
-import ModuleIcon from "./ModuleIcon"
+import CatalogModuleIcon from "./CatalogModuleIcon"
 import RichText from "./RichText"
 import Tag from "./Tag"
+import {
+  useCatalogsForModule,
+  useCatalogStore,
+  useIsModuleAbyssal,
+} from "../../db/store/CatalogStore"
 import "../styles/SlotListView.scss"
 
 type GridSlot = (SkillModule & { module: Module }) | null
@@ -46,38 +51,58 @@ function buildTree(slots: GridSlot[]): Node[] {
   return roots
 }
 
-function renderNode(node: Node, depth: number): React.ReactNode {
-  const m = node.slot?.module
-  if (!m) return null
+interface SlotListNodeProps {
+  node: Node
+  depth: number
+}
+
+function SlotListNode({ node, depth }: SlotListNodeProps) {
+  const module = node.slot?.module
+  const moduleId = module?.id ?? ""
+  const catalogs = useCatalogsForModule(moduleId)
+  const isAbyssal = useIsModuleAbyssal(moduleId)
+  const abyssalCatalog = useCatalogStore((state) => state.abyssalCatalog)
+
+  if (!module) return null
+
+  const catalogNames = [
+    ...catalogs.map((catalog) => catalog.name),
+    ...(isAbyssal && abyssalCatalog ? [abyssalCatalog.name] : []),
+  ].join(" · ")
 
   return (
-    <div key={node.index} className="slot-list-node">
+    <div className="slot-list-node">
       <div
-        className={`slot-list-row slot-list-row--${m.module_type}`}
+        className={`slot-list-row slot-list-row--${module.module_type}`}
         style={{ marginLeft: depth > 0 ? depth * 16 : 0 }}
       >
         <div className="slot-list-icon">
-          <ModuleIcon icon={m.icon} alt="" size={28} />
+          <CatalogModuleIcon module={module} alt="" size={28} />
         </div>
         <div className="slot-list-body">
-          <div className="slot-list-title">{m.name}</div>
-          {m.description && (
+          <div className="slot-list-title">{module.name}</div>
+          {module.description && (
             <div className="slot-list-desc">
-              <RichText text={m.description} />
+              <RichText text={module.description} />
             </div>
           )}
-          {m.tags && m.tags.length > 0 && (
+          {module.tags && module.tags.length > 0 && (
             <div className="slot-list-tags">
-              {m.tags.map((slug) => (
+              {module.tags.map((slug) => (
                 <Tag key={slug} slug={slug} />
               ))}
             </div>
           )}
         </div>
+        {catalogNames && (
+          <span className="slot-list-constellation">{catalogNames}</span>
+        )}
       </div>
       {node.children.length > 0 && (
         <div className="slot-list-children">
-          {node.children.map((c) => renderNode(c, depth + 1))}
+          {node.children.map((child) => (
+            <SlotListNode key={child.index} node={child} depth={depth + 1} />
+          ))}
         </div>
       )}
     </div>
@@ -88,7 +113,15 @@ export default function SlotListView({
   slots,
   className = "",
 }: SlotListViewProps) {
+  const catalogsLoaded = useCatalogStore((state) => state.loaded)
+  const loadCatalogs = useCatalogStore((state) => state.loadCatalogs)
+
+  useEffect(() => {
+    if (!catalogsLoaded) void loadCatalogs()
+  }, [catalogsLoaded, loadCatalogs])
+
   const tree = useMemo(() => buildTree(slots), [slots])
+
   if (tree.length === 0) {
     return (
       <div className={`slot-list-empty ${className}`.trim()}>
@@ -96,9 +129,12 @@ export default function SlotListView({
       </div>
     )
   }
+
   return (
     <div className={`slot-list-view ${className}`.trim()}>
-      {tree.map((node) => renderNode(node, 0))}
+      {tree.map((node) => (
+        <SlotListNode key={node.index} node={node} depth={0} />
+      ))}
     </div>
   )
 }

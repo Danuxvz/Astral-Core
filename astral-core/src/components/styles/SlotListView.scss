@@ -12,6 +12,7 @@
 
 .slot-list-row {
   display: flex;
+  align-items: flex-start;
   gap: 0.6rem;
   padding: 0.55rem 0.75rem;
   border-radius: 8px;
@@ -37,6 +38,7 @@
 
 .slot-list-body {
   display: flex;
+  flex: 1 1 auto;
   flex-direction: column;
   gap: 0.35rem;
   min-width: 0;
@@ -60,6 +62,17 @@
   gap: 0.25rem;
 }
 
+.slot-list-constellation {
+  flex: 0 0 auto;
+  align-self: flex-start;
+  margin-left: auto;
+  color: #9ab4e6;
+  font-size: 0.78rem;
+  line-height: 1.4;
+  text-align: right;
+  white-space: nowrap;
+}
+
 .slot-list-children {
   display: flex;
   flex-direction: column;
@@ -74,4 +87,17 @@
   font-size: 0.85rem;
   font-style: italic;
   padding: 0.5rem 0;
+}
+
+@media (max-width: 560px) {
+  .slot-list-row {
+    flex-wrap: wrap;
+  }
+
+  .slot-list-constellation {
+    flex-basis: calc(100% - 28px - 0.6rem);
+    margin-left: calc(28px + 0.6rem);
+    text-align: left;
+    white-space: normal;
+  }
 }
