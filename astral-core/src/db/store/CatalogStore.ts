@@ -6,8 +6,7 @@ import type { AstralCore, Catalog } from "../../types/Types"
 const EMPTY: Catalog[] = []
 const EMPTY_CORES: AstralCore[] = []
 
-/** Abismo is a mirror catalog: keep it in the catalog data for the wheel, but
- * never include it in ordinary module-to-catalog membership lists. */
+
 export function isAbyssalCatalog(
   catalog: Catalog | null | undefined
 ): boolean {
