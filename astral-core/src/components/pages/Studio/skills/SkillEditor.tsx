@@ -18,11 +18,16 @@ import { getCreatorIdentity } from "../../../../services/CreatorService"
 import { saveSkill } from "../../../../services/SkillService"
 import { clearDraftForOrigin } from "../../../../services/DraftService"
 import { resolveDraftUserId } from "../../../../services/DraftService"
+import {
+  getSkillModuleEpCost,
+  getSkillStatRequirements,
+} from "../../../../services/skillModuleRules"
 import SlotGrid, { type GridSlot } from "../../../ui/SlotGrid"
 import SlotListView from "../../../ui/SlotListView"
 import ModulePickerModal from "../../../ui/ModulePickerModal"
 import HoverPopup from "../../../ui/HoverPopup"
 import BatteryIcon from "../../../ui/BatteryIcon"
+import SkillTypeIcon from "../../../ui/SkillTypeIcon"
 import { PRIMARY_STATS, STAT_LABELS } from "../../Catalog/skills/skillsConfig"
 import "../../../styles/SkillEditor.scss"
 
@@ -126,40 +131,56 @@ export default function SkillEditor({
   const [skillId] = useState(seeded.skillId)
   const [name, setName] = useState(seeded.name)
   const [description, setDescription] = useState(seeded.description)
+  // These remain the editor's manual choices. Module restrictions are applied
+  // as derived values so removing a restricted module restores the choices.
   const [statA, setStatA] = useState<StatKey>(seeded.statA)
   const [statB, setStatB] = useState<StatKey>(seeded.statB)
-  const [moduleIds, setModuleIds] = useState<(string | null)[]>(
-    seeded.moduleIds
-  )
-  const [restrictionIds, setRestrictionIds] = useState<string[]>(
-    seeded.restrictionIds
-  )
+  const [moduleIds, setModuleIds] = useState<(string | null)[]>(seeded.moduleIds)
+  const [restrictionIds, setRestrictionIds] = useState<string[]>(seeded.restrictionIds)
 
   const [pickerIndex, setPickerIndex] = useState<number | null>(null)
   const [detailed, setDetailed] = useState(false)
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
+  const [modulePickError, setModulePickError] = useState<string | null>(null)
 
   const modulesLoaded = useModuleStore((s) => s.loaded)
   const loadModules = useModuleStore((s) => s.load)
   const modulesById = useModuleStore((s) => s.byId)
+  const initialModulesById = useMemo(() => {
+    const map: Record<string, Module> = {}
+    for (const slot of initialData?.modules ?? []) {
+      if (slot?.module) map[slot.module_id] = slot.module
+    }
+    return map
+  }, [initialData])
   const restrictionsLoaded = useSkillRestrictionStore((s) => s.loaded)
   const loadRestrictions = useSkillRestrictionStore((s) => s.load)
   const restrictionById = useSkillRestrictionStore((s) => s.byId)
   const allRestrictions = useSkillRestrictionStore((s) => s.defs)
 
-	useEffect(() => {
-	if (!modulesLoaded) loadModules()
-	}, [modulesLoaded, loadModules])
+  useEffect(() => {
+    if (!modulesLoaded) void loadModules()
+  }, [modulesLoaded, loadModules])
 
-	useEffect(() => {
-	loadRestrictions(true)
-	}, [loadRestrictions])
+  useEffect(() => {
+    void loadRestrictions(true)
+  }, [loadRestrictions])
 
   const modules: (Module | null)[] = useMemo(
-    () => moduleIds.map((id) => (id ? modulesById[id] ?? null : null)),
-    [moduleIds, modulesById]
+    () =>
+      moduleIds.map((id) =>
+        id ? modulesById[id] ?? initialModulesById[id] ?? null : null
+      ),
+    [moduleIds, modulesById, initialModulesById]
   )
+
+  const statRequirements = useMemo(
+    () => getSkillStatRequirements(modules),
+    [modules]
+  )
+  const effectiveStatA = statRequirements[0] ?? statA
+  const effectiveStatB = statRequirements[1] ?? statB
 
   const totalSlots =
     BASE_SLOT_COUNT +
@@ -180,10 +201,12 @@ export default function SkillEditor({
   }, [totalSlots, restrictionsLoaded])
 
   const totalSP = modules.reduce((sum, m) => sum + (m?.tier ?? 0), 0)
-  const totalEP = restrictionIds.reduce(
+  const restrictionEP = restrictionIds.reduce(
     (sum, id) => sum + (restrictionById[id]?.ep_cost ?? 0),
     0
   )
+  const moduleEP = getSkillModuleEpCost(modules)
+  const totalEP = Math.round((restrictionEP + moduleEP) * 100) / 100
 
   const gridSlots: GridSlot[] = useMemo(
     () =>
@@ -221,6 +244,20 @@ export default function SkillEditor({
   }
 
   const setModuleAt = (index: number, module: Module) => {
+    const candidateModules = modules.map((current, currentIndex) =>
+      currentIndex === index ? module : current
+    )
+    const candidateRequirements = getSkillStatRequirements(candidateModules)
+
+    if (candidateRequirements.length > 2) {
+      setModulePickError(
+        `Incompatible module: ${module.name} would add a third different stat requirement.`
+      )
+      return
+    }
+
+    setModulePickError(null)
+    setSaveError(null)
     setModuleIds((prev) => {
       const next = [...prev]
       next[index] = module.id
@@ -229,6 +266,7 @@ export default function SkillEditor({
   }
 
   const removeModule = (index: number) => {
+    setModulePickError(null)
     setModuleIds((prev) => {
       const next = [...prev]
       next[index] = null
@@ -314,6 +352,12 @@ export default function SkillEditor({
       setSaveError("Añade al menos un módulo.")
       return
     }
+    if (statRequirements.length > 2) {
+      setSaveError(
+        "Incompatible module: this skill contains more than two different stat requirements."
+      )
+      return
+    }
 
     setSaving(true)
     setSaveError(null)
@@ -340,11 +384,11 @@ export default function SkillEditor({
         name: name.trim(),
         description,
         source: "core",
-        stat_a: statA,
-        stat_b: statB,
+        stat_a: effectiveStatA,
+        stat_b: effectiveStatB,
         slots: totalSlots,
         sp_cost: totalSP,
-        ep_cost: totalEP,
+        ep_cost: restrictionEP,
         modules: modulePayload,
         restrictions: restrictionIds,
       })
@@ -354,7 +398,7 @@ export default function SkillEditor({
       onDraftClear(originId)
       onSaved(skillId)
     } catch (err) {
-      console.error("Save failed", err)
+      console.error("Skill save failed", err)
       setSaveError("Error al guardar. Inténtalo de nuevo.")
     } finally {
       setSaving(false)
@@ -364,6 +408,7 @@ export default function SkillEditor({
   return (
     <div className="skill-editor">
       <header className="skill-editor-header">
+        <SkillTypeIcon modules={modules} />
         <input
           type="text"
           className="skill-editor-name"
@@ -375,13 +420,17 @@ export default function SkillEditor({
       </header>
 
       {saveError && <div className="skill-editor-error">{saveError}</div>}
+      {modulePickError && <div className="skill-editor-error">{modulePickError}</div>}
 
       <div className="skill-editor-meta-row">
         <div className="skill-editor-stats">
           <select
-            value={statA}
+            value={effectiveStatA}
             onChange={(e) => setStatA(e.target.value as StatKey)}
             className="skill-editor-stat-select"
+            disabled={statRequirements.length >= 1}
+            aria-label="Primer stat del skill"
+            title={statRequirements[0] ? "Fijado por un módulo" : undefined}
           >
             {PRIMARY_STATS.map((k) => (
               <option key={k} value={k}>
@@ -391,9 +440,12 @@ export default function SkillEditor({
           </select>
           <span className="skill-editor-plus">+</span>
           <select
-            value={statB}
+            value={effectiveStatB}
             onChange={(e) => setStatB(e.target.value as StatKey)}
             className="skill-editor-stat-select"
+            disabled={statRequirements.length >= 2}
+            aria-label="Segundo stat del skill"
+            title={statRequirements[1] ? "Fijado por un módulo" : undefined}
           >
             {PRIMARY_STATS.map((k) => (
               <option key={k} value={k}>

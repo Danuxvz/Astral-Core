@@ -4,6 +4,7 @@ import type {
   ModuleCategory,
   ModuleDraftPayload,
   Catalog,
+  RangeDefenseType,
 } from "../../../../types/Types"
 import { useSession } from "../../../../db/useSession"
 import { isAbyssalCatalog, useCatalogStore } from "../../../../db/store/CatalogStore"
@@ -12,6 +13,12 @@ import { useAdminModeStore } from "../../../../db/store/AdminModeStore"
 import { getCreatorIdentity } from "../../../../services/CreatorService"
 import { saveModule, deleteModule } from "../../../../services/ModuleService"
 import { resolveDraftUserId, clearDraftForOrigin } from "../../../../services/DraftService"
+import {
+  getRangeDefenseTag,
+  isRangeDefenseTag,
+  isStatRequirementTag,
+  RANGE_DEFENSE_LABELS,
+} from "../../../../services/moduleTagRules"
 import IconUploader from "../../../ui/IconUploader"
 import TierSelector from "../../../ui/TierSelector"
 import RichTextEditor from "../../../ui/RichTextEditor"
@@ -53,6 +60,21 @@ const TYPE_LABELS: Record<ModuleCategory, string> = {
   special: "Especial",
 }
 
+function stripDerivedTags(tags: readonly string[] | null | undefined): string[] {
+  const derived = new Set([
+    ...ELEMENT_DEFAULTS,
+    ...RANGE_TYPE_DEFAULTS,
+    ...TIMING_DEFAULTS,
+    ...DURATION_DEFAULTS,
+    "special_category",
+    "ep_cost",
+    "hp_cost",
+  ])
+  return (tags ?? []).filter(
+    (slug) => !derived.has(slug) && !isRangeDefenseTag(slug)
+  )
+}
+
 export default function ModuleEditor({
   initialData,
   draftPayload,
@@ -74,6 +96,7 @@ export default function ModuleEditor({
 
   const seeded = useMemo(() => {
     if (draftPayload) {
+      const draftTags = Array.isArray(draftPayload.tags) ? draftPayload.tags : []
       return {
         moduleId: draftPayload.moduleId,
         name: draftPayload.name,
@@ -83,6 +106,9 @@ export default function ModuleEditor({
         tier: draftPayload.tier,
         rangeType: draftPayload.rangeType,
         rangeValue: draftPayload.rangeValue,
+        rangeDefenseType:
+          draftPayload.rangeDefenseType ??
+          (draftPayload.moduleType === "range" ? getRangeDefenseTag(draftTags) : ""),
         duration: draftPayload.duration,
         element: draftPayload.element,
         timing: draftPayload.timing,
@@ -91,7 +117,7 @@ export default function ModuleEditor({
             ? draftPayload.catalogId
             : null,
         description: draftPayload.description,
-        tags: Array.isArray(draftPayload.tags) ? draftPayload.tags : [],
+        tags: stripDerivedTags(draftTags),
         costTagSlug:
           draftPayload.costTagSlug === "ep_cost" || draftPayload.costTagSlug === "hp_cost"
             ? draftPayload.costTagSlug
@@ -106,6 +132,7 @@ export default function ModuleEditor({
     }
     if (initialData) {
       const existingCatalogs = moduleToCatalogs[initialData.id] ?? []
+      const existingTags = initialData.tags ?? []
       return {
         moduleId: initialData.id,
         name: initialData.name,
@@ -115,16 +142,14 @@ export default function ModuleEditor({
         tier: initialData.tier,
         rangeType: initialData.range_type ?? "",
         rangeValue: String(initialData.range_value ?? ""),
+        rangeDefenseType:
+          initialData.module_type === "range" ? getRangeDefenseTag(existingTags) : "",
         duration: initialData.duration ?? "",
         element: initialData.element ?? "",
         timing: initialData.timing ?? "",
         catalogId: existingCatalogs[0]?.id ?? null,
         description: initialData.description,
-        tags: (initialData.tags ?? []).filter((slug) => !new Set([
-          ...ELEMENT_DEFAULTS, ...RANGE_TYPE_DEFAULTS, ...TIMING_DEFAULTS,
-          ...DURATION_DEFAULTS, "special_category", initialData.cost_tag ?? "",
-          "ep_cost", "hp_cost",
-        ]).has(slug)),
+        tags: stripDerivedTags(existingTags),
         costTagSlug:
           initialData.cost_tag === "ep_cost" || initialData.cost_tag === "hp_cost"
             ? initialData.cost_tag
@@ -146,6 +171,7 @@ export default function ModuleEditor({
       tier: 1,
       rangeType: "",
       rangeValue: "",
+      rangeDefenseType: "" as RangeDefenseType | "",
       duration: "instant",
       element: "",
       timing: "",
@@ -166,6 +192,9 @@ export default function ModuleEditor({
   const [tier, setTier] = useState(seeded.tier)
   const [rangeType, setRangeType] = useState(seeded.rangeType)
   const [rangeValue, setRangeValue] = useState(seeded.rangeValue)
+  const [rangeDefenseType, setRangeDefenseType] = useState<RangeDefenseType | "">(
+    seeded.rangeDefenseType
+  )
   const [duration, setDuration] = useState(seeded.duration)
   const [element, setElement] = useState(seeded.element)
   const [timing, setTiming] = useState(seeded.timing)
@@ -220,36 +249,36 @@ export default function ModuleEditor({
       ? selectedCatalog.color
       : undefined
 
-  // Snapshot of the editable fields, including both cost type and value.
   const stateSnapshot = useMemo(
     () =>
       JSON.stringify({
         name, icon, iconTint, moduleType, tier, rangeType, rangeValue,
-        duration, element, timing, catalogId, description, tags, costTagSlug, costValue, isPublished,
+        rangeDefenseType, duration, element, timing, catalogId, description,
+        tags, costTagSlug, costValue, isPublished,
       }),
     [name, icon, iconTint, moduleType, tier, rangeType, rangeValue,
-     duration, element, timing, catalogId, description, tags, costTagSlug, costValue, isPublished]
+      rangeDefenseType, duration, element, timing, catalogId, description,
+      tags, costTagSlug, costValue, isPublished]
   )
 
   const lastPersistedRef = useRef(stateSnapshot)
 
   const latestStateRef = useRef<ModuleDraftPayload>({
     moduleId, name, icon, iconTint, moduleType, tier, rangeType, rangeValue,
-    duration, element, timing, catalogId, description, tags, costTagSlug, costValue, isPublished,
+    rangeDefenseType, duration, element, timing, catalogId, description,
+    tags, costTagSlug, costValue, isPublished,
   })
 
   useEffect(() => {
     latestStateRef.current = {
       moduleId, name, icon, iconTint, moduleType, tier, rangeType, rangeValue,
-      duration, element, timing, catalogId, description, tags, costTagSlug, costValue, isPublished,
+      rangeDefenseType, duration, element, timing, catalogId, description,
+      tags, costTagSlug, costValue, isPublished,
     }
   }, [moduleId, name, icon, iconTint, moduleType, tier, rangeType, rangeValue,
-     duration, element, timing, catalogId, description, tags, costTagSlug, costValue, isPublished])
+    rangeDefenseType, duration, element, timing, catalogId, description,
+    tags, costTagSlug, costValue, isPublished])
 
-  // On unmount: persist draft ONLY if state actually changed.
-  // NOTE: exclude `moduleId` from the comparison — `stateSnapshot` doesn't
-  // include it, so we must not include it here either. Field order must
-  // match `stateSnapshot` exactly.
   useEffect(() => {
     return () => {
       const currentSnapshot = JSON.stringify({
@@ -260,6 +289,7 @@ export default function ModuleEditor({
         tier: latestStateRef.current.tier,
         rangeType: latestStateRef.current.rangeType,
         rangeValue: latestStateRef.current.rangeValue,
+        rangeDefenseType: latestStateRef.current.rangeDefenseType,
         duration: latestStateRef.current.duration,
         element: latestStateRef.current.element,
         timing: latestStateRef.current.timing,
@@ -284,9 +314,14 @@ export default function ModuleEditor({
   }, [])
 
   function buildTags(): string[] {
-    const arr: string[] = tags.filter((slug) => slug !== "ep_cost" && slug !== "hp_cost")
+    const arr: string[] = tags.filter(
+      (slug) => slug !== "ep_cost" && slug !== "hp_cost" && !isRangeDefenseTag(slug)
+    )
     if (moduleType === "effect" && element) arr.push(element)
-    if (moduleType === "range" && rangeType) arr.push(rangeType)
+    if (moduleType === "range") {
+      if (rangeType) arr.push(rangeType)
+      if (rangeDefenseType) arr.push(rangeDefenseType)
+    }
     if (moduleType === "special") {
       arr.push("special_category")
       if (timing) arr.push(timing)
@@ -295,6 +330,10 @@ export default function ModuleEditor({
   }
 
   function addTag(slug: string) {
+    if (moduleType === "range" && isRangeDefenseTag(slug)) {
+      setRangeDefenseType(slug)
+      return
+    }
     setTags((current) => current.includes(slug) ? current : [...current, slug])
   }
 
@@ -396,7 +435,28 @@ export default function ModuleEditor({
             </button>
           ))}
         </div>
-        <label className="module-editor-cost-field">
+        {moduleType === "range" && (
+          <label className="module-editor-range-defense-field">
+            <span>Defensa:</span>
+            <select
+              value={rangeDefenseType}
+              onChange={(event) =>
+                setRangeDefenseType(event.target.value as RangeDefenseType | "")
+              }
+              aria-label="Tipo de defensa que apunta el rango"
+            >
+              <option value="magical_req">Magical</option>
+              <option value="physical_req">Physical</option>
+              <option value="mixed_req">Mixed</option>
+            </select>
+          </label>
+        )}
+        <label
+          className={
+            "module-editor-cost-field" +
+            (moduleType === "range" ? " module-editor-cost-field--after-defense" : "")
+          }
+        >
           <span>Requisito:</span>
           <input
             type="text"
@@ -505,7 +565,11 @@ export default function ModuleEditor({
           <div className="module-editor-tag-list">
             {tags.map((slug) => (
               <span key={slug} className="module-editor-tag-pill">
-                <Tag slug={slug} nonInteractive />
+                <Tag
+                  slug={slug}
+                  category={isStatRequirementTag(slug) ? "restriction" : undefined}
+                  nonInteractive
+                />
                 <button
                   type="button"
                   className="module-editor-tag-remove"
@@ -516,6 +580,21 @@ export default function ModuleEditor({
                 </button>
               </span>
             ))}
+            {moduleType === "range" && rangeDefenseType && (
+              <span key={`range-defense-${rangeDefenseType}`} className="module-editor-tag-pill">
+                <Tag slug={rangeDefenseType} category="restriction" nonInteractive>
+                  {RANGE_DEFENSE_LABELS[rangeDefenseType]}
+                </Tag>
+                <button
+                  type="button"
+                  className="module-editor-tag-remove"
+                  onClick={() => setRangeDefenseType("")}
+                  aria-label={`Quitar ${RANGE_DEFENSE_LABELS[rangeDefenseType]}`}
+                >
+                  ×
+                </button>
+              </span>
+            )}
             <button type="button" className="module-editor-tag-add" onClick={() => setShowTagPicker(true)}>
               + Añadir etiqueta
             </button>

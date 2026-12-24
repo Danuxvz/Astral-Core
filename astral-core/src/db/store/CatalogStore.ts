@@ -6,14 +6,11 @@ import type { AstralCore, Catalog } from "../../types/Types"
 const EMPTY: Catalog[] = []
 const EMPTY_CORES: AstralCore[] = []
 
-
+/** The central catalog is the Abyssal catalog. Do not infer this from its name. */
 export function isAbyssalCatalog(
   catalog: Catalog | null | undefined
 ): boolean {
-  if (!catalog) return false
-  const isCentral =
-    (catalog as Catalog & { is_central?: boolean }).is_central === true
-  return isCentral || catalog.name.trim().toLocaleLowerCase() === "abismo"
+  return catalog?.is_central === true
 }
 
 function buildModuleIndex(catalogs: Catalog[]): Record<string, Catalog[]> {
@@ -35,7 +32,7 @@ function buildModuleIndex(catalogs: Catalog[]): Record<string, Catalog[]> {
   return map
 }
 
-/** Preserve Abismo membership separately for contexts that explicitly use it. */
+/** Preserve central-catalog membership separately for the Abyssal wheel. */
 function buildAbyssalModuleIndex(catalogs: Catalog[]): Record<string, true> {
   const map: Record<string, true> = {}
   for (const catalog of catalogs) {
@@ -69,10 +66,10 @@ function buildCoresByCatalog(cores: AstralCore[]): Record<string, AstralCore[]> 
 }
 
 interface CatalogStore {
-  /** All catalogs, including Abismo. Needed by the constellation wheel. */
+  /** All catalogs, including the central Abyssal catalog. */
   catalogs: Catalog[]
   catalogById: Record<string, Catalog>
-  /** Ordinary memberships only. Abismo is intentionally omitted. */
+  /** Ordinary memberships only. The central catalog is intentionally omitted. */
   moduleToCatalogs: Record<string, Catalog[]>
   abyssalCatalog: Catalog | null
   abyssalModuleIds: Record<string, true>
@@ -113,9 +110,7 @@ export const useCatalogStore = create<CatalogStore>((set, get) => ({
       for (const core of astralCores) astralCoreById[core.id] = core
 
       const abyssalCatalog =
-        catalogs.find((catalog) => catalog.is_central === true) ??
-        catalogs.find((catalog) => isAbyssalCatalog(catalog)) ??
-        null
+        catalogs.find((catalog) => catalog.is_central === true) ?? null
 
       set({
         catalogs,

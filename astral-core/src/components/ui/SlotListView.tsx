@@ -4,6 +4,11 @@ import CatalogModuleIcon from "./CatalogModuleIcon"
 import RichText from "./RichText"
 import Tag from "./Tag"
 import {
+  isRangeDefenseTag,
+  isStatRequirementTag,
+  RANGE_DEFENSE_LABELS,
+} from "../../services/moduleTagRules"
+import {
   useCatalogsForModule,
   useCatalogStore,
   useIsModuleAbyssal,
@@ -88,9 +93,24 @@ function SlotListNode({ node, depth }: SlotListNodeProps) {
           )}
           {module.tags && module.tags.length > 0 && (
             <div className="slot-list-tags">
-              {module.tags.map((slug) => (
-                <Tag key={slug} slug={slug} />
-              ))}
+              {module.tags.map((slug) => {
+                const isRestriction =
+                  isStatRequirementTag(slug) ||
+                  (module.module_type === "range" && isRangeDefenseTag(slug))
+                const defenseLabel =
+                  module.module_type === "range" && isRangeDefenseTag(slug)
+                    ? RANGE_DEFENSE_LABELS[slug]
+                    : undefined
+                return (
+                  <Tag
+                    key={slug}
+                    slug={slug}
+                    category={isRestriction ? "restriction" : undefined}
+                  >
+                    {defenseLabel}
+                  </Tag>
+                )
+              })}
             </div>
           )}
         </div>

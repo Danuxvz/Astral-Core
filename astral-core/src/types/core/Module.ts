@@ -1,6 +1,7 @@
 import type { BaseContent } from "./Content"
 
 export type ModuleCategory = "effect" | "range" | "special"
+export type RangeDefenseType = "magical_req" | "physical_req" | "mixed_req"
 
 export type RangeType =
   | "target" | "projectile" | "invocation" | "area" | "infusion"

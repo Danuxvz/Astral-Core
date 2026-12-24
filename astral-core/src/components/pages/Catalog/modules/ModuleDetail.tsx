@@ -20,7 +20,6 @@ interface DerivedTag {
   category?: string
 }
 
-
 function deriveSubheaderTags(module: Module, tagsBySlug: Record<string, TagModel>): DerivedTag[] {
   const out: DerivedTag[] = []
   if (module.module_type === "range" && module.range_type) {
@@ -58,12 +57,19 @@ export default function ModuleDetail({ item, catalogContext }: ModuleDetailProps
     () => deriveSubheaderTags(item, tagsBySlug),
     [item, tagsBySlug]
   )
+  const allowAbyssalTint = catalogContext?.is_central === true
 
   return (
     <article className="module-detail">
       <header className="module-detail-header">
         <div className="module-detail-icon">
-          <CatalogModuleIcon module={item} alt={item.name} size={64} catalogContext={catalogContext} />
+          <CatalogModuleIcon
+            module={item}
+            alt={item.name}
+            size={64}
+            catalogContext={catalogContext}
+            allowAbyssalTint={allowAbyssalTint}
+          />
         </div>
         <h2 className="module-detail-name">{item.name}</h2>
         <TierDots tier={item.tier} size={8} />

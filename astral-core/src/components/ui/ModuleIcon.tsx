@@ -6,7 +6,6 @@ interface ModuleIconProps {
   icon: string
   alt?: string
   size?: number
-  /** Optional hex color — tints white regions of the image. */
   tintColor?: string
 }
 

@@ -1,14 +1,26 @@
 import type { Module } from "../../types/Types"
 import Tag from "./Tag"
 import { extractRichTextTagSlugs } from "../../services/richTextTags"
+import {
+  isRangeDefenseTag,
+  isStatRequirementTag,
+  RANGE_DEFENSE_LABELS,
+} from "../../services/moduleTagRules"
+
+export interface ModuleTagEntry {
+  slug: string
+  value?: string
+  category?: string
+  label?: string
+}
 
 interface ModuleTagListProps {
   module: Module
   className?: string
 }
 
-/** Shared module-tag renderer, including requirement/cost tags. */
-export default function ModuleTagList({ module, className = "" }: ModuleTagListProps) {
+/** Build the complete set of visible metadata tags for a module. */
+export function getModuleTagEntries(module: Module): ModuleTagEntry[] {
   const slugs = [
     ...(module.tags ?? []).filter(
       (slug) => slug !== module.cost_tag && slug !== "ep_cost" && slug !== "hp_cost"
@@ -29,16 +41,23 @@ export default function ModuleTagList({ module, className = "" }: ModuleTagListP
   const uniqueSlugs = Array.from(new Set(slugs.filter((slug) => slug.length > 0)))
   const costValue = module.cost_value?.trim() ?? ""
   const isTypedCost = module.cost_tag === "ep_cost" || module.cost_tag === "hp_cost"
-  // Older records may have a custom requirement slug in cost_tag. Keep it
-  // visible as a requirement until that record is edited and saved again.
   const requirementSlug = isTypedCost
     ? (costValue ? module.cost_tag! : "")
     : costValue || module.cost_tag || ""
   const requirementValue = isTypedCost ? costValue || undefined : undefined
 
-  if (uniqueSlugs.length === 0 && !requirementSlug) return null
+  const entries: ModuleTagEntry[] = []
+  if (requirementSlug) {
+    entries.push({
+      slug: requirementSlug,
+      value: requirementValue,
+      category: "requirement",
+    })
+  }
 
   const categoryFor = (slug: string): string | undefined => {
+    if (isStatRequirementTag(slug)) return "restriction"
+    if (module.module_type === "range" && isRangeDefenseTag(slug)) return "restriction"
     if (module.module_type === "range" && module.range_type === slug) return "range"
     if (module.module_type === "effect") {
       if (module.element === slug) return "effect"
@@ -50,18 +69,33 @@ export default function ModuleTagList({ module, className = "" }: ModuleTagListP
     return undefined
   }
 
+  for (const slug of uniqueSlugs) {
+    const label =
+      module.module_type === "range" && isRangeDefenseTag(slug)
+        ? RANGE_DEFENSE_LABELS[slug]
+        : undefined
+    entries.push({ slug, category: categoryFor(slug), label })
+  }
+
+  return entries
+}
+
+/** Shared module-tag renderer, including requirement/cost tags. */
+export default function ModuleTagList({ module, className = "" }: ModuleTagListProps) {
+  const entries = getModuleTagEntries(module)
+  if (entries.length === 0) return null
+
   return (
     <div className={className}>
-      {requirementSlug && (
+      {entries.map((entry, index) => (
         <Tag
-          key="module-requirement"
-          slug={requirementSlug}
-          value={requirementValue}
-          category="requirement"
-        />
-      )}
-      {uniqueSlugs.map((slug) => (
-        <Tag key={slug} slug={slug} category={categoryFor(slug)} />
+          key={`${entry.slug}-${entry.value ?? ""}-${index}`}
+          slug={entry.slug}
+          value={entry.value}
+          category={entry.category}
+        >
+          {entry.label}
+        </Tag>
       ))}
     </div>
   )

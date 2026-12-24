@@ -1,0 +1,23 @@
+.skill-type-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.35rem;
+  height: 1.35rem;
+  flex: 0 0 auto;
+  line-height: 1;
+
+  svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  &--physical {
+    color: #e7c58a;
+  }
+
+  &--magical {
+    color: #b9a0ff;
+  }
+}

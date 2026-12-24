@@ -18,12 +18,20 @@ export default function ModuleIconOnly({
   onClick,
   selected = false,
 }: ModuleIconOnlyProps) {
+  const allowAbyssalTint = catalog?.is_central === true
+
   return (
     <HoverPopup
       content={
         <div className="module-icon-only-preview">
           <div className="module-icon-only-preview-header">
-            <CatalogModuleIcon module={module} alt="" size={22} catalogContext={catalog} />
+            <CatalogModuleIcon
+              module={module}
+              alt=""
+              size={22}
+              catalogContext={catalog}
+              allowAbyssalTint={allowAbyssalTint}
+            />
             <span className="module-icon-only-preview-name">{module.name}</span>
             <TierDots tier={module.tier} size={7} />
           </div>
@@ -43,7 +51,13 @@ export default function ModuleIconOnly({
         onClick={onClick}
         aria-label={module.name}
       >
-        <CatalogModuleIcon module={module} alt="" size={36} catalogContext={catalog} />
+        <CatalogModuleIcon
+          module={module}
+          alt=""
+          size={36}
+          catalogContext={catalog}
+          allowAbyssalTint={allowAbyssalTint}
+        />
       </button>
     </HoverPopup>
   )

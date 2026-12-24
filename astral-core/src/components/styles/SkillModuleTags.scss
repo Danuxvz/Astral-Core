@@ -1,0 +1,35 @@
+.skill-detail-module-tags {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid #1f3a5f;
+}
+
+.skill-detail-module-tag-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.skill-detail-module-tag-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.6rem;
+  min-width: 0;
+}
+
+.skill-detail-module-tag-source {
+  flex: 0 0 auto;
+  color: #9ab4e6;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.skill-detail-module-tag-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  min-width: 0;
+}

@@ -334,3 +334,29 @@
     &:hover { background: #991b1b; color: #ffffff; }
   }
 }
+
+
+.module-editor-range-defense-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin-left: auto;
+  color: #9ab4e6;
+  font-size: 0.78rem;
+  font-weight: 600;
+  white-space: nowrap;
+
+  select {
+    background: #0b1a2f;
+    border: 1px solid #2b4f8a;
+    border-radius: 6px;
+    padding: 0.35rem 0.55rem;
+    color: #e0e8ff;
+    font: inherit;
+    min-width: 112px;
+  }
+}
+
+.module-editor-cost-field--after-defense {
+  margin-left: 0;
+}

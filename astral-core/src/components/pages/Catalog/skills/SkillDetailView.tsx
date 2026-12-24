@@ -1,12 +1,19 @@
 import { useEffect, useState } from "react"
-import type { SkillWithModules } from "../../../../types/Types"
+import type { Module, SkillWithModules } from "../../../../types/Types"
 import SlotGrid from "../../../ui/SlotGrid"
 import SlotListView from "../../../ui/SlotListView"
 import RichText from "../../../ui/RichText"
 import BatteryIcon from "../../../ui/BatteryIcon"
 import StatDie from "../../../ui/StatDie"
+import SkillTypeIcon from "../../../ui/SkillTypeIcon"
+import ModuleTagList, { getModuleTagEntries } from "../../../ui/ModuleTagList"
+import {
+  getSkillModuleEpCost,
+  getSkillStatRequirements,
+} from "../../../../services/skillModuleRules"
 import { useSkillRestrictionStore } from "../../../../db/store/SkillRestrictionStore"
 import "../../../styles/DetailPanel.scss"
+import "../../../styles/SkillModuleTags.scss"
 
 interface SkillDetailViewProps {
   item: SkillWithModules
@@ -24,24 +31,38 @@ export default function SkillDetailView({ item }: SkillDetailViewProps) {
   }, [loaded, loadDefs])
 
   const restrictionIds = item.restriction_ids ?? []
+  const modules = item.modules.map((slot) => slot?.module ?? null)
+  const statRequirements = getSkillStatRequirements(modules)
+  const statA = statRequirements[0] ?? item.stat_a
+  const statB = statRequirements[1] ?? item.stat_b
+  const totalEP =
+    Math.round(((item.epCost ?? 0) + getSkillModuleEpCost(modules)) * 100) / 100
+  const seenModuleIds = new Set<string>()
+  const modulesWithTags = modules.filter((module): module is Module => {
+    if (!module || seenModuleIds.has(module.id)) return false
+    if (getModuleTagEntries(module).length === 0) return false
+    seenModuleIds.add(module.id)
+    return true
+  })
 
   return (
     <article className="module-detail skill-detail">
       <header className="module-detail-header">
+        <SkillTypeIcon modules={modules} />
         <h2 className="module-detail-name">{item.name}</h2>
 
         <span className="skill-detail-stats">
-          <StatDie stat={item.stat_a} size={22} />
+          <StatDie stat={statA} size={22} />
           <span className="skill-detail-stat-plus">+</span>
-          <StatDie stat={item.stat_b} size={22} />
+          <StatDie stat={statB} size={22} />
         </span>
 
         <div className="skill-detail-costs">
           <span className="skill-detail-sp">{item.spCost} SP</span>
-          {item.epCost > 0 && (
+          {totalEP > 0 && (
             <span className="skill-detail-ep">
               <BatteryIcon size={14} />
-              {item.epCost} EP
+              {totalEP} EP
             </span>
           )}
         </div>
@@ -91,6 +112,21 @@ export default function SkillDetailView({ item }: SkillDetailViewProps) {
         <section className="skill-detail-description">
           <h3 className="skill-detail-section-title">Descripción</h3>
           <RichText text={item.description} />
+        </section>
+      )}
+            {modulesWithTags.length > 0 && (
+        <section className="skill-detail-module-tags">
+          <h3 className="skill-detail-section-title">Etiquetas de módulos</h3>
+          <div className="skill-detail-module-tag-groups">
+            {modulesWithTags.map((module) => (
+              <div key={module.id} className="skill-detail-module-tag-group">
+                <span className="skill-detail-module-tag-source">
+                  {module.name}
+                </span>
+                <ModuleTagList module={module} className="skill-detail-module-tag-pills" />
+              </div>
+            ))}
+          </div>
         </section>
       )}
     </article>

@@ -263,3 +263,10 @@
     color: #22d3ee;
   }
 }
+
+
+.skill-editor-stat-select:disabled {
+  opacity: 0.82;
+  cursor: not-allowed;
+  border-color: #4a6fa5;
+}

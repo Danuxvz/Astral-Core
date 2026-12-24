@@ -2,6 +2,11 @@ import type { ItemCardProps, SkillWithModules } from "../../../../types/Types"
 import SlotGrid from "../../../ui/SlotGrid"
 import BatteryIcon from "../../../ui/BatteryIcon"
 import StatDie from "../../../ui/StatDie"
+import SkillTypeIcon from "../../../ui/SkillTypeIcon"
+import {
+  getSkillModuleEpCost,
+  getSkillStatRequirements,
+} from "../../../../services/skillModuleRules"
 import CreatorBadge from "../../../ui/CreatorBadge"
 import "../../../styles/ItemCard.scss"
 
@@ -11,6 +16,12 @@ export default function SkillCard({
   onClick,
 }: ItemCardProps<SkillWithModules>) {
   const filledCount = item.modules.filter(Boolean).length
+  const modules = item.modules.map((slot) => slot?.module ?? null)
+  const statRequirements = getSkillStatRequirements(modules)
+  const statA = statRequirements[0] ?? item.stat_a
+  const statB = statRequirements[1] ?? item.stat_b
+  const totalEP =
+    Math.round(((item.epCost ?? 0) + getSkillModuleEpCost(modules)) * 100) / 100
 
   return (
     <button
@@ -23,16 +34,17 @@ export default function SkillCard({
       onClick={onClick}
     >
       <div className="module-card-top">
+        <SkillTypeIcon modules={modules} />
         <span className="module-card-name">{item.name || "(sin nombre)"}</span>
         {item.isDraft && (
           <span className="skill-card-draft-badge">draft</span>
         )}
         <span className="skill-card-costs">
           <span className="skill-card-sp">{item.spCost} SP</span>
-          {item.epCost > 0 && (
+          {totalEP > 0 && (
             <span className="skill-card-ep">
               <BatteryIcon size={11} />
-              {item.epCost}
+              {totalEP}
             </span>
           )}
         </span>
@@ -44,9 +56,9 @@ export default function SkillCard({
 
       <div className="skill-card-meta">
         <span className="skill-card-stats">
-          <StatDie stat={item.stat_a} size={24} />
+          <StatDie stat={statA} size={24} />
           +
-          <StatDie stat={item.stat_b} size={24} />
+          <StatDie stat={statB} size={24} />
         </span>
         <span className="skill-card-slot-count">
           {filledCount} / {item.slots}

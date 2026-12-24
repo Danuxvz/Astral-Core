@@ -1,4 +1,4 @@
-import type { ModuleCategory } from "./Module"
+import type { ModuleCategory, RangeDefenseType } from "./Module"
 
 export interface ModuleDraftPayload {
   moduleId: string
@@ -9,6 +9,7 @@ export interface ModuleDraftPayload {
   tier: number
   rangeType: string
   rangeValue: string
+  rangeDefenseType?: RangeDefenseType | ""
   duration: string
   element: string
   timing: string
