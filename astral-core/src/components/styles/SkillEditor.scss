@@ -27,12 +27,8 @@
   font-size: 0.95rem;
   outline: none;
 
-  &::placeholder {
-    color: #6b7fa8;
-  }
-  &:focus {
-    border-color: #7aa2f7;
-  }
+  &::placeholder { color: #6b7fa8; }
+  &:focus { border-color: #7aa2f7; }
 }
 
 .skill-editor-costs {
@@ -57,8 +53,6 @@
   color: #f87171;
   font-size: 0.8rem;
 }
-
-/* ─── Meta row: stats + restrictions side by side ─────────── */
 
 .skill-editor-meta-row {
   display: flex;
@@ -89,9 +83,7 @@
   min-width: 64px;
   width: auto;
 
-  &:focus {
-    border-color: #7aa2f7;
-  }
+  &:focus { border-color: #7aa2f7; }
 }
 
 .skill-editor-plus {
@@ -133,9 +125,7 @@
   padding: 0;
   margin-left: 0.1rem;
 
-  &:hover {
-    color: #ffffff;
-  }
+  &:hover { color: #ffffff; }
 }
 
 .skill-editor-restriction-add {
@@ -145,14 +135,17 @@
   min-width: 0;
 }
 
-/* ─── Slots section ───────────────────────────────────────── */
-
 .skill-editor-slots-section {
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
   padding-bottom: 0.75rem;
   border-bottom: 1px solid #1f3a5f;
+
+  /* Skills are assembled from generic properties, not a constellation. */
+  .catalog-module-icon .module-icon--image {
+    filter: grayscale(1);
+  }
 }
 
 .skill-editor-slots-header {
@@ -179,13 +172,8 @@
   font-size: 0.72rem;
   cursor: pointer;
 
-  &:hover {
-    border-color: #7aa2f7;
-    color: #7aa2f7;
-  }
+  &:hover { border-color: #7aa2f7; color: #7aa2f7; }
 }
-
-/* ─── Description ─────────────────────────────────────────── */
 
 .skill-editor-desc-section {
   display: flex;
@@ -206,15 +194,9 @@
   min-height: 80px;
   outline: none;
 
-  &::placeholder {
-    color: #6b7fa8;
-  }
-  &:focus {
-    border-color: #7aa2f7;
-  }
+  &::placeholder { color: #6b7fa8; }
+  &:focus { border-color: #7aa2f7; }
 }
-
-/* ─── Footer with Save ────────────────────────────────────── */
 
 .skill-editor-footer {
   display: flex;
@@ -234,16 +216,10 @@
   cursor: pointer;
   transition: background 0.15s ease;
 
-  &:hover:not(:disabled) {
-    background: #14532d;
-  }
-  &:disabled {
-    opacity: 0.6;
-    cursor: not-allowed;
-  }
+  &:hover:not(:disabled) { background: #14532d; }
+  &:disabled { opacity: 0.6; cursor: not-allowed; }
 }
 
-/* ─── EP battery chip ────────────────────────────────────── */
 .skill-editor-ep-chip {
   display: inline-flex;
   align-items: center;
@@ -258,15 +234,16 @@
   white-space: nowrap;
   margin-left: auto;
 
-  svg {
-    display: block;
-    color: #22d3ee;
-  }
+  svg { display: block; color: #22d3ee; }
 }
-
 
 .skill-editor-stat-select:disabled {
   opacity: 0.82;
   cursor: not-allowed;
   border-color: #4a6fa5;
+}
+
+/* Colorless edit-mode icons must also stay neutral inside portaled hover previews. */
+.catalog-module-icon[data-colorless="true"] .module-icon--image {
+  filter: grayscale(1);
 }

@@ -2,7 +2,6 @@ import type { Catalog, Module } from "../../../../types/Types"
 import CatalogModuleIcon from "../../../ui/CatalogModuleIcon"
 import HoverPopup from "../../../ui/HoverPopup"
 import RichText from "../../../ui/RichText"
-import ModuleTagList from "../../../ui/ModuleTagList"
 import TierDots from "../../../ui/TierDots"
 
 interface ModuleIconOnlyProps {
@@ -40,7 +39,6 @@ export default function ModuleIconOnly({
               <RichText text={module.description} />
             </div>
           )}
-          <ModuleTagList module={module} className="module-icon-only-preview-tags" />
         </div>
       }
       maxWidth={320}

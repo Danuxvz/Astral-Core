@@ -55,6 +55,16 @@ export default function CatalogBrowserPage<T, C = undefined>({
     return () => { cancelled = true }
   }, [config])
 
+  // Keep catalog lists in sync with their Zustand source instead of leaving a
+  // one-time local copy mounted after the store has been refreshed.
+  useEffect(() => {
+    if (!config.subscribeItems || !config.getItemsSnapshot) return
+    const syncItems = () => setItems(config.getItemsSnapshot!())
+    const unsubscribe = config.subscribeItems(syncItems)
+    syncItems()
+    return unsubscribe
+  }, [config])
+
   const visibleItems = useMemo(() => {
     const q = search.trim().toLowerCase()
     const filtered = items.filter((item) => {

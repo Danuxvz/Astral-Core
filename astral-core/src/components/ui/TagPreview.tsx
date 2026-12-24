@@ -1,4 +1,6 @@
 import { getTagPreset } from "./Categories"
+import { interpolate } from "../../services/template"
+import RichText from "./RichText"
 import "../styles/Tag.scss"
 
 export interface TagPreviewProps {
@@ -37,15 +39,15 @@ export default function TagPreview({
   const Icon = preset.icon
   const label = name || slug || "preview"
 
-  const tooltipBody =
-    description || preset.defaultTooltip || null
+  const rawTooltip = description || preset.defaultTooltip || null
+  const tooltipBody = rawTooltip
+    ? interpolate(rawTooltip, value !== undefined ? { value } : undefined)
+    : null
 
   const pill = (
     <span className="tag-group">
       <span
-        className={
-          "tag tag--static" + (Icon ? " tag--with-icon" : "")
-        }
+        className={"tag tag--static" + (Icon ? " tag--with-icon" : "")}
         style={
           {
             "--tag-bg": bg,
@@ -69,7 +71,9 @@ export default function TagPreview({
       {tooltipBody && (
         <div className="tag-preview-tooltip" aria-hidden="true">
           <div className="tag-tooltip-title">{label}</div>
-          <div className="tag-tooltip-body">{tooltipBody}</div>
+          <div className="tag-tooltip-body">
+            <RichText text={tooltipBody} />
+          </div>
           {hasWiki && (
             <div className="tag-tooltip-hint">Click to read more →</div>
           )}

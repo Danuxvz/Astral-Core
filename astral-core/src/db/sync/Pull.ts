@@ -26,7 +26,7 @@ export async function pullCharacterData(userId: string, lastSync: string) {
     await pullTableByKey(tableName, "character_id", characterIds, lastSync)
   }
 
-  // 3. Pull skill‑scoped tables (need skill IDs)
+  // 3. Pull skill-scoped tables (need skill IDs)
   const allSkills = await db.character_skills
     .where("character_id")
     .anyOf(characterIds)
@@ -53,10 +53,13 @@ async function pullUserCharacters(userId: string, lastSync: string) {
 
   for (const row of data) {
     const local = await db.characters.get(row.id)
-    if (local?.sync_status === "pending") continue
+    if (local?.sync_status === "pending" || local?.sync_status === "error") continue
 
+    const { content_type, character_notes, ...characterRow } = row
     await db.characters.put({
-      ...row,
+      ...characterRow,
+      contentType: content_type ?? "character",
+      characterNotes: character_notes ?? undefined,
       sync_status: "synced"
     })
   }
@@ -85,8 +88,10 @@ async function pullTableByKey(
   if (!table) return
 
   for (const row of data) {
-    const local = await table.get(row.id)
-    if (local?.sync_status === "pending") continue
+    // character_stats and character_secondary_stats use character_id as their Dexie key.
+    const localKey = row.id ?? row[keyColumn]
+    const local = await table.get(localKey)
+    if (local?.sync_status === "pending" || local?.sync_status === "error") continue
 
     await table.put({
       ...row,
@@ -110,7 +115,7 @@ export async function pullGlobalTable(tableName: string, lastSync?: string) {
 
   for (const row of data) {
     const local = await table.get(row.id)
-    if (local?.sync_status === "pending") continue
+    if (local?.sync_status === "pending" || local?.sync_status === "error") continue
 
     await table.put({
       ...row,

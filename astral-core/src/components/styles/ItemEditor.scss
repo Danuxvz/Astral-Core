@@ -1,0 +1,303 @@
+.item-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  padding: 1rem;
+  min-height: 100%;
+  color: #e0e8ff;
+}
+
+.item-editor-header {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid #1f3a5f;
+}
+
+.item-editor-title-fields {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.item-editor-type-label {
+  color: #9ab4e6;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.item-editor-name {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  background: #0b1a2f;
+  border: 1px solid #2b4f8a;
+  border-radius: 6px;
+  padding: 0.55rem 0.75rem;
+  color: #e0e8ff;
+  font: inherit;
+  font-size: 1rem;
+  outline: none;
+
+  &::placeholder { color: #6b7fa8; }
+  &:focus { border-color: #7aa2f7; }
+}
+
+.item-editor-error {
+  padding: 0.5rem 0.75rem;
+  background: rgba(153, 27, 27, 0.2);
+  border: 1px solid #991b1b;
+  border-radius: 6px;
+  color: #f87171;
+  font-size: 0.8rem;
+}
+
+.item-editor-section,
+.item-editor-description-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.item-editor-section {
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid rgba(31, 58, 95, 0.75);
+}
+
+.item-editor-section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.item-editor-label {
+  color: #9ab4e6;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.item-editor-add-btn {
+  padding: 0.32rem 0.65rem;
+  border: 1px solid #3b5998;
+  border-radius: 6px;
+  background: rgba(43, 79, 138, 0.25);
+  color: #c0d0f0;
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 700;
+  cursor: pointer;
+
+  &:hover { background: rgba(43, 79, 138, 0.65); color: #ffffff; }
+}
+
+.item-editor-empty {
+  color: #6b7fa8;
+  font-size: 0.78rem;
+  padding: 0.35rem 0;
+}
+
+.item-editor-passive-list,
+.item-editor-linked-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.item-editor-passive-row {
+  display: grid;
+  grid-template-columns: minmax(115px, 0.32fr) minmax(0, 1fr) 26px;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.25rem 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.item-editor-passive-title {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 0.45rem 0.55rem;
+  border: 1px solid #2b4f8a;
+  border-radius: 5px;
+  background: #0b1a2f;
+  color: #e0e8ff;
+  font: inherit;
+  font-size: 0.8rem;
+  outline: none;
+  text-align: center;
+
+  &::placeholder { color: #6b7fa8; }
+  &:focus { border-color: #7aa2f7; }
+}
+
+.item-editor-passive-description {
+  min-width: 0;
+
+  .rich-text-editor { gap: 0.2rem; }
+  .rte-toolbar { padding: 0.15rem 0.25rem; }
+  .rte-content { min-height: 56px !important; padding: 0.35rem 0.5rem; }
+}
+
+.item-editor-remove-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border: 1px solid rgba(153, 27, 27, 0.65);
+  border-radius: 5px;
+  background: transparent;
+  color: #f87171;
+  font-size: 1.05rem;
+  line-height: 1;
+  cursor: pointer;
+  align-self: center;
+
+  &:hover { background: rgba(153, 27, 27, 0.2); color: #ffffff; }
+}
+
+.item-editor-linked-skill {
+  position: relative;
+  padding: 0;
+  border: 0;
+
+  .skill-detail {
+    min-width: 0;
+  }
+}
+
+.item-editor-linked-skill-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 0.25rem;
+}
+
+.item-editor-missing-skill {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  color: #9ab4e6;
+  font-size: 0.8rem;
+
+  strong { color: #e0e8ff; }
+}
+
+.item-editor-component-slots {
+  .catalog-module-icon .module-icon--image {
+    filter: grayscale(1);
+  }
+}
+
+.item-editor-description-section { padding-top: 0.2rem; }
+
+.item-editor-footer {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding-top: 0.5rem;
+  margin-top: auto;
+}
+
+.item-editor-publish {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-right: auto;
+  color: #9ab4e6;
+  font-size: 0.8rem;
+  cursor: pointer;
+
+  input { accent-color: #7aa2f7; cursor: pointer; }
+}
+
+.item-editor-delete {
+  padding: 0.45rem 0.9rem;
+  border: 1px solid #991b1b;
+  border-radius: 6px;
+  background: transparent;
+  color: #f87171;
+  font: inherit;
+  font-size: 0.8rem;
+  cursor: pointer;
+
+  &:hover { background: rgba(153, 27, 27, 0.2); color: #ffffff; }
+}
+
+.item-editor-save {
+  padding: 0.55rem 1.4rem;
+  border: 1px solid #22c55e;
+  border-radius: 6px;
+  background: #166534;
+  color: #ffffff;
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 700;
+  cursor: pointer;
+
+  &:hover:not(:disabled) { background: #14532d; }
+  &:disabled { opacity: 0.6; cursor: not-allowed; }
+}
+
+.item-editor-confirm-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 9500;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem;
+  background: rgba(0, 0, 0, 0.65);
+}
+
+.item-editor-confirm {
+  width: 100%;
+  max-width: 330px;
+  padding: 1.25rem;
+  border: 1px solid #3b5998;
+  border-radius: 10px;
+  background: #0b1a2f;
+  text-align: center;
+
+  p { color: #e0e8ff; }
+}
+
+.item-editor-confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+
+  button {
+    padding: 0.4rem 0.8rem;
+    border: 1px solid #4a6fa5;
+    border-radius: 6px;
+    background: transparent;
+    color: #c0d0f0;
+    cursor: pointer;
+  }
+
+  .is-danger { border-color: #991b1b; color: #f87171; }
+}
+
+@media (max-width: 650px) {
+  .item-editor-passive-row {
+    grid-template-columns: minmax(0, 1fr) 26px;
+  }
+  .item-editor-passive-title { grid-column: 1; }
+  .item-editor-passive-description { grid-column: 1 / -1; grid-row: 2; }
+  .item-editor-remove-btn { grid-column: 2; grid-row: 1; justify-self: center; }
+}
+
+/* Component module previews are portaled, so keep the neutral icon rule global. */
+.catalog-module-icon[data-colorless="true"] .module-icon--image {
+  filter: grayscale(1);
+}

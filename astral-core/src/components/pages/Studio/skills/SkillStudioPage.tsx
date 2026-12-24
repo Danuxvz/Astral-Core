@@ -11,8 +11,8 @@ import ItemList from "../../../ui/ItemList"
 import { useSession } from "../../../../db/useSession"
 import { useAdminModeStore } from "../../../../db/store/AdminModeStore"
 import { useToastStore } from "../../../../db/store/ToastStore"
+import { useSkillStore } from "../../../../db/store/SkillStore"
 import { getCreatorIdentity } from "../../../../services/CreatorService"
-import { fetchUserSkillsFull } from "../../../../services/SkillService"
 import {
   listDraftsOfType,
   resolveDraftUserId,
@@ -24,6 +24,8 @@ import SkillCard from "../../Catalog/skills/SkillCard"
 import { buildSkillFilters } from "../../Catalog/skills/skillsConfig"
 import SkillEditor from "./SkillEditor"
 import "../../../styles/CatalogBrowser.scss"
+
+const EMPTY_SKILLS: SkillWithModules[] = []
 
 type EditingTarget =
   | { kind: "none" }
@@ -39,26 +41,23 @@ export default function SkillStudioPage() {
   )
   const userId = resolveDraftUserId(session)
 
+  const skills = useSkillStore(
+    (state) => state.userSkillsByUser[identity.created_by] ?? EMPTY_SKILLS
+  )
+  const loadUserSkills = useSkillStore((state) => state.loadUserSkills)
   const modulesById = useModuleStore((s) => s.byId)
   const loadModules = useModuleStore((s) => s.load)
 
-  const [skills, setSkills] = useState<SkillWithModules[]>([])
   const [drafts, setDrafts] = useState<DraftRecord[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [reloadKey, setReloadKey] = useState(0)
-
   const [editing, setEditing] = useState<EditingTarget>({ kind: "none" })
-
   const [search, setSearch] = useState("")
-  const [activeFilters, setActiveFilters] = useState<
-    Record<string, FilterValue[]>
-  >({})
-
+  const [activeFilters, setActiveFilters] = useState<Record<string, FilterValue[]>>({})
   const filters = useMemo(() => buildSkillFilters(), [])
 
   useEffect(() => {
-    loadModules()
+    void loadModules(true)
   }, [loadModules])
 
   useEffect(() => {
@@ -66,54 +65,62 @@ export default function SkillStudioPage() {
       setLoading(false)
       return
     }
+
+    let cancelled = false
     setLoading(true)
+    setError(null)
     Promise.all([
-      fetchUserSkillsFull(identity.created_by),
+      loadUserSkills(identity.created_by),
       listDraftsOfType("skill", userId),
     ])
-      .then(([skillData, draftData]) => {
-        setSkills(skillData)
+      .then(([, draftData]) => {
+        if (cancelled) return
         setDrafts(draftData)
         setLoading(false)
       })
       .catch((err) => {
+        if (cancelled) return
         console.error(err)
         setError("No se pudieron cargar tus skills.")
         setLoading(false)
       })
-  }, [identity.created_by, userId, reloadKey, session])
 
-  // Map skillId → draft for skill edits
+    return () => { cancelled = true }
+  }, [identity.created_by, userId, session, loadUserSkills])
+
   const skillDrafts = useMemo(() => {
-    const m = new Map<string, DraftRecord>()
-    for (const d of drafts) {
-      if (d.published_id) m.set(d.published_id, d)
+    const map = new Map<string, DraftRecord>()
+    for (const draft of drafts) {
+      if (draft.published_id) map.set(draft.published_id, draft)
     }
-    return m
+    return map
   }, [drafts])
 
-  // New-skill draft (published_id = null)
   const newDraft = useMemo(
-    () => drafts.find((d) => d.published_id === null) ?? null,
+    () => drafts.find((draft) => draft.published_id === null) ?? null,
     [drafts]
   )
 
-  // Build the full list: new draft (if exists) + saved skills, each annotated
   const allListItems: SkillWithModules[] = useMemo(() => {
     const items: SkillWithModules[] = []
-
     if (newDraft) {
-      const payload = newDraft.payload as SkillDraftPayload
-      items.push(draftToSkillWithModules(payload, modulesById, null))
+      items.push(draftToSkillWithModules(newDraft.payload as SkillDraftPayload, modulesById, null))
     }
 
     for (const skill of skills) {
-      const skillDraft = skillDrafts.get(skill.id)
-      if (skillDraft) {
-        const payload = skillDraft.payload as SkillDraftPayload
-        items.push(draftToSkillWithModules(payload, modulesById, skill.id))
+      const draft = skillDrafts.get(skill.id)
+      if (draft) {
+        items.push(draftToSkillWithModules(draft.payload as SkillDraftPayload, modulesById, skill.id))
       } else {
-        items.push(skill)
+        // Use current module-store records so module metadata refreshes here too.
+        items.push({
+          ...skill,
+          modules: skill.modules.map((slot) => {
+            if (!slot) return null as any
+            const currentModule = modulesById[slot.module_id]
+            return currentModule ? { ...slot, module: currentModule } : slot
+          }),
+        })
       }
     }
 
@@ -121,60 +128,43 @@ export default function SkillStudioPage() {
   }, [newDraft, skillDrafts, skills, modulesById])
 
   const visibleSkills = useMemo(() => {
-    const q = search.trim().toLowerCase()
-    return allListItems.filter((s) => {
+    const query = search.trim().toLowerCase()
+    return allListItems.filter((skill) => {
       if (
-        q &&
-        !s.name.toLowerCase().includes(q) &&
-        !s.description.toLowerCase().includes(q)
-      ) {
-        return false
-      }
+        query &&
+        !skill.name.toLowerCase().includes(query) &&
+        !skill.description.toLowerCase().includes(query)
+      ) return false
+
       for (const filter of filters) {
         const values = activeFilters[filter.key]
-        if (values && values.length > 0) {
-          if (!filter.match(s, values, undefined)) return false
-        }
+        if (values && values.length > 0 && !filter.match(skill, values, undefined)) return false
       }
       return true
     })
   }, [allListItems, search, activeFilters, filters])
 
   const handleToggleFilter = (key: string, value: FilterValue) => {
-    setActiveFilters((prev) => {
-      const current = prev[key] ?? []
-      const exists = current.includes(value)
-      const next = exists
-        ? current.filter((v) => v !== value)
+    setActiveFilters((previous) => {
+      const current = previous[key] ?? []
+      const next = current.includes(value)
+        ? current.filter((entry) => entry !== value)
         : [...current, value]
-      return { ...prev, [key]: next }
+      return { ...previous, [key]: next }
     })
-  }
-
-  const handleNewSkill = () => {
-    setEditing({ kind: "new" })
   }
 
   const handleSelect = (item: SkillWithModules) => {
     if (item.isDraft) {
-      if (
-        newDraft &&
-        (newDraft.payload as SkillDraftPayload).skillId === item.id
-      ) {
+      if (newDraft && (newDraft.payload as SkillDraftPayload).skillId === item.id) {
         setEditing({ kind: "new" })
         return
       }
-      // Draft of an existing skill — route to that skill's editor, it will load the draft
-      setEditing({ kind: "skill", skillId: item.id })
-      return
     }
     setEditing({ kind: "skill", skillId: item.id })
   }
 
-  const handleDraftSave = async (
-    payload: SkillDraftPayload,
-    originId: string | null
-  ) => {
+  const handleDraftSave = async (payload: SkillDraftPayload, originId: string | null) => {
     await saveDraft("skill", userId, originId, payload)
     setDrafts(await listDraftsOfType("skill", userId))
   }
@@ -186,62 +176,41 @@ export default function SkillStudioPage() {
 
   const refreshAfterSave = async () => {
     try {
-      const [skillData, draftData] = await Promise.all([
-        fetchUserSkillsFull(identity.created_by),
-        listDraftsOfType("skill", userId),
-      ])
-      setSkills(skillData)
-      setDrafts(draftData)
+      await loadUserSkills(identity.created_by, true)
+      setDrafts(await listDraftsOfType("skill", userId))
     } catch (err) {
       console.error("Refresh after save failed:", err)
     }
   }
 
-  // ── Render target selection ────────────────────────────────
-
   const editorProps = (() => {
     if (editing.kind === "none") return null
-
     if (editing.kind === "new") {
-      const payload = newDraft
-        ? (newDraft.payload as SkillDraftPayload)
-        : undefined
       return {
         key: "new",
         originId: null,
         initialData: undefined,
-        draftPayload: payload,
+        draftPayload: newDraft ? (newDraft.payload as SkillDraftPayload) : undefined,
       }
     }
 
-    const skill = skills.find((s) => s.id === editing.skillId)
-    const skillDraft = skillDrafts.get(editing.skillId)
-    const draftPayload = skillDraft
-      ? (skillDraft.payload as SkillDraftPayload)
-      : undefined
-
+    const skill = skills.find((entry) => entry.id === editing.skillId)
+    const draft = skillDrafts.get(editing.skillId)
     return {
       key: editing.skillId,
       originId: editing.skillId,
       initialData: skill,
-      draftPayload,
+      draftPayload: draft ? (draft.payload as SkillDraftPayload) : undefined,
     }
   })()
 
   if (sessionLoading) {
-    return (
-      <main className="catalog-browser">
-        <div className="item-list-state">Cargando…</div>
-      </main>
-    )
+    return <main className="catalog-browser"><div className="item-list-state">Cargando…</div></main>
   }
-
   if (!session) {
     return (
       <main className="catalog-browser">
-        <div className="item-list-state">
-          Inicia sesión para crear y editar tus skills.
-        </div>
+        <div className="item-list-state">Inicia sesión para crear y editar tus skills.</div>
       </main>
     )
   }
@@ -252,15 +221,9 @@ export default function SkillStudioPage() {
         <h1>Mis Skills</h1>
         <p>Habilidades que has creado.</p>
       </header>
-
       <div className="catalog-browser-layout">
         <section className="catalog-browser-left">
-          <SearchBar
-            value={search}
-            onChange={setSearch}
-            placeholder="Buscar skills…"
-          />
-
+          <SearchBar value={search} onChange={setSearch} placeholder="Buscar skills…" />
           <FilterPanel
             filters={filters}
             items={allListItems}
@@ -269,41 +232,26 @@ export default function SkillStudioPage() {
             onClear={() => setActiveFilters({})}
             context={undefined}
           />
-
-          <button
-            type="button"
-            className="studio-add-btn"
-            onClick={handleNewSkill}
-          >
+          <button type="button" className="studio-add-btn" onClick={() => setEditing({ kind: "new" })}>
             + Nuevo skill
           </button>
-
           <ItemList
             items={visibleSkills}
             loading={loading}
             error={error}
-            getId={(s) => s.id}
-            selectedId={
-              editing.kind === "new"
-                ? newDraft
-                  ? (newDraft.payload as SkillDraftPayload).skillId ?? null
-                  : null
-                : editing.kind === "skill"
-                ? editing.skillId
-                : null
-            }
+            getId={(skill) => skill.id}
+            selectedId={editing.kind === "new"
+              ? newDraft ? (newDraft.payload as SkillDraftPayload).skillId : null
+              : editing.kind === "skill" ? editing.skillId : null}
             onSelect={handleSelect}
             ItemCard={SkillCard}
             emptyMessage="No tienes skills creados todavía."
             groupBy={() => null}
           />
         </section>
-
         <section className="catalog-browser-right">
           {editorProps === null ? (
-            <div className="detail-panel is-empty">
-              <p>Selecciona un skill o crea uno nuevo.</p>
-            </div>
+            <div className="detail-panel is-empty"><p>Selecciona un skill o crea uno nuevo.</p></div>
           ) : (
             <SkillEditor
               key={editorProps.key}
@@ -313,7 +261,6 @@ export default function SkillStudioPage() {
               onSaved={async () => {
                 setEditing({ kind: "none" })
                 await refreshAfterSave()
-                setReloadKey((k) => k + 1)
                 useToastStore.getState().push("¡Skill guardado!", "success")
               }}
               onDraftSave={handleDraftSave}
@@ -326,27 +273,25 @@ export default function SkillStudioPage() {
   )
 }
 
-/* ─── Helpers ──────────────────────────────────────────────── */
-
 function draftToSkillWithModules(
   payload: SkillDraftPayload,
   modulesById: Record<string, any>,
   originId: string | null
 ): SkillWithModules {
-  const modules = payload.moduleIds.map((mid, i) => {
-    if (!mid) return null
-    const m = modulesById[mid]
-    if (!m) return null
+  const modules = payload.moduleIds.map((moduleId, index) => {
+    if (!moduleId) return null
+    const module = modulesById[moduleId]
+    if (!module) return null
     return {
-      id: `draft-${payload.skillId}-${i}`,
+      id: `draft-${payload.skillId}-${index}`,
       skill_id: payload.skillId,
-      module_id: mid,
-      position: i,
-      sp_cost: m.tier,
-      module: m,
+      module_id: moduleId,
+      position: index,
+      sp_cost: module.tier,
+      module,
     }
   })
-  const spCost = modules.reduce((sum, m) => sum + (m?.module?.tier ?? 0), 0)
+  const spCost = modules.reduce((sum, entry) => sum + (entry?.module?.tier ?? 0), 0)
 
   return {
     id: payload.skillId,

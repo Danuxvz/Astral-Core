@@ -1,7 +1,6 @@
 import type { Module } from "../../types/Types"
 import CatalogModuleIcon from "./CatalogModuleIcon"
 import RichText from "./RichText"
-import ModuleTagList from "./ModuleTagList"
 import TierDots from "./TierDots"
 import HoverPopup from "./HoverPopup"
 import "../styles/SlotCell.scss"
@@ -16,13 +15,14 @@ export interface SlotCellProps {
   onDragStart?: (e: React.DragEvent) => void
   onDragOver?: (e: React.DragEvent) => void
   onDrop?: (e: React.DragEvent) => void
+  colorlessIcon?: boolean
 }
 
-function ModulePreview({ module }: { module: Module }) {
+function ModulePreview({ module, colorlessIcon }: { module: Module; colorlessIcon: boolean }) {
   return (
     <div className="slot-module-preview">
       <div className="slot-module-preview-header">
-        <CatalogModuleIcon module={module} size={22} alt="" />
+        <CatalogModuleIcon module={module} size={22} alt="" colorless={colorlessIcon} />
         <span className="slot-module-preview-name">{module.name}</span>
         <TierDots tier={module.tier} size={7} />
       </div>
@@ -31,7 +31,6 @@ function ModulePreview({ module }: { module: Module }) {
           <RichText text={module.description} />
         </div>
       )}
-      <ModuleTagList module={module} className="slot-module-preview-tags" />
     </div>
   )
 }
@@ -46,28 +45,20 @@ export default function SlotCell({
   onDragStart,
   onDragOver,
   onDrop,
+  colorlessIcon = false,
 }: SlotCellProps) {
   const isEdit = mode === "edit"
 
   if (!module) {
     if (!isEdit) {
       return (
-        <div
-          className="slot-cell slot-cell--empty"
-          aria-label="Empty slot"
-          title={`Slot ${index + 1}`}
-        >
+        <div className="slot-cell slot-cell--empty" aria-label="Empty slot" title={`Slot ${index + 1}`}>
           <span className="slot-cell-empty-mark">·</span>
         </div>
       )
     }
     return (
-      <button
-        type="button"
-        className="slot-cell slot-cell--empty slot-cell--editable"
-        onClick={onClick}
-        aria-label={`Añadir módulo al slot ${index + 1}`}
-      >
+      <button type="button" className="slot-cell slot-cell--empty slot-cell--editable" onClick={onClick} aria-label={`Añadir módulo al slot ${index + 1}`}>
         <span className="slot-cell-add">+</span>
       </button>
     )
@@ -75,27 +66,16 @@ export default function SlotCell({
 
   const cell = (
     <div
-      className={
-        "slot-cell slot-cell--filled" +
-        (isEdit ? " slot-cell--editable" : "")
-      }
+      className={"slot-cell slot-cell--filled" + (isEdit ? " slot-cell--editable" : "")}
       onClick={isEdit ? onClick : undefined}
       draggable={isEdit && draggable}
       onDragStart={onDragStart}
       onDragOver={onDragOver}
       onDrop={onDrop}
     >
-      <CatalogModuleIcon module={module} alt={module.name} size={24} />
+      <CatalogModuleIcon module={module} alt={module.name} size={24} colorless={colorlessIcon} />
       {isEdit && onRemove && (
-        <button
-          type="button"
-          className="slot-cell-remove"
-          onClick={(e) => {
-            e.stopPropagation()
-            onRemove()
-          }}
-          aria-label={`Quitar ${module.name}`}
-        >
+        <button type="button" className="slot-cell-remove" onClick={(e) => { e.stopPropagation(); onRemove() }} aria-label={`Quitar ${module.name}`}>
           ×
         </button>
       )}
@@ -103,7 +83,7 @@ export default function SlotCell({
   )
 
   return (
-    <HoverPopup content={<ModulePreview module={module} />} maxWidth={320}>
+    <HoverPopup content={<ModulePreview module={module} colorlessIcon={colorlessIcon} />} maxWidth={320}>
       {cell}
     </HoverPopup>
   )

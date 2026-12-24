@@ -47,11 +47,22 @@ export function getSkillStatRequirements(
   return requirements
 }
 
+function parseEpAmount(raw: string | null | undefined): number | null {
+  if (!raw) return null
+  // ModuleEditor stores the value as text. Accept signed numbers and optional
+  // EP suffixes, including decimal commas.
+  const match = raw.trim().match(/^([+-]?(?:\d+(?:[.,]\d+)?|[.,]\d+))\s*(?:ep)?$/i)
+  if (!match) return null
+
+  const value = Number(match[1].replace(",", "."))
+  return Number.isFinite(value) ? value : null
+}
 
 /**
- * Sum numeric EP costs declared by selected modules. The normal module editor
- * stores typed costs in cost_tag/cost_value; the tags-array check also keeps
- * compatibility with modules that carry ep_cost directly as a tag.
+ * Sum the signed EP adjustments declared by selected modules. New modules use
+ * cost_tag/cost_value; legacy module descriptions may contain [[ep_cost:value]]
+ * RichText tags. A structured EP field takes precedence to avoid counting the
+ * same module cost twice if both representations are present.
  */
 export function getSkillModuleEpCost(
   modules: readonly (Module | null | undefined)[]
@@ -61,16 +72,28 @@ export function getSkillModuleEpCost(
   for (const module of modules) {
     if (!module) continue
 
+    const costTag = module.cost_tag?.trim().toLowerCase()
     const hasEpCost =
-      module.cost_tag?.trim().toLowerCase() === "ep_cost" ||
+      costTag === "ep_cost" ||
       (module.tags ?? []).some((tag) => tag.trim().toLowerCase() === "ep_cost")
-    if (!hasEpCost) continue
 
-    const rawValue = module.cost_value?.trim() ?? ""
-    if (!rawValue) continue
+    if (hasEpCost) {
+      const value = parseEpAmount(module.cost_value)
+      if (value !== null) {
+        total += value
+        continue
+      }
+    }
 
-    const value = Number(rawValue)
-    if (Number.isFinite(value) && value > 0) total += value
+    // Backward compatibility for modules that encoded EP adjustments directly
+    // in their rich-text description, e.g. [[ep_cost:-1]].
+    const inlineCosts = module.description.matchAll(
+      /\[\[\s*ep_cost\s*:\s*([^\]|]+)(?:\|[^\]]*)?\]\]/gi
+    )
+    for (const match of inlineCosts) {
+      const value = parseEpAmount(match[1])
+      if (value !== null) total += value
+    }
   }
 
   return Math.round(total * 100) / 100

@@ -1,0 +1,25 @@
+/* Reusable compact skill detail used when skills are embedded in other content. */
+.skill-detail-compact {
+  gap: 0.65rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid rgba(31, 58, 95, 0.85);
+
+  > .module-detail-header {
+    gap: 0.55rem;
+    padding-bottom: 0;
+    border-bottom: 0;
+  }
+
+  > .module-detail-header .module-detail-name {
+    font-size: 1.1rem;
+  }
+
+  > .skill-detail-slots {
+    gap: 0.35rem;
+  }
+
+  > .skill-detail-description,
+  > .skill-detail-restrictions {
+    padding-top: 0.55rem;
+  }
+}

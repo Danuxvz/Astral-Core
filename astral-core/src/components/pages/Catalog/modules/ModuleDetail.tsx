@@ -92,7 +92,11 @@ export default function ModuleDetail({ item, catalogContext }: ModuleDetailProps
         <RichText text={item.description} />
       </div>
 
-      <ModuleTagList module={item} className="module-detail-tag-list" />
+      <ModuleTagList
+        module={item}
+        className="module-detail-tag-list"
+        excludeSlugs={subheaderTags.map((tag) => tag.slug)}
+      />
     </article>
   )
 }

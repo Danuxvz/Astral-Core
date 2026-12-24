@@ -1,6 +1,7 @@
 import { create } from "zustand"
 import { fetchModules } from "../../services/ModuleService"
 import type { Module } from "../../types/Types"
+import { useSkillStore } from "./SkillStore"
 
 interface ModuleStore {
   modules: Module[]
@@ -8,7 +9,6 @@ interface ModuleStore {
   loaded: boolean
   isLoading: boolean
   error: string | null
-
   load: (force?: boolean) => Promise<void>
   get: (id: string) => Module | undefined
 }
@@ -28,10 +28,15 @@ export const useModuleStore = create<ModuleStore>((set, get) => ({
     try {
       const modules = await fetchModules()
       const byId: Record<string, Module> = {}
-      for (const m of modules) byId[m.id] = m
+      for (const module of modules) byId[module.id] = module
       set({ modules, byId, loaded: true, isLoading: false })
-    } catch (err) {
-      set({ error: String(err), isLoading: false })
+
+      // Skills contain embedded module snapshots. Refresh their shared Zustand
+      // records whenever the module catalogue is refreshed, so EP costs,
+      // restriction tags, and module descriptions stay in sync across views.
+      await useSkillStore.getState().refreshLoadedSkills()
+    } catch (error) {
+      set({ error: String(error), isLoading: false })
     }
   },
 

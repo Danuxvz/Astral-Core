@@ -1,8 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react"
-import type {
-  Tag,
-  TagDraftPayload,
-} from "../../../../types/Types"
+import type { Tag, TagDraftPayload } from "../../../../types/Types"
 import { useSession } from "../../../../db/useSession"
 import { useTagStore } from "../../../../db/store/TagStore"
 import { useAdminModeStore } from "../../../../db/store/AdminModeStore"
@@ -14,6 +11,7 @@ import {
 } from "../../../../services/DraftService"
 import { getTagPreset, TAG_CATEGORIES } from "../../../ui/Categories"
 import TagPreview from "../../../ui/TagPreview"
+import RichTextEditor from "../../../ui/RichTextEditor"
 import "../../../styles/TagEditor.scss"
 
 interface TagEditorProps {
@@ -112,7 +110,7 @@ export default function TagEditor({
   const [sortOrder, setSortOrder] = useState(seeded.sortOrder)
   const [isPublished, setIsPublished] = useState(seeded.isPublished)
 
-  // Preview value — not persisted, just for testing the with-value look
+  // Preview value — not persisted, just for testing the with-value look.
   const [previewValue, setPreviewValue] = useState("")
 
   const [saving, setSaving] = useState(false)
@@ -123,7 +121,7 @@ export default function TagEditor({
   const loadTags = useTagStore((s) => s.loadTags)
 
   useEffect(() => {
-    if (!tagLoaded) loadTags()
+    if (!tagLoaded) void loadTags()
   }, [tagLoaded, loadTags])
 
   const preset = getTagPreset(category)
@@ -172,7 +170,6 @@ export default function TagEditor({
   )
 
   const lastPersistedRef = useRef(stateSnapshot)
-
   const latestStateRef = useRef<TagDraftPayload>({
     tagId,
     name,
@@ -474,19 +471,19 @@ export default function TagEditor({
         </label>
       </div>
 
-      {/* ─── Description (tooltip) ─── */}
+      {/* ─── Description (rich-text tooltip) ─── */}
       <div className="tag-editor-desc">
         <span className="tag-editor-label">Descripción (tooltip)</span>
-        <textarea
-          className="tag-editor-textarea"
+        <RichTextEditor
           value={description}
-          onChange={(e) => setDescription(e.target.value)}
+          onChange={setDescription}
           placeholder="Texto que aparece al hacer hover…"
-          rows={3}
+          minHeight={110}
         />
         <span className="tag-editor-hint">
-          Soporta <code>{"{value}"}</code> para interpolar el valor de la
-          etiqueta cuando se usa como <code>{"[[slug:valor]]"}</code>.
+          Admite negritas, cursivas y etiquetas insertadas con <code>+ tag</code>.
+          Soporta <code>{"{value}"}</code> para interpolar el valor cuando se usa
+          como <code>{"[[slug:valor]]"}</code>.
         </span>
       </div>
 

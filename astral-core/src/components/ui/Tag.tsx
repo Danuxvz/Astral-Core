@@ -2,6 +2,7 @@ import { useEffect, type ReactNode } from "react"
 import { useTagStore } from "../../db/store/TagStore"
 import { interpolate } from "../../services/template"
 import HoverPopup from "./HoverPopup"
+import RichText from "./RichText"
 import { getTagPreset } from "./Categories"
 import type { Tag as TagModel } from "../../types/Types"
 import "../styles/Tag.scss"
@@ -38,22 +39,28 @@ export default function Tag({
   const tag = useTagStore((s) => s.tagsBySlug[slug])
 
   useEffect(() => {
-    if (!loaded) loadTags()
+    if (!loaded) void loadTags()
   }, [loaded, loadTags])
 
   const effectiveCategory = category ?? tag?.category ?? null
   const preset = getTagPreset(effectiveCategory)
-
   const label = children ?? tag?.name ?? slug
 
+  const interpolationValues = {
+    ...values,
+    ...(typeof value === "string" || typeof value === "number"
+      ? { value }
+      : {}),
+  }
   const rawTooltip = tag?.description || preset.defaultTooltip || null
-  const tooltipText = rawTooltip ? interpolate(rawTooltip, values) : null
+  const tooltipText = rawTooltip
+    ? interpolate(rawTooltip, interpolationValues)
+    : null
 
   const Icon = preset.icon
   const bg = bgColor ?? tag?.bg_color ?? preset.bg
   const fg = fgColor ?? tag?.text_color ?? preset.fg
   const border = borderColor ?? tag?.border_color ?? preset.border
-
   const hasValue = value !== undefined && value !== null && value !== ""
 
   const handleClick = () => {
@@ -113,7 +120,9 @@ export default function Tag({
           <div className="tag-tooltip-title">
             {tag?.name ?? (effectiveCategory ?? slug)}
           </div>
-          <div className="tag-tooltip-body">{tooltipText}</div>
+          <div className="tag-tooltip-body">
+            <RichText text={tooltipText} values={interpolationValues} />
+          </div>
           {tag?.wiki_slug && (
             <div className="tag-tooltip-hint">Click to read more →</div>
           )}

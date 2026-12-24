@@ -25,7 +25,7 @@ export const CREATOR_NAV: CreatorNavItem[] = [
   {
     type: "item",
     title: "Items",
-    description: "Design weapons, armor, and tools.",
+    description: "Design equipment, consumables, and components.",
     color: "#b34180",
     href: "/studio/item",
   },

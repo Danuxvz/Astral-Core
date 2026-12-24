@@ -20,8 +20,9 @@ export default function SkillCard({
   const statRequirements = getSkillStatRequirements(modules)
   const statA = statRequirements[0] ?? item.stat_a
   const statB = statRequirements[1] ?? item.stat_b
-  const totalEP =
-    Math.round(((item.epCost ?? 0) + getSkillModuleEpCost(modules)) * 100) / 100
+  const totalEP = Math.round(
+    ((item.epCost ?? 0) + (item.isDraft ? getSkillModuleEpCost(modules) : 0)) * 100
+  ) / 100
 
   return (
     <button
@@ -41,10 +42,10 @@ export default function SkillCard({
         )}
         <span className="skill-card-costs">
           <span className="skill-card-sp">{item.spCost} SP</span>
-          {totalEP > 0 && (
+          {totalEP !== 0 && (
             <span className="skill-card-ep">
-              <BatteryIcon size={11} />
-              {totalEP}
+              <BatteryIcon fill={1} size={12} />
+              {totalEP} EP
             </span>
           )}
         </span>

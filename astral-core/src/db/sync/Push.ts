@@ -27,19 +27,47 @@ export async function pushCharacterData(userId: string) {
   const characters = await db.characters.where({ user_id: userId }).toArray()
   const characterIds = characters.map(c => c.id)
 
-  // 2. Push direct character tables
+  // 2. Push pending character rows first. All related character tables reference these rows.
+  const pendingChars = await db.characters
+    .where({ user_id: userId })
+    .and(row => {
+      const status = (row as any).sync_status
+      return status === "pending" || status === "error"
+    })
+    .toArray()
+
+  for (const char of pendingChars) {
+    try {
+      const { sync_status, updated_at, contentType, characterNotes, ...clean } = char
+      const { error } = await supabase.from("characters").upsert({
+        ...clean,
+        content_type: contentType ?? "character",
+        character_notes: characterNotes ?? null,
+      })
+      if (error) throw error
+      await db.characters.update(char.id, { sync_status: "synced" })
+    } catch (err) {
+      console.error("Push failed (characters):", char.id, err)
+      await db.characters.update(char.id, { sync_status: "error" })
+    }
+  }
+
+  // 3. Push direct character tables
   for (const tableName of DIRECT_CHARACTER_TABLES) {
     const table = (db as any)[tableName] as Table<LocalContent<any>>
     const pendingRows = await table
       .where("character_id")
       .anyOf(characterIds)
-      .and(row => (row as any).sync_status === "pending")
+      .and(row => {
+      const status = (row as any).sync_status
+      return status === "pending" || status === "error"
+    })
       .toArray()
 
     await pushRows(tableName, table, pendingRows)
   }
 
-  // 3. Push skill‑scoped tables (need to get skill IDs first)
+  // 4. Push skill-scoped tables (need to get skill IDs first)
   if (characterIds.length > 0) {
     const allSkills = await db.character_skills
       .where("character_id")
@@ -52,28 +80,13 @@ export async function pushCharacterData(userId: string) {
       const pendingRows = await table
         .where("character_skill_id")
         .anyOf(skillIds)
-        .and(row => (row as any).sync_status === "pending")
+        .and(row => {
+      const status = (row as any).sync_status
+      return status === "pending" || status === "error"
+    })
         .toArray()
 
       await pushRows(tableName, table, pendingRows)
-    }
-  }
-
-  // 4. Push characters themselves (if pending)
-  const pendingChars = await db.characters
-    .where({ user_id: userId })
-    .and(row => (row as any).sync_status === "pending")
-    .toArray()
-
-  for (const char of pendingChars) {
-    try {
-      const { sync_status, updated_at, ...clean } = char
-      const { error } = await supabase.from("characters").upsert(clean)
-      if (error) throw error
-      await db.characters.update(char.id, { sync_status: "synced" })
-    } catch (err) {
-      console.error("Push failed (characters):", char.id, err)
-      await db.characters.update(char.id, { sync_status: "error" })
     }
   }
 
@@ -88,10 +101,12 @@ async function pushRows(tableName: string, table: Table<LocalContent<any>>, rows
       const { sync_status, updated_at, ...cleanRecord } = record
       const { error } = await supabase.from(tableName).upsert(cleanRecord)
       if (error) throw error
-      await table.update(record.id, { sync_status: "synced" })
+      const localKey = record.id ?? record.character_id
+      await table.update(localKey, { sync_status: "synced" })
     } catch (err) {
       console.error("Push failed:", tableName, record.id, err)
-      await table.update(record.id, { sync_status: "error" })
+      const localKey = record.id ?? record.character_id
+      await table.update(localKey, { sync_status: "error" })
     }
   }
 }

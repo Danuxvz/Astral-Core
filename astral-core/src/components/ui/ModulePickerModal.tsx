@@ -8,7 +8,6 @@ import FilterPanel from "./FilterPanel"
 import CatalogModuleIcon from "./CatalogModuleIcon"
 import HoverPopup from "./HoverPopup"
 import RichText from "./RichText"
-import ModuleTagList from "./ModuleTagList"
 import TierDots from "./TierDots"
 import { modulesConfig } from "../pages/Catalog/modules/modulesConfig"
 import "../styles/ModulePickerModal.scss"
@@ -39,7 +38,6 @@ function ModulePreview({ module, catalogContext }: { module: Module; catalogCont
           <RichText text={module.description} />
         </div>
       )}
-      <ModuleTagList module={module} className="module-picker-preview-tags" />
     </div>
   )
 }

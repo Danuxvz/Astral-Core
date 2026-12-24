@@ -144,7 +144,6 @@ export default function SkillEditor({
   const [saveError, setSaveError] = useState<string | null>(null)
   const [modulePickError, setModulePickError] = useState<string | null>(null)
 
-  const modulesLoaded = useModuleStore((s) => s.loaded)
   const loadModules = useModuleStore((s) => s.load)
   const modulesById = useModuleStore((s) => s.byId)
   const initialModulesById = useMemo(() => {
@@ -160,8 +159,10 @@ export default function SkillEditor({
   const allRestrictions = useSkillRestrictionStore((s) => s.defs)
 
   useEffect(() => {
-    if (!modulesLoaded) void loadModules()
-  }, [modulesLoaded, loadModules])
+    // Refresh cached module metadata so updated EP requirements and tags
+    // are reflected in the skill immediately when its editor opens.
+    void loadModules(true)
+  }, [loadModules])
 
   useEffect(() => {
     void loadRestrictions(true)
@@ -366,8 +367,8 @@ export default function SkillEditor({
       const modulePayload = moduleIds
         .map((mid, i) => {
           if (!mid) return null
-          const m = modulesById[mid]
-          if (!m) return null
+          const m = modules[i]
+          if (!m || m.id !== mid) return null
           return {
             id: crypto.randomUUID(),
             module_id: mid,
@@ -388,7 +389,8 @@ export default function SkillEditor({
         stat_b: effectiveStatB,
         slots: totalSlots,
         sp_cost: totalSP,
-        ep_cost: restrictionEP,
+        // Store the full skill EP cost (restrictions + module adjustments).
+        ep_cost: totalEP,
         modules: modulePayload,
         restrictions: restrictionIds,
       })
@@ -483,7 +485,7 @@ export default function SkillEditor({
           )}
         </div>
 
-        {totalEP > 0 && (
+        {totalEP !== 0 && (
           <div className="skill-editor-ep-chip">
             <BatteryIcon fill={1} size={14} />
             <span>{totalEP} EP</span>
