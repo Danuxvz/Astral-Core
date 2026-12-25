@@ -1,9 +1,12 @@
 import { useEffect, useMemo, useState } from "react"
 import { createPortal } from "react-dom"
 import type { Job } from "../../../types/Types"
+import { fetchJobById } from "../../../services/JobService"
 import SearchBar from "../../ui/SearchBar"
 import RichText from "../../ui/RichText"
+import JobEditor from "../Studio/jobs/JobEditor"
 import "../../styles/ItemSkillPickerModal.scss"
+import "../../styles/CharacterJobsLayout.scss"
 
 interface CharacterJobPickerModalProps {
   jobs: Job[]
@@ -23,14 +26,20 @@ export default function CharacterJobPickerModal({
   onClose,
 }: CharacterJobPickerModalProps) {
   const [search, setSearch] = useState("")
+  const [creatorOpen, setCreatorOpen] = useState(false)
+  const [creatorError, setCreatorError] = useState<string | null>(null)
+  const [isResolvingCreatedJob, setIsResolvingCreatedJob] = useState(false)
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose()
+      if (event.key === "Escape") {
+        if (creatorOpen) setCreatorOpen(false)
+        else onClose()
+      }
     }
     window.addEventListener("keydown", handleKeyDown)
     return () => window.removeEventListener("keydown", handleKeyDown)
-  }, [onClose])
+  }, [creatorOpen, onClose])
 
   const visibleJobs = useMemo(() => {
     const query = search.trim().toLocaleLowerCase()
@@ -38,15 +47,32 @@ export default function CharacterJobPickerModal({
     return jobs.filter((job) =>
       job.name.toLocaleLowerCase().includes(query) ||
       (job.description ?? "").toLocaleLowerCase().includes(query) ||
-      (job.effects ?? "").toLocaleLowerCase().includes(query)
+      (job.effects ?? "").toLocaleLowerCase().includes(query) ||
+      (job.expert_effect ?? "").toLocaleLowerCase().includes(query)
     )
   }, [jobs, search])
+
+  const handleCreatedJob = async (jobId: string) => {
+    setIsResolvingCreatedJob(true)
+    setCreatorError(null)
+    try {
+      const job = await fetchJobById(jobId)
+      if (!job) throw new Error("The job was saved but could not be reloaded.")
+      setCreatorOpen(false)
+      onPick(job)
+    } catch (saveError) {
+      console.error("Could not load newly created job", saveError)
+      setCreatorError(saveError instanceof Error ? saveError.message : "Could not load the new job.")
+    } finally {
+      setIsResolvingCreatedJob(false)
+    }
+  }
 
   return createPortal(
     <div
       className="item-skill-picker-backdrop"
       onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose()
+        if (event.target === event.currentTarget && !creatorOpen) onClose()
       }}
     >
       <section
@@ -61,10 +87,17 @@ export default function CharacterJobPickerModal({
             <h3 id="character-job-picker-title">Select a job</h3>
             <p>Choose an available job from the Jobs catalog.</p>
           </div>
-          <button type="button" className="item-skill-picker-close" onClick={onClose} aria-label="Close">
-            ×
-          </button>
+          <button type="button" className="item-skill-picker-close" onClick={onClose} aria-label="Close">×</button>
         </header>
+
+        <div className="character-job-picker-create-row">
+          <button type="button" className="character-job-picker-create-button" onClick={() => {
+            setCreatorError(null)
+            setCreatorOpen(true)
+          }}>
+            <span aria-hidden="true">＋</span> New job
+          </button>
+        </div>
 
         <div className="item-skill-picker-toolbar">
           <SearchBar value={search} onChange={setSearch} placeholder="Search jobs…" />
@@ -90,22 +123,21 @@ export default function CharacterJobPickerModal({
                   title={alreadySelected ? "This job is already on the character" : job.name}
                   onClick={() => onPick(job)}
                 >
-                <span className="item-skill-picker-row-main">
-                  <strong>{job.name}</strong>
-                  <span>{job.expert ? "Expert" : "Standard"}</span>
-                </span>
-                {job.description && (
-                  <span className="item-skill-picker-row-description">
-                    <RichText text={job.description} />
+                  <span className="item-skill-picker-row-main">
+                    <strong>{job.name}</strong>
+                    <span>{job.expert ? "Expert" : "Standard"}</span>
                   </span>
-                )}
-                {job.effects && (
-                  <span className="character-job-picker-effects">
-                    <strong>Effects:</strong> <RichText text={job.effects} />
-                  </span>
-                )}
-                {alreadySelected && <span className="item-skill-picker-check">Added</span>}
-              </button>
+                  {job.description && (
+                    <span className="item-skill-picker-row-description"><RichText text={job.description} /></span>
+                  )}
+                  {job.effects && (
+                    <span className="character-job-picker-effects"><strong>Effect:</strong> <RichText text={job.effects} /></span>
+                  )}
+                  {job.expert && job.expert_effect && (
+                    <span className="character-job-picker-effects"><strong>Expert effect:</strong> <RichText text={job.expert_effect} /></span>
+                  )}
+                  {alreadySelected && <span className="item-skill-picker-check">Added</span>}
+                </button>
               )
             })
           )}
@@ -116,6 +148,29 @@ export default function CharacterJobPickerModal({
           <button type="button" className="item-skill-picker-done" onClick={onClose}>Close</button>
         </footer>
       </section>
+
+      {creatorOpen && createPortal(
+        <div className="character-job-creator-backdrop" onMouseDown={(event) => {
+          if (event.target === event.currentTarget && !isResolvingCreatedJob) setCreatorOpen(false)
+        }}>
+          <section className="character-job-creator-modal" role="dialog" aria-modal="true" aria-labelledby="character-job-creator-title">
+            <header className="character-job-creator-header">
+              <div><span className="character-section-eyebrow">Job catalog</span><h3 id="character-job-creator-title">Create a job</h3></div>
+              <button type="button" onClick={() => setCreatorOpen(false)} disabled={isResolvingCreatedJob} aria-label="Close job creator">×</button>
+            </header>
+            {creatorError && <p className="character-job-creator-error" role="alert">{creatorError}</p>}
+            <JobEditor
+              embedded
+              originId={null}
+              onSaved={(id) => { void handleCreatedJob(id) }}
+              onDeleted={() => undefined}
+              onDraftSave={() => undefined}
+              onDraftClear={() => undefined}
+            />
+          </section>
+        </div>,
+        document.body,
+      )}
     </div>,
     document.body,
   )

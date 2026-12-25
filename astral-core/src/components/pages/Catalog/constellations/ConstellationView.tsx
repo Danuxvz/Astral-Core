@@ -11,15 +11,30 @@ import StatTreeView from "./StatTreeView"
 import ModuleIconOnly from "./ModuleIconOnly"
 import PersistedDisclosure from "../../../ui/PersistedDisclosure"
 import "../../../styles/ConstellationTierDisclosure.scss"
+import "../../../styles/ConstellationZoomDome.scss"
 import { usePerkStore } from "../../../../db/store/PerkStore"
 
-interface ConstellationViewProps { catalog: Catalog; cores: AstralCore[]; modules: Module[]; onBack: () => void; onPrevious: () => void; onNext: () => void }
+interface ConstellationViewProps {
+  catalog: Catalog
+  cores: AstralCore[]
+  modules: Module[]
+  onBack: () => void
+  onPrevious: () => void
+  onNext: () => void
+}
+
 type ViewMode = "modules" | "stats"
 const TIERS = [1, 2, 3, 4, 5] as const
 const MODULE_TYPE_ORDER: Record<string, number> = { effect: 0, range: 1, special: 2 }
 
 function ArrowIcon({ direction }: { direction: "left" | "right" }) {
-  return <svg width={28} height={28} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{direction === "left" ? <polyline points="15 18 9 12 15 6" /> : <polyline points="9 18 15 12 9 6" />}</svg>
+  return (
+    <svg width={28} height={28} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {direction === "left"
+        ? <polyline points="15 18 9 12 15 6" />
+        : <polyline points="9 18 15 12 9 6" />}
+    </svg>
+  )
 }
 
 export default function ConstellationView({ catalog, cores, modules, onBack, onPrevious, onNext }: ConstellationViewProps) {
@@ -27,35 +42,141 @@ export default function ConstellationView({ catalog, cores, modules, onBack, onP
   const [openCore, setOpenCore] = useState<AstralCore | null>(null)
   const [selectedModule, setSelectedModule] = useState<Module | null>(null)
   const [selectedPerk, setSelectedPerk] = useState<Perk | null>(null)
+
   const CatalogAwareModuleDetail = useMemo(() => {
     return function CatalogModuleDetail({ item }: { item: Module }) {
       return <ModuleDetail item={item} catalogContext={catalog} />
     }
   }, [catalog])
+
   const color = catalog.color || "#7aa2f7"
   const isCentral = catalog.is_central === true
   const modulesByTier = useMemo(() => {
-    const map = new Map<number, Module[]>()
-    for (const tier of TIERS) map.set(tier, [])
-    for (const module of modules) { const list = map.get(module.tier); if (list) list.push(module); else map.get(1)!.push(module) }
-    for (const list of map.values()) list.sort((a, b) => (MODULE_TYPE_ORDER[a.module_type] ?? 9) - (MODULE_TYPE_ORDER[b.module_type] ?? 9) || a.name.localeCompare(b.name))
-    return map
+    const grouped = new Map<number, Module[]>()
+    for (const tier of TIERS) grouped.set(tier, [])
+    for (const module of modules) {
+      const list = grouped.get(module.tier)
+      if (list) list.push(module)
+      else grouped.get(1)!.push(module)
+    }
+    for (const list of grouped.values()) {
+      list.sort((a, b) =>
+        (MODULE_TYPE_ORDER[a.module_type] ?? 9) - (MODULE_TYPE_ORDER[b.module_type] ?? 9) ||
+        a.name.localeCompare(b.name),
+      )
+    }
+    return grouped
   }, [modules])
-  const perkLoaded = usePerkStore((s) => s.loaded)
-  const loadPerks = usePerkStore((s) => s.load)
-  const perksByCore = usePerkStore((s) => s.byCore)
-  const openCoreWithPerks = (core: AstralCore) => { if (!perkLoaded) loadPerks(); setOpenCore(core) }
 
-  return <div className="constellation-view">
-    <div className="cv-toolbar"><button type="button" className="constellation-back-btn" onClick={onBack}>← Todas las constelaciones</button><div className="constellation-mode-toggle"><button type="button" className={mode === "modules" ? "is-active" : ""} onClick={() => setMode("modules")}>Módulos</button><button type="button" className={mode === "stats" ? "is-active" : ""} onClick={() => setMode("stats")}>Stats</button></div></div>
-    <div className="cv-dome-wrapper">
-      <svg className="cv-dome" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="cv-dome-gradient" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor={color} stopOpacity={0.28} /><stop offset="100%" stopColor={color} stopOpacity={0} /></linearGradient></defs><path d="M 0,1000 Q 500,0 1000,1000 Z" fill="url(#cv-dome-gradient)" /><path d="M 0,1000 Q 500,0 1000,1000" fill="none" stroke={color} strokeWidth={2} strokeOpacity={0.55} /></svg>
-      <header className="cv-header">{!isCentral && <button type="button" className="cv-arrow cv-arrow--left" onClick={onPrevious} aria-label="Constelación anterior"><ArrowIcon direction="left" /></button>}<div className="cv-title"><h1 style={{ color }}>{catalog.name}</h1>{catalog.description && <p className="cv-subtitle"><RichText text={catalog.description} /></p>}</div>{!isCentral && <button type="button" className="cv-arrow cv-arrow--right" onClick={onNext} aria-label="Siguiente constelación"><ArrowIcon direction="right" /></button>}</header>
-      <div className="cv-body">{mode === "modules" ? <section className="cv-modules-shop">{TIERS.map((tier) => { const list = modulesByTier.get(tier) ?? []; if (!list.length) return null; return <div key={tier} className="cv-tier"><PersistedDisclosure storageKey={`constellation:${catalog.id}:modules:tier:${tier}`} title={<TierDots tier={tier} size={9} />} className="cv-tier-disclosure" indicator="chevron"><div className="cv-tier-icons">{list.map((module) => <ModuleIconOnly key={module.id} module={module} catalog={catalog} onClick={() => setSelectedModule(module)} selected={selectedModule?.id === module.id} />)}</div></PersistedDisclosure><svg className="cv-tier-divider" viewBox="0 0 900 8" preserveAspectRatio="none" aria-hidden="true"><path d="M 0,6 Q 450,0 900,6" fill="none" stroke={color} strokeWidth={1.5} strokeOpacity={0.35} /></svg></div>})}</section> : <StatTreeView cores={cores} />}
-        {cores.length > 0 && <section className="cv-cores"><div className="cv-cores-label">Astral Cores</div><div className="cv-cores-list">{cores.map((core) => <button key={core.id} type="button" className="astral-core-chip" style={{ "--core-color": color } as React.CSSProperties} onClick={() => openCoreWithPerks(core)}><span className="astral-core-chip-icon">{core.icon ? <ModuleIcon icon={core.icon} alt="" size={20} /> : "◆"}</span><span className="astral-core-chip-name">{core.name}</span></button>)}</div></section>}
+  const perkLoaded = usePerkStore((state) => state.loaded)
+  const loadPerks = usePerkStore((state) => state.load)
+  const perksByCore = usePerkStore((state) => state.byCore)
+  const openCoreWithPerks = (core: AstralCore) => {
+    if (!perkLoaded) void loadPerks()
+    setOpenCore(core)
+  }
+
+  return (
+    <div className="constellation-view">
+      <div className="cv-toolbar">
+        <button type="button" className="constellation-back-btn" onClick={onBack}>← Todas las constelaciones</button>
+        <div className="constellation-mode-toggle">
+          <button type="button" className={mode === "modules" ? "is-active" : ""} onClick={() => setMode("modules")}>Módulos</button>
+          <button type="button" className={mode === "stats" ? "is-active" : ""} onClick={() => setMode("stats")}>Stats</button>
+        </div>
       </div>
+
+      <div className="cv-dome-wrapper">
+        <svg className="cv-dome" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMin slice" aria-hidden="true">
+          <defs>
+            <linearGradient id="cv-dome-gradient" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor={color} stopOpacity={0.28} />
+              <stop offset="100%" stopColor={color} stopOpacity={0} />
+            </linearGradient>
+          </defs>
+          <path d="M 0,440 Q 800,-240 1600,440 L 1600,900 L 0,900 Z" fill="url(#cv-dome-gradient)" />
+          <path d="M 0,440 Q 800,-240 1600,440" fill="none" stroke={color} strokeWidth={2} strokeOpacity={0.55} />
+        </svg>
+
+        <header className="cv-header">
+          {!isCentral && <button type="button" className="cv-arrow cv-arrow--left" onClick={onPrevious} aria-label="Constelación anterior"><ArrowIcon direction="left" /></button>}
+          <div className="cv-title">
+            <h1 style={{ color }}>{catalog.name}</h1>
+            {catalog.description && <p className="cv-subtitle"><RichText text={catalog.description} /></p>}
+          </div>
+          {!isCentral && <button type="button" className="cv-arrow cv-arrow--right" onClick={onNext} aria-label="Siguiente constelación"><ArrowIcon direction="right" /></button>}
+        </header>
+
+        <div className="cv-body">
+          {mode === "modules" ? (
+            <section className="cv-modules-shop">
+              {TIERS.map((tier) => {
+                const list = modulesByTier.get(tier) ?? []
+                if (!list.length) return null
+                return (
+                  <div key={tier} className="cv-tier">
+                    <PersistedDisclosure
+                      storageKey={`constellation:${catalog.id}:modules:tier:${tier}`}
+                      title={<TierDots tier={tier} size={9} />}
+                      className="cv-tier-disclosure"
+                      indicator="chevron"
+                    >
+                      <div className="cv-tier-icons">
+                        {list.map((module) => (
+                          <ModuleIconOnly
+                            key={module.id}
+                            module={module}
+                            catalog={catalog}
+                            onClick={() => setSelectedModule(module)}
+                            selected={selectedModule?.id === module.id}
+                          />
+                        ))}
+                      </div>
+                    </PersistedDisclosure>
+                    <svg className="cv-tier-divider" viewBox="0 0 900 8" preserveAspectRatio="none" aria-hidden="true">
+                      <path d="M 0,6 Q 450,0 900,6" fill="none" stroke={color} strokeWidth={1.5} strokeOpacity={0.35} />
+                    </svg>
+                  </div>
+                )
+              })}
+            </section>
+          ) : (
+            <StatTreeView cores={cores} />
+          )}
+
+          {cores.length > 0 && (
+            <section className="cv-cores">
+              <div className="cv-cores-label">Astral Cores</div>
+              <div className="cv-cores-list">
+                {cores.map((core) => (
+                  <button
+                    key={core.id}
+                    type="button"
+                    className="astral-core-chip"
+                    style={{ "--core-color": color } as React.CSSProperties}
+                    onClick={() => openCoreWithPerks(core)}
+                  >
+                    <span className="astral-core-chip-icon">{core.icon ? <ModuleIcon icon={core.icon} alt="" size={20} /> : "◆"}</span>
+                    <span className="astral-core-chip-name">{core.name}</span>
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
+        </div>
+      </div>
+
+      {openCore && (
+        <AstralCoreMenu
+          core={openCore}
+          perks={perksByCore[openCore.id] ?? []}
+          onPerkClick={setSelectedPerk}
+          onModuleClick={setSelectedModule}
+          onClose={() => { if (!selectedModule && !selectedPerk) setOpenCore(null) }}
+        />
+      )}
+      <ContentDetailModal item={selectedModule} DetailView={CatalogAwareModuleDetail} onClose={() => setSelectedModule(null)} />
+      <ContentDetailModal item={selectedPerk} DetailView={PerkDetail} onClose={() => setSelectedPerk(null)} />
     </div>
-    {openCore && <AstralCoreMenu core={openCore} perks={perksByCore[openCore.id] ?? []} onPerkClick={(perk) => { setSelectedPerk(perk) }} onModuleClick={(module) => { setSelectedModule(module) }} onClose={() => { if (!selectedModule && !selectedPerk) setOpenCore(null) }} />}
-    <ContentDetailModal item={selectedModule} DetailView={CatalogAwareModuleDetail} onClose={() => setSelectedModule(null)} /><ContentDetailModal item={selectedPerk} DetailView={PerkDetail} onClose={() => setSelectedPerk(null)} />
-  </div>
+  )
 }

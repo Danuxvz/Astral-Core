@@ -6,227 +6,36 @@
   color: #e0e8ff;
   min-height: 100%;
 }
-
-.job-editor-header {
-  display: flex;
-  gap: 0.5rem;
-  align-items: center;
-  padding-bottom: 0.75rem;
-  border-bottom: 1px solid #1f3a5f;
-  flex-wrap: wrap;
-}
-
-.job-editor-name {
-  flex: 1;
-  min-width: 140px;
-  background: #0b1a2f;
-  border: 1px solid #2b4f8a;
-  border-radius: 6px;
-  padding: 0.5rem 0.75rem;
-  color: #e0e8ff;
-  font-size: 0.95rem;
-  outline: none;
-
-  &::placeholder {
-    color: #6b7fa8;
-  }
-  &:focus {
-    border-color: #7aa2f7;
-  }
-}
-
-.job-editor-error {
-  padding: 0.5rem 0.75rem;
-  background: rgba(153, 27, 27, 0.2);
-  border: 1px solid #991b1b;
-  border-radius: 6px;
-  color: #f87171;
-  font-size: 0.8rem;
-}
-
-.job-editor-fields {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem;
-  align-items: flex-end;
-  padding-bottom: 0.75rem;
-  border-bottom: 1px solid #1f3a5f;
-}
-
-.job-editor-field {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-  min-width: 160px;
-  flex: 1;
-
-  > span {
-    font-size: 0.72rem;
-    font-weight: 600;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
-    color: #9ab4e6;
-  }
-
-  select {
-    background: #0b1a2f;
-    border: 1px solid #2b4f8a;
-    border-radius: 6px;
-    padding: 0.4rem 0.6rem;
-    color: #e0e8ff;
-    font-size: 0.85rem;
-    font-family: inherit;
-    outline: none;
-
-    &:focus {
-      border-color: #7aa2f7;
-    }
-  }
-}
-
-.job-editor-checkbox {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  font-size: 0.8rem;
-  color: #9ab4e6;
-  cursor: pointer;
-
-  input[type="checkbox"] {
-    accent-color: #7aa2f7;
-    cursor: pointer;
-  }
-}
-
-.job-editor-desc {
-  display: flex;
-  flex-direction: column;
-  gap: 0.4rem;
-}
-
-.job-editor-label {
-  font-size: 0.72rem;
-  font-weight: 600;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  color: #9ab4e6;
-}
-
-.job-editor-footer {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding-top: 0.5rem;
-  margin-top: auto;
-}
-
-.job-editor-publish {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  font-size: 0.8rem;
-  color: #9ab4e6;
-  cursor: pointer;
-  margin-right: auto;
-
-  input[type="checkbox"] {
-    accent-color: #7aa2f7;
-    cursor: pointer;
-  }
-}
-
-.job-editor-delete {
-  background: transparent;
-  border: 1px solid #991b1b;
-  color: #f87171;
-  padding: 0.45rem 0.9rem;
-  border-radius: 6px;
-  font-size: 0.8rem;
-  cursor: pointer;
-  font-family: inherit;
-
-  &:hover {
-    background: rgba(153, 27, 27, 0.2);
-    color: #ffffff;
-  }
-}
-
-.job-editor-save {
-  background: #166534;
-  color: #ffffff;
-  border: 1px solid #22c55e;
-  border-radius: 6px;
-  padding: 0.55rem 1.4rem;
-  font-size: 0.9rem;
-  font-weight: 700;
-  cursor: pointer;
-
-  &:hover:not(:disabled) {
-    background: #14532d;
-  }
-  &:disabled {
-    opacity: 0.6;
-    cursor: not-allowed;
-  }
-}
-
-.job-editor-confirm-backdrop {
-  position: fixed;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.6);
-  z-index: 9000;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 2rem;
-}
-
-.job-editor-confirm {
-  background: #0b1a2f;
-  border: 1px solid #3b5998;
-  border-radius: 12px;
-  padding: 1.5rem;
-  max-width: 320px;
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-  text-align: center;
-
-  p {
-    margin: 0;
-    color: #e0e8ff;
-  }
-}
-
-.job-editor-confirm-btns {
-  display: flex;
-  gap: 0.5rem;
-  justify-content: flex-end;
-
-  button {
-    padding: 0.45rem 0.9rem;
-    border-radius: 6px;
-    font-size: 0.85rem;
-    font-weight: 600;
-    cursor: pointer;
-    font-family: inherit;
-    background: transparent;
-    border: 1px solid #4a6fa5;
-    color: #9ab4e6;
-
-    &:hover {
-      background: #3b4f7a;
-      color: #ffffff;
-    }
-  }
-
-  .job-editor-confirm-danger {
-    border-color: #991b1b;
-    color: #f87171;
-
-    &:hover {
-      background: #991b1b;
-      color: #ffffff;
-    }
-  }
-}
+.job-editor-header { display: flex; gap: 0.5rem; align-items: center; padding-bottom: 0.75rem; border-bottom: 1px solid #1f3a5f; flex-wrap: wrap; }
+.job-editor-name { flex: 1; min-width: 140px; background: #0b1a2f; border: 1px solid #2b4f8a; border-radius: 6px; padding: 0.5rem 0.75rem; color: #e0e8ff; font-size: 0.95rem; outline: none; }
+.job-editor-name::placeholder { color: #6b7fa8; }
+.job-editor-name:focus { border-color: #7aa2f7; }
+.job-editor-error { padding: 0.5rem 0.75rem; background: rgba(153, 27, 27, 0.2); border: 1px solid #991b1b; border-radius: 6px; color: #f87171; font-size: 0.8rem; }
+.job-editor-fields { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: flex-end; padding-bottom: 0.75rem; border-bottom: 1px solid #1f3a5f; }
+.job-editor-field { display: flex; flex-direction: column; gap: 0.25rem; min-width: 160px; flex: 1; }
+.job-editor-field > span { font-size: 0.72rem; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: #9ab4e6; }
+.job-editor-field select,
+.job-editor-effect-select { background: #0b1a2f; border: 1px solid #2b4f8a; border-radius: 6px; padding: 0.4rem 0.6rem; color: #e0e8ff; font-size: 0.85rem; font-family: inherit; outline: none; }
+.job-editor-field select:focus,
+.job-editor-effect-select:focus { border-color: #7aa2f7; }
+.job-editor-checkbox { display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.8rem; color: #9ab4e6; cursor: pointer; }
+.job-editor-checkbox input[type="checkbox"] { accent-color: #7aa2f7; cursor: pointer; }
+.job-editor-desc { display: flex; flex-direction: column; gap: 0.4rem; }
+.job-editor-label { font-size: 0.72rem; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: #9ab4e6; }
+.job-editor-effect-select { width: 100%; min-height: 38px; }
+.job-editor-footer { display: flex; align-items: center; gap: 0.5rem; padding-top: 0.5rem; margin-top: auto; }
+.job-editor-publish { display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.8rem; color: #9ab4e6; cursor: pointer; margin-right: auto; }
+.job-editor-publish input[type="checkbox"] { accent-color: #7aa2f7; cursor: pointer; }
+.job-editor-delete { background: transparent; border: 1px solid #991b1b; color: #f87171; padding: 0.45rem 0.9rem; border-radius: 6px; font-size: 0.8rem; cursor: pointer; font-family: inherit; }
+.job-editor-delete:hover { background: rgba(153, 27, 27, 0.2); color: #ffffff; }
+.job-editor-save { background: #166534; color: #ffffff; border: 1px solid #22c55e; border-radius: 6px; padding: 0.55rem 1.4rem; font-size: 0.9rem; font-weight: 700; cursor: pointer; }
+.job-editor-save:hover:not(:disabled) { background: #14532d; }
+.job-editor-save:disabled { opacity: 0.6; cursor: not-allowed; }
+.job-editor-confirm-backdrop { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.6); z-index: 9000; display: flex; align-items: center; justify-content: center; padding: 2rem; }
+.job-editor-confirm { background: #0b1a2f; border: 1px solid #3b5998; border-radius: 12px; padding: 1.5rem; max-width: 320px; display: flex; flex-direction: column; gap: 1rem; text-align: center; }
+.job-editor-confirm p { margin: 0; color: #e0e8ff; }
+.job-editor-confirm-btns { display: flex; gap: 0.5rem; justify-content: flex-end; }
+.job-editor-confirm-btns button { padding: 0.45rem 0.9rem; border-radius: 6px; font-size: 0.85rem; font-weight: 600; cursor: pointer; font-family: inherit; background: transparent; border: 1px solid #4a6fa5; color: #9ab4e6; }
+.job-editor-confirm-btns button:hover { background: #3b4f7a; color: #ffffff; }
+.job-editor-confirm-btns .job-editor-confirm-danger { border-color: #991b1b; color: #f87171; }
+.job-editor-confirm-btns .job-editor-confirm-danger:hover { background: #991b1b; color: #ffffff; }

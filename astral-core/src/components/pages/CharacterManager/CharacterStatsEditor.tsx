@@ -1,4 +1,6 @@
+import "../../styles/CharacterJobsLayout.scss"
 import { useCharacterStore } from "../../../manager/CharacterStore"
+import { useCharacterSlotStats } from "../../../manager/useCharacterSlotStats"
 import { useComputedSecondaryStats } from "../../../manager/DerivedStats"
 import type { CharacterSecondaryStats, CharacterStats } from "../../../types/Types"
 import { FormInput, FormSelect } from "../../ui/FormControls"
@@ -23,7 +25,6 @@ const SECONDARY_STATS = [
   { key: "mov", label: "MOV", computedKey: "mov" },
   { key: "atk", label: "ATK", computedKey: "atk" },
   { key: "dmg", label: "DMG", computedKey: "dmg" },
-  { key: "equip", label: "EQ", computedKey: "equip" },
 ] as const
 
 export default function CharacterStatsEditor() {
@@ -31,15 +32,15 @@ export default function CharacterStatsEditor() {
   const updatePrimaryStats = useCharacterStore((state) => state.updatePrimaryStats)
   const updateSecondaryStats = useCharacterStore((state) => state.updateSecondaryStats)
   const computed = useComputedSecondaryStats()
+  const slots = useCharacterSlotStats()
 
-  if (!data || !computed) {
+  if (!data || !computed || !slots) {
     return <p className="character-section-empty">Select a character to edit its stats.</p>
   }
 
   const updatePrimary = (field: string, value: number) => {
     void updatePrimaryStats({ [field]: value } as Partial<CharacterStats>)
   }
-
   const updateSecondary = (field: string, value: number) => {
     void updateSecondaryStats({ [field]: value } as Partial<CharacterSecondaryStats>)
   }
@@ -47,19 +48,12 @@ export default function CharacterStatsEditor() {
   return (
     <div className="character-stats-editor">
       <section className="character-stats-editor-section">
-        <header>
-          <h3>Primary Stats</h3>
-          <p>{""}</p>
-        </header>
+        <header><h3>Primary Stats</h3><p>{""}</p></header>
         <div className="character-stats-primary-grid">
           {PRIMARY_STATS.map(({ key, tempKey, label }) => (
             <div className="character-stats-primary-field" key={key}>
               <label htmlFor={`character-stat-${key}`}>{label}</label>
-              <FormSelect
-                id={`character-stat-${key}`}
-                value={data.stats[key]}
-                onChange={(event) => updatePrimary(key, Number(event.target.value))}
-              >
+              <FormSelect id={`character-stat-${key}`} value={data.stats[key]} onChange={(event) => updatePrimary(key, Number(event.target.value))}>
                 {[6, 8, 10, 12].map((die) => <option key={die} value={die}>d{die}</option>)}
               </FormSelect>
               <span className="character-stats-modifier-caption">Modifier</span>
@@ -68,13 +62,7 @@ export default function CharacterStatsEditor() {
                   const tone = modifier < 0 ? "negative" : modifier > 0 ? "positive" : "zero"
                   const selected = data.stats[tempKey] === modifier
                   return (
-                    <button
-                      key={modifier}
-                      type="button"
-                      className={`character-stats-modifier-button is-${tone}${selected ? " is-selected" : ""}`}
-                      aria-pressed={selected}
-                      onClick={() => updatePrimary(tempKey, modifier)}
-                    >
+                    <button key={modifier} type="button" className={`character-stats-modifier-button is-${tone}${selected ? " is-selected" : ""}`} aria-pressed={selected} onClick={() => updatePrimary(tempKey, modifier)}>
                       {modifier > 0 ? `+${modifier}` : modifier}
                     </button>
                   )
@@ -88,30 +76,31 @@ export default function CharacterStatsEditor() {
       <CharacterJobsEditor />
 
       <section className="character-stats-editor-section">
-        <header>
-          <h3>Secondary Stats</h3>
-          <p>{""}</p>
-        </header>
+        <header><h3>Secondary Stats</h3><p>{""}</p></header>
         <div className="character-stats-secondary-grid">
           {SECONDARY_STATS.map(({ key, label, computedKey }) => {
-            const modifierKey = `${key}_temp`
-            const currentModifier = data.secondaryStats[modifierKey as keyof CharacterSecondaryStats] as number
+            const modifierKey = `${key}_temp` as keyof CharacterSecondaryStats
+            const currentModifier = data.secondaryStats[modifierKey] as number
             return (
               <div className="character-stats-secondary-field" key={key}>
                 <div className="character-stats-secondary-value"><span>{label}</span><strong>{computed[computedKey]}</strong></div>
                 <label htmlFor={`character-secondary-${key}`}>Temporary modifier</label>
-                <FormInput
-                  id={`character-secondary-${key}`}
-                  type="number"
-                  value={currentModifier}
-                  onChange={(event) => updateSecondary(modifierKey, Number(event.target.value))}
-                />
+                <FormInput id={`character-secondary-${key}`} type="number" value={currentModifier} onChange={(event) => updateSecondary(modifierKey, Number(event.target.value))} />
               </div>
             )
           })}
+          <div className="character-stats-secondary-field character-slot-stat">
+            <div className="character-stats-secondary-value"><span>EQUIP</span><strong>{slots.equipmentUsed}/{slots.equipmentAvailable}</strong></div>
+            <small>Slots used / available</small>
+          </div>
+          <div className="character-stats-secondary-field character-slot-stat">
+            <div className="character-stats-secondary-value"><span>JOBS</span><strong>{slots.jobsUsed}/{slots.jobsAvailable}</strong></div>
+            <small>Slots used / available</small>
+          </div>
         </div>
       </section>
       <p className="character-stats-save-note">Changes are saved to this character automatically.</p>
     </div>
   )
 }
+

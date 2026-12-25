@@ -84,7 +84,7 @@ export default function CharacterManagerPage() {
     setCreateDialogOpen(true)
   }, [])
 
-  const handleCreateCharacter = useCallback(async (input: { name: string }) => {
+  const handleCreateCharacter = useCallback(async (input: { name: string; initialAstralCoreId: string }) => {
     if (!userId) {
       setCreateCharacterError("Sign in before creating a character.")
       return
@@ -120,11 +120,7 @@ export default function CharacterManagerPage() {
     if (userId) syncChanges(userId)
   }, [deleteGroup, userId, syncChanges])
 
-  const handleMoveCharacter = useCallback(async (
-    characterId: string,
-    groupId: string | null,
-    beforeCharacterId?: string,
-  ) => {
+  const handleMoveCharacter = useCallback(async (characterId: string, groupId: string | null, beforeCharacterId?: string) => {
     await moveCharacter(characterId, groupId, beforeCharacterId)
     if (userId) syncChanges(userId)
   }, [moveCharacter, userId, syncChanges])
@@ -186,9 +182,7 @@ export default function CharacterManagerPage() {
         aria-label={sidebarOpen ? "Hide character menu" : "Show character menu"}
         aria-expanded={sidebarOpen}
       >
-        <span />
-        <span />
-        <span />
+        <span /><span /><span />
       </button>
 
       <div className={`character-manager-layout${sidebarOpen ? " has-sidebar" : ""}`}>
@@ -206,17 +200,11 @@ export default function CharacterManagerPage() {
           {sessionLoading || isLoadingCharacters || (selectedCharacterId && isLoadingCharacter) ? (
             <div className="character-manager-message">Loading your characters…</div>
           ) : !session ? (
-            <div className="character-manager-message">
-              <h2>Sign in to manage characters</h2>
-              <p>{""}</p>
-            </div>
+            <div className="character-manager-message"><h2>Sign in to manage characters</h2><p>{""}</p></div>
           ) : characterError || characterLoadError ? (
             <div className="character-manager-message character-manager-message-warning">{characterError || characterLoadError}</div>
           ) : characters.length === 0 ? (
-            <div className="character-manager-message">
-              <h2>Your roster is empty</h2>
-              <p>{""}</p>
-            </div>
+            <div className="character-manager-message"><h2>Your roster is empty</h2><p>{""}</p></div>
           ) : (
             <>
               {syncError && <div className="character-manager-sync-warning" role="status">{syncError}</div>}

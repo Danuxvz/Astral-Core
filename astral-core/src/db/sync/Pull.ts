@@ -2,12 +2,11 @@ import { db } from "../Dexie"
 import { supabase } from "../Supabase"
 
 export async function pullCharacterData(userId: string, lastSync: string) {
-  // Group rows are pulled first so group references can be hydrated with the roster.
   await pullUserGroups(userId, lastSync)
   await pullUserCharacters(userId, lastSync)
 
   const characters = await db.characters.where({ user_id: userId }).toArray()
-  const characterIds = characters.map(c => c.id)
+  const characterIds = characters.map((character) => character.id)
   if (characterIds.length === 0) return
 
   const directTables = [
@@ -15,22 +14,18 @@ export async function pullCharacterData(userId: string, lastSync: string) {
     "character_secondary_stats",
     "character_skills",
     "character_modules",
+    "character_constellation_progress",
+    "character_unlocked_cores",
     "character_items",
     "character_jobs",
     "character_perks",
     "character_archetypes",
-    "stat_modifiers"
+    "stat_modifiers",
   ]
-  for (const tableName of directTables) {
-    await pullTableByKey(tableName, "character_id", characterIds, lastSync)
-  }
+  for (const tableName of directTables) await pullTableByKey(tableName, "character_id", characterIds, lastSync)
 
-  const allSkills = await db.character_skills
-    .where("character_id")
-    .anyOf(characterIds)
-    .toArray()
-  const skillIds = allSkills.map(s => s.id)
-
+  const allSkills = await db.character_skills.where("character_id").anyOf(characterIds).toArray()
+  const skillIds = allSkills.map((skill) => skill.id)
   if (skillIds.length > 0) {
     await pullTableByKey("character_skill_modules", "character_skill_id", skillIds, lastSync)
     await pullTableByKey("character_skill_restrictions", "character_skill_id", skillIds, lastSync)
@@ -43,7 +38,6 @@ async function pullUserGroups(userId: string, lastSync: string) {
     .select("*")
     .eq("user_id", userId)
     .gt("updated_at", lastSync)
-
   if (error) {
     console.error("Pull character groups error:", error)
     return
@@ -51,9 +45,7 @@ async function pullUserGroups(userId: string, lastSync: string) {
 
   for (const row of data ?? []) {
     const local = await db.character_groups.get(row.id)
-    const pendingDelete = await db.sync_queue
-      .where({ table: "character_groups", entity_id: row.id, action: "delete" })
-      .first()
+    const pendingDelete = await db.sync_queue.where({ table: "character_groups", entity_id: row.id, action: "delete" }).first()
     if (pendingDelete || local?.sync_status === "pending" || local?.sync_status === "error") continue
     await db.character_groups.put({ ...row, sync_status: "synced" })
   }
@@ -65,7 +57,6 @@ async function pullUserCharacters(userId: string, lastSync: string) {
     .select("*")
     .eq("user_id", userId)
     .gt("updated_at", lastSync)
-
   if (error) {
     console.error("Pull characters error:", error)
     return
@@ -74,31 +65,23 @@ async function pullUserCharacters(userId: string, lastSync: string) {
   for (const row of data ?? []) {
     const local = await db.characters.get(row.id)
     if (local?.sync_status === "pending" || local?.sync_status === "error") continue
-
     const { content_type, character_notes, ...characterRow } = row
     await db.characters.put({
       ...characterRow,
       contentType: content_type ?? "character",
       characterNotes: character_notes ?? undefined,
-      sync_status: "synced"
+      sync_status: "synced",
     })
   }
 }
 
-async function pullTableByKey(
-  tableName: string,
-  keyColumn: string,
-  ids: string[],
-  lastSync: string
-) {
+async function pullTableByKey(tableName: string, keyColumn: string, ids: string[], lastSync: string) {
   if (ids.length === 0) return
-
   const { data, error } = await supabase
     .from(tableName)
     .select("*")
     .in(keyColumn, ids)
     .gt("updated_at", lastSync)
-
   if (error) {
     console.error(`Pull error (${tableName}):`, error)
     return
@@ -106,12 +89,15 @@ async function pullTableByKey(
 
   const table = (db as any)[tableName]
   if (!table) return
-
   for (const row of data ?? []) {
     const localKey = row.id ?? row[keyColumn]
+    const pendingDelete = await db.sync_queue
+      .where({ table: tableName, entity_id: localKey, action: "delete" })
+      .first()
+    if (pendingDelete) continue
+
     const local = await table.get(localKey)
     if (local?.sync_status === "pending" || local?.sync_status === "error") continue
-
     await table.put({ ...row, sync_status: "synced" })
   }
 }
@@ -119,7 +105,6 @@ async function pullTableByKey(
 export async function pullGlobalTable(tableName: string, lastSync?: string) {
   let query = supabase.from(tableName).select("*")
   if (lastSync) query = query.gt("updated_at", lastSync)
-
   const { data, error } = await query
   if (error) {
     console.error("Global pull error:", tableName, error)
@@ -128,11 +113,9 @@ export async function pullGlobalTable(tableName: string, lastSync?: string) {
 
   const table = (db as any)[tableName]
   if (!table) return
-
   for (const row of data ?? []) {
     const local = await table.get(row.id)
     if (local?.sync_status === "pending" || local?.sync_status === "error") continue
-
     await table.put({ ...row, sync_status: "synced" })
   }
 }

@@ -1,17 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react"
-import type {
-  Job,
-  JobDraftPayload,
-} from "../../../../types/Types"
+import type { Job, JobDraftPayload } from "../../../../types/Types"
+import { JOB_EFFECT_PRESETS } from "../../../../types/core/Job"
 import { useSession } from "../../../../db/useSession"
 import { useCatalogStore } from "../../../../db/store/CatalogStore"
 import { useAdminModeStore } from "../../../../db/store/AdminModeStore"
 import { getCreatorIdentity } from "../../../../services/CreatorService"
 import { saveJob, deleteJob } from "../../../../services/JobService"
-import {
-  resolveDraftUserId,
-  clearDraftForOrigin,
-} from "../../../../services/DraftService"
+import { resolveDraftUserId, clearDraftForOrigin } from "../../../../services/DraftService"
 import RichTextEditor from "../../../ui/RichTextEditor"
 import "../../../styles/JobEditor.scss"
 
@@ -23,6 +18,8 @@ interface JobEditorProps {
   onDeleted: (id: string) => void
   onDraftSave: (payload: JobDraftPayload, originId: string | null) => void
   onDraftClear: (originId: string | null) => void
+  /** Embedded editors save directly without changing the Studio draft. */
+  embedded?: boolean
 }
 
 export default function JobEditor({
@@ -33,15 +30,12 @@ export default function JobEditor({
   onDeleted,
   onDraftSave,
   onDraftClear,
+  embedded = false,
 }: JobEditorProps) {
   const { session } = useSession()
   const adminMode = useAdminModeStore((s) => s.adminMode)
-  const identity = useMemo(
-    () => getCreatorIdentity(session, adminMode),
-    [session, adminMode]
-  )
+  const identity = useMemo(() => getCreatorIdentity(session, adminMode), [session, adminMode])
 
-  // ─── Seed ────────────────────────────────────────────────
   const seeded = useMemo(() => {
     if (draftPayload) {
       return {
@@ -49,6 +43,7 @@ export default function JobEditor({
         name: draftPayload.name,
         description: draftPayload.description,
         effects: draftPayload.effects,
+        expertEffect: draftPayload.expertEffect ?? "",
         expert: draftPayload.expert,
         catalogId: draftPayload.catalogId,
         isPublished: draftPayload.isPublished,
@@ -60,6 +55,7 @@ export default function JobEditor({
         name: initialData.name,
         description: initialData.description,
         effects: initialData.effects,
+        expertEffect: initialData.expert_effect ?? "",
         expert: initialData.expert,
         catalogId: initialData.catalog_id ?? null,
         isPublished: initialData.status !== "hidden",
@@ -70,6 +66,7 @@ export default function JobEditor({
       name: "",
       description: "",
       effects: "",
+      expertEffect: "",
       expert: false,
       catalogId: null as string | null,
       isPublished: true,
@@ -80,85 +77,66 @@ export default function JobEditor({
   const [name, setName] = useState(seeded.name)
   const [description, setDescription] = useState(seeded.description)
   const [effects, setEffects] = useState(seeded.effects)
+  const [expertEffect, setExpertEffect] = useState(seeded.expertEffect)
   const [expert, setExpert] = useState(seeded.expert)
   const [catalogId, setCatalogId] = useState<string | null>(seeded.catalogId)
   const [isPublished, setIsPublished] = useState(seeded.isPublished)
-
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
 
-  // ─── Loads ───────────────────────────────────────────────
+  const initialEffectIsPreset = JOB_EFFECT_PRESETS.some((preset) => preset === seeded.effects)
+  const [effectMode, setEffectMode] = useState(
+    !seeded.effects ? "" : initialEffectIsPreset ? seeded.effects : "custom",
+  )
+
   const catalogLoaded = useCatalogStore((s) => s.loaded)
   const loadCatalogs = useCatalogStore((s) => s.loadCatalogs)
   const catalogs = useCatalogStore((s) => s.catalogs)
 
   useEffect(() => {
-    if (!catalogLoaded) loadCatalogs()
+    if (!catalogLoaded) void loadCatalogs()
   }, [catalogLoaded, loadCatalogs])
 
-  // ─── Draft persistence ───────────────────────────────────
-  const stateSnapshot = useMemo(
-    () =>
-      JSON.stringify({
-        name,
-        description,
-        effects,
-        expert,
-        catalogId,
-        isPublished,
-      }),
-    [name, description, effects, expert, catalogId, isPublished]
-  )
-
-  const lastPersistedRef = useRef(stateSnapshot)
-
-  const latestStateRef = useRef<JobDraftPayload>({
-    jobId,
+  const stateSnapshot = useMemo(() => JSON.stringify({
     name,
     description,
     effects,
+    expertEffect,
     expert,
     catalogId,
     isPublished,
+  }), [name, description, effects, expertEffect, expert, catalogId, isPublished])
+
+  const lastPersistedRef = useRef(stateSnapshot)
+  const latestStateRef = useRef<JobDraftPayload>({
+    jobId, name, description, effects, expertEffect, expert, catalogId, isPublished,
   })
 
   useEffect(() => {
     latestStateRef.current = {
-      jobId,
-      name,
-      description,
-      effects,
-      expert,
-      catalogId,
-      isPublished,
+      jobId, name, description, effects, expertEffect, expert, catalogId, isPublished,
     }
-  }, [jobId, name, description, effects, expert, catalogId, isPublished])
+  }, [jobId, name, description, effects, expertEffect, expert, catalogId, isPublished])
 
-  // On unmount: persist draft ONLY if state actually changed.
-  // Field list and order must match `stateSnapshot` exactly, and
-  // `jobId` must be excluded (it's not in stateSnapshot).
   useEffect(() => {
+    if (embedded) return
     return () => {
-      const currentSnapshot = JSON.stringify({
-        name: latestStateRef.current.name,
-        description: latestStateRef.current.description,
-        effects: latestStateRef.current.effects,
-        expert: latestStateRef.current.expert,
-        catalogId: latestStateRef.current.catalogId,
-        isPublished: latestStateRef.current.isPublished,
-      })
-      if (currentSnapshot === lastPersistedRef.current) return
-
       const payload = latestStateRef.current
-      const hasContent =
-        payload.name.trim() !== "" ||
-        payload.description.trim() !== "" ||
-        payload.effects.trim() !== ""
-      if (!hasContent) return
-
-      onDraftSave(payload, originId)
+      const snapshot = JSON.stringify({
+        name: payload.name,
+        description: payload.description,
+        effects: payload.effects,
+        expertEffect: payload.expertEffect,
+        expert: payload.expert,
+        catalogId: payload.catalogId,
+        isPublished: payload.isPublished,
+      })
+      if (snapshot === lastPersistedRef.current) return
+      const hasContent = payload.name.trim() !== "" || payload.description.trim() !== "" || payload.effects.trim() !== ""
+      if (hasContent) onDraftSave(payload, originId)
     }
+    // The cleanup intentionally captures the stable origin and callback.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
@@ -167,10 +145,17 @@ export default function JobEditor({
       setError("El nombre es obligatorio.")
       return
     }
+    if (!effectMode || !effects.trim()) {
+      setError("Selecciona un efecto o escribe uno personalizado.")
+      return
+    }
+    if (expert && !expertEffect.trim()) {
+      setError("Añade el efecto experto o desactiva la opción Experto.")
+      return
+    }
 
     setSaving(true)
     setError(null)
-
     try {
       await saveJob({
         id: jobId,
@@ -179,14 +164,17 @@ export default function JobEditor({
         name: name.trim(),
         description,
         effects,
+        expert_effect: expert ? expertEffect : null,
         expert,
         catalog_id: catalogId,
         status: isPublished ? "active" : "hidden",
       })
 
-      await clearDraftForOrigin("job", resolveDraftUserId(session), originId)
-      lastPersistedRef.current = stateSnapshot
-      onDraftClear(originId)
+      if (!embedded) {
+        await clearDraftForOrigin("job", resolveDraftUserId(session), originId)
+        lastPersistedRef.current = stateSnapshot
+        onDraftClear(originId)
+      }
       onSaved(jobId)
     } catch (err) {
       console.error("Save failed", err)
@@ -206,6 +194,12 @@ export default function JobEditor({
     }
   }
 
+  const handleEffectModeChange = (value: string) => {
+    setEffectMode(value)
+    if (value && value !== "custom") setEffects(value)
+    else if (value === "custom" && JOB_EFFECT_PRESETS.some((preset) => preset === effects)) setEffects("")
+  }
+
   return (
     <div className="job-editor">
       <header className="job-editor-header">
@@ -214,84 +208,79 @@ export default function JobEditor({
           className="job-editor-name"
           placeholder="Nombre del oficio"
           value={name}
-          onChange={(e) => setName(e.target.value)}
+          onChange={(event) => setName(event.target.value)}
         />
       </header>
 
-      {error && <div className="job-editor-error">{error}</div>}
+      {error && <div className="job-editor-error" role="alert">{error}</div>}
 
       <div className="job-editor-fields">
         <label className="job-editor-field">
           <span>Constelación</span>
-          <select
-            value={catalogId ?? ""}
-            onChange={(e) => setCatalogId(e.target.value || null)}
-          >
+          <select value={catalogId ?? ""} onChange={(event) => setCatalogId(event.target.value || null)}>
             <option value="">— Sin constelación —</option>
-            {catalogs.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
+            {catalogs.map((catalog) => <option key={catalog.id} value={catalog.id}>{catalog.name}</option>)}
           </select>
         </label>
 
         <label className="job-editor-checkbox">
-          <input
-            type="checkbox"
-            checked={expert}
-            onChange={(e) => setExpert(e.target.checked)}
-          />
-          <span>Oficio experto</span>
+          <input type="checkbox" checked={expert} onChange={(event) => setExpert(event.target.checked)} />
+          <span>Experto</span>
         </label>
       </div>
 
       <div className="job-editor-desc">
         <span className="job-editor-label">Descripción</span>
-        <RichTextEditor
-          value={description}
-          onChange={setDescription}
-          placeholder="Describe el oficio…"
-          minHeight={100}
-        />
+        <RichTextEditor value={description} onChange={setDescription} placeholder="Describe el oficio…" minHeight={100} />
       </div>
 
       <div className="job-editor-desc">
-        <span className="job-editor-label">Efecto</span>
-        <RichTextEditor
-          value={effects}
-          onChange={setEffects}
-          placeholder="Efecto mecánico del oficio…"
-          minHeight={100}
-        />
+        <label className="job-editor-label" htmlFor="job-effect-preset">Efecto</label>
+        <select
+          id="job-effect-preset"
+          className="job-editor-effect-select"
+          value={effectMode}
+          onChange={(event) => handleEffectModeChange(event.target.value)}
+        >
+          <option value="">Selecciona un efecto…</option>
+          {JOB_EFFECT_PRESETS.map((preset) => <option key={preset} value={preset}>{preset}</option>)}
+          <option value="custom">Efecto personalizado</option>
+        </select>
+        {effectMode === "custom" && (
+          <RichTextEditor
+            value={effects}
+            onChange={setEffects}
+            placeholder="Escribe el efecto del oficio…"
+            minHeight={100}
+          />
+        )}
       </div>
+
+      {expert && (
+        <div className="job-editor-desc">
+          <span className="job-editor-label">Efecto experto adicional</span>
+          <RichTextEditor
+            value={expertEffect}
+            onChange={setExpertEffect}
+            placeholder="Describe el efecto adicional para la versión experta…"
+            minHeight={100}
+          />
+        </div>
+      )}
 
       <footer className="job-editor-footer">
         <label className="job-editor-publish">
-          <input
-            type="checkbox"
-            checked={isPublished}
-            onChange={(e) => setIsPublished(e.target.checked)}
-          />
+          <input type="checkbox" checked={isPublished} onChange={(event) => setIsPublished(event.target.checked)} />
           <span>Publicar en el catálogo</span>
         </label>
 
         {initialData && (
-          <button
-            type="button"
-            className="job-editor-delete"
-            onClick={() => setConfirmDelete(true)}
-          >
+          <button type="button" className="job-editor-delete" onClick={() => setConfirmDelete(true)}>
             Eliminar
           </button>
         )}
 
-        <button
-          type="button"
-          className="job-editor-save"
-          onClick={handleSave}
-          disabled={saving}
-        >
+        <button type="button" className="job-editor-save" onClick={handleSave} disabled={saving}>
           {saving ? "Saving…" : "Save"}
         </button>
       </footer>
@@ -301,15 +290,8 @@ export default function JobEditor({
           <div className="job-editor-confirm">
             <p>¿Eliminar "{name}"?</p>
             <div className="job-editor-confirm-btns">
-              <button onClick={() => setConfirmDelete(false)}>
-                Cancelar
-              </button>
-              <button
-                className="job-editor-confirm-danger"
-                onClick={handleDelete}
-              >
-                Eliminar
-              </button>
+              <button type="button" onClick={() => setConfirmDelete(false)}>Cancelar</button>
+              <button type="button" className="job-editor-confirm-danger" onClick={handleDelete}>Eliminar</button>
             </div>
           </div>
         </div>

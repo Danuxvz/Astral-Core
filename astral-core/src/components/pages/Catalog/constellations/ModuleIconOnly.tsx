@@ -9,6 +9,8 @@ interface ModuleIconOnlyProps {
   catalog?: Catalog | null
   onClick: () => void
   selected?: boolean
+  disabled?: boolean
+  dimmed?: boolean
 }
 
 export default function ModuleIconOnly({
@@ -16,6 +18,8 @@ export default function ModuleIconOnly({
   catalog,
   onClick,
   selected = false,
+  disabled = false,
+  dimmed = false,
 }: ModuleIconOnlyProps) {
   const allowAbyssalTint = catalog?.is_central === true
 
@@ -45,9 +49,11 @@ export default function ModuleIconOnly({
     >
       <button
         type="button"
-        className={"module-icon-only" + (selected ? " is-selected" : "")}
+        className={"module-icon-only" + (selected ? " is-selected" : "") + (dimmed ? " is-dimmed" : "")}
         onClick={onClick}
         aria-label={module.name}
+        aria-pressed={selected}
+        disabled={disabled}
       >
         <CatalogModuleIcon
           module={module}

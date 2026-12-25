@@ -1,0 +1,36 @@
+/*
+ * Zoomed constellation dome.
+ * Keep the arc tied to the viewport, not to the amount of tier content.
+ * A 16:9 SVG is cropped horizontally on narrow screens instead of being stretched.
+ */
+.constellation-view .cv-dome-wrapper {
+  position: relative;
+  overflow: visible;
+  isolation: isolate;
+}
+
+.constellation-view .cv-dome {
+  position: absolute;
+  top: 0;
+  right: auto;
+  bottom: auto;
+  left: 50%;
+  width: 100vw;
+  height: max(100vh, 56.25vw);
+  max-width: none;
+  transform: translateX(-50%);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.constellation-view .cv-header,
+.constellation-view .cv-body {
+  position: relative;
+  z-index: 1;
+}
+
+@media (max-width: 760px) {
+  .constellation-view .cv-dome {
+    height: 100vh;
+  }
+}

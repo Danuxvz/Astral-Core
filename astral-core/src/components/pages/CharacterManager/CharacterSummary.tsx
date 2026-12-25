@@ -25,6 +25,7 @@ const SECONDARY_STATS = [
   { key: "atk", label: "ATK" },
   { key: "dmg", label: "DMG" },
   { key: "equip", label: "EQUIP" },
+  { key: "jobs", label: "JOBS" },
 ] as const
 
 const clampPrimaryDie = (value: number) => Math.min(12, Math.max(6, value))
@@ -289,6 +290,7 @@ export default function CharacterSummary({ onPublishableChange }: CharacterSumma
                   atk: computed.atk,
                   dmg: computed.dmg,
                   equip: computed.equip,
+                  jobs: computed.jobs,
                 }
                 return `${stat.toUpperCase()} (${secondaryValues[stat] ?? 0})`
               }

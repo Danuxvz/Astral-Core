@@ -11,6 +11,12 @@ export interface Character extends Omit<BaseContent, "contentType">, Alignable {
   group_id?: string | null
   /** User-controlled ordering within the roster group. */
   roster_order?: number
+  /** The Astral Core selected during character creation. */
+  initial_astral_core_id?: string | null
+  /** The constellation that owns the initial Astral Core. */
+  alignment_catalog_id?: string | null
+  /** Snapshot of the owning constellation's alignment position at creation. */
+  alignment_position?: number | null
 }
 
 export interface CharacterGroup {
@@ -51,6 +57,20 @@ export interface CharacterModule {
   module_id: string
   source: "catalog" | "item" | "custom"
   source_id?: string
+  /** Catalog from which this module was purchased or initially granted. */
+  catalog_id?: string | null
+  /** CG actually spent. Initial-core grants have a cost of zero. */
+  purchase_cost?: number | null
+  /** Distinguishes paid shop acquisitions from free starting-core grants. */
+  is_purchase?: boolean
+}
+
+export interface CharacterConstellationProgress {
+  id: string
+  character_id: string
+  catalog_id: string
+  /** Total CG invested into this constellation through module and class purchases. */
+  cg_invested: number
 }
 
 export interface CharacterItem {
@@ -76,6 +96,21 @@ export interface CharacterPerk {
   id: string
   character_id: string
   perk_id: string
+  /** Constellation used to earn the perk/restriction in the Laboratory. */
+  catalog_id?: string | null
+  /** Astral Core class that contains this perk. */
+  astral_core_id?: string | null
+  /** Levels permanently committed to this perk. Class-unlock rewards use 0. */
+  level_cost?: number | null
+}
+
+export interface CharacterUnlockedCore {
+  id: string
+  character_id: string
+  astral_core_id: string
+  catalog_id: string
+  /** CG paid to unlock this class. The starting class is implicit and free. */
+  cg_cost: number
 }
 
 export interface CharacterArchetype {

@@ -22,6 +22,7 @@ const PRIMARY_STATS = [
   { key: "stl_dice", tempKey: "stl_temp", label: "STL" },
 ] as const
 
+// Slot-based values (EQUIP and JOBS) belong in the Stats screen, not this compact strip.
 const SECONDARY_STATS = [
   { key: "df", label: "DF", computedKey: "df", baseKey: "baseDf" },
   { key: "dm", label: "DM", computedKey: "dm", baseKey: "baseDm" },
@@ -29,22 +30,12 @@ const SECONDARY_STATS = [
   { key: "mov", label: "MOV", computedKey: "mov", baseKey: "baseMov" },
   { key: "atk", label: "ATK", computedKey: "atk", baseKey: "baseAtk" },
   { key: "dmg", label: "DMG", computedKey: "dmg", baseKey: "baseDmg" },
-  { key: "equip", label: "EQ", computedKey: "equip", baseKey: "baseEquip" },
 ] as const
 
-const modifierTone = (modifier: number) =>
-  modifier < 0 ? "is-negative" : modifier > 0 ? "is-positive" : "is-zero"
-
+const modifierTone = (modifier: number) => modifier < 0 ? "is-negative" : modifier > 0 ? "is-positive" : "is-zero"
 const clampPrimaryDie = (value: number) => Math.min(12, Math.max(6, value))
 
-function ResourceBar({
-  label,
-  current,
-  maximum,
-  baseMaximum,
-  kind,
-  onChange,
-}: {
+function ResourceBar({ label, current, maximum, baseMaximum, kind, onChange }: {
   label: string
   current: number
   maximum: number
@@ -53,56 +44,30 @@ function ResourceBar({
   onChange: (value: number) => void
 }) {
   const safeMaximum = Math.max(0, maximum)
-  const percentage = safeMaximum > 0
-    ? Math.max(0, Math.min(100, (current / safeMaximum) * 100))
-    : 0
+  const percentage = safeMaximum > 0 ? Math.max(0, Math.min(100, (current / safeMaximum) * 100)) : 0
   const modifier = maximum - baseMaximum
 
   return (
     <div className={`character-resource character-resource-${kind}`}>
       <div className="character-resource-heading">
         <strong>{label}</strong>
-        {modifier !== 0 && (
-          <small className={`character-resource-calculation character-stat-modifier ${modifierTone(modifier)}`}>
-            {baseMaximum} + ({modifier})
-          </small>
-        )}
+        {modifier !== 0 && <small className={`character-resource-calculation character-stat-modifier ${modifierTone(modifier)}`}>{baseMaximum} + ({modifier})</small>}
         <span className="character-resource-current-value">
-          <FormInput
-            aria-label={`Current ${label}`}
-            type="number"
-            value={Number.isFinite(current) ? current : 0}
-            onChange={(event) => onChange(Number(event.target.value))}
-          />
+          <FormInput aria-label={`Current ${label}`} type="number" value={Number.isFinite(current) ? current : 0} onChange={(event) => onChange(Number(event.target.value))} />
           <span className="character-resource-divider">/</span>
           <strong className={modifierTone(modifier)}>{maximum}</strong>
         </span>
       </div>
-      <div
-        className="character-resource-track"
-        role="progressbar"
-        aria-label={label}
-        aria-valuemin={0}
-        aria-valuemax={safeMaximum}
-        aria-valuenow={Math.max(0, Math.min(current, safeMaximum))}
-      >
+      <div className="character-resource-track" role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={safeMaximum} aria-valuenow={Math.max(0, Math.min(current, safeMaximum))}>
         <div className="character-resource-fill" style={{ width: `${percentage}%` }} />
       </div>
     </div>
   )
 }
 
-export default function CharacterOverview({
-  character,
-  onCreateCharacter,
-  onImageChange,
-  onNameSave,
-  canCreateCharacter,
-}: CharacterOverviewProps) {
+export default function CharacterOverview({ character, onCreateCharacter, onImageChange, onNameSave, canCreateCharacter }: CharacterOverviewProps) {
   const [nameDraft, setNameDraft] = useState(character?.name ?? "")
-  useEffect(() => {
-    setNameDraft(character?.name ?? "")
-  }, [character?.id, character?.name])
+  useEffect(() => { setNameDraft(character?.name ?? "") }, [character?.id, character?.name])
 
   const data = useCharacterStore((state) => state.data)
   const updateSecondaryStats = useCharacterStore((state) => state.updateSecondaryStats)
@@ -128,11 +93,7 @@ export default function CharacterOverview({
       <div className="character-overview-identity">
         <div className="character-overview-portrait-column">
           <div className="character-portrait-upload">
-            <IconUploader
-              value={character.image_url ?? ""}
-              onChange={(imageUrl) => { void onImageChange(imageUrl) }}
-              size={160}
-            />
+            <IconUploader value={character.image_url ?? ""} onChange={(imageUrl) => { void onImageChange(imageUrl) }} size={160} />
           </div>
           <FormInput
             className="character-overview-name-input"
@@ -147,9 +108,7 @@ export default function CharacterOverview({
               if (nextName && nextName !== character.name) void onNameSave(nextName)
               else if (!nextName) setNameDraft(character.name || "")
             }}
-            onKeyDown={(event) => {
-              if (event.key === "Enter") event.currentTarget.blur()
-            }}
+            onKeyDown={(event) => { if (event.key === "Enter") event.currentTarget.blur() }}
           />
         </div>
       </div>
@@ -158,22 +117,8 @@ export default function CharacterOverview({
         {activeData && activeStats ? (
           <>
             <div className="character-resource-group">
-              <ResourceBar
-                label="HP"
-                current={activeData.secondaryStats.current_hp}
-                maximum={activeStats.maxHp}
-                baseMaximum={activeStats.baseMaxHp}
-                kind="hp"
-                onChange={(value) => { void updateSecondaryStats({ current_hp: value } as Partial<CharacterSecondaryStats>) }}
-              />
-              <ResourceBar
-                label="EP"
-                current={activeData.secondaryStats.current_ep}
-                maximum={activeStats.maxEp}
-                baseMaximum={activeStats.baseMaxEp}
-                kind="ep"
-                onChange={(value) => { void updateSecondaryStats({ current_ep: value } as Partial<CharacterSecondaryStats>) }}
-              />
+              <ResourceBar label="HP" current={activeData.secondaryStats.current_hp} maximum={activeStats.maxHp} baseMaximum={activeStats.baseMaxHp} kind="hp" onChange={(value) => { void updateSecondaryStats({ current_hp: value } as Partial<CharacterSecondaryStats>) }} />
+              <ResourceBar label="EP" current={activeData.secondaryStats.current_ep} maximum={activeStats.maxEp} baseMaximum={activeStats.baseMaxEp} kind="ep" onChange={(value) => { void updateSecondaryStats({ current_ep: value } as Partial<CharacterSecondaryStats>) }} />
             </div>
 
             <div className="character-primary-stats" aria-label="Primary stats">
@@ -185,11 +130,7 @@ export default function CharacterOverview({
                   <div className="character-primary-stat" key={key}>
                     <strong className={`character-primary-die ${tone}`}>d{clampPrimaryDie(original + modifier)}</strong>
                     <span className="character-stat-label">{label}</span>
-                    {modifier !== 0 && (
-                      <small className={`character-stat-modifier ${tone}`}>
-                        d{original} + ({modifier})
-                      </small>
-                    )}
+                    {modifier !== 0 && <small className={`character-stat-modifier ${tone}`}>d{original} + ({modifier})</small>}
                   </div>
                 )
               })}
@@ -205,11 +146,7 @@ export default function CharacterOverview({
                   <div className="character-secondary-stat" key={key}>
                     <strong className={tone}>{currentValue}</strong>
                     <span>{label}</span>
-                    {modifier !== 0 && (
-                      <small className={`character-stat-modifier ${tone}`}>
-                        {baseValue} + ({modifier})
-                      </small>
-                    )}
+                    {modifier !== 0 && <small className={`character-stat-modifier ${tone}`}>{baseValue} + ({modifier})</small>}
                   </div>
                 )
               })}

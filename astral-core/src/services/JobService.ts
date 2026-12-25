@@ -6,12 +6,13 @@ const CACHE_KEY = "astral_jobs_last_fetch"
 const CACHE_TTL = import.meta.env.DEV ? 5_000 : 10 * 60 * 1000
 
 function mapJobRow(
-  row: any
+  row: any,
 ): Job & { sync_status: "synced"; updated_at: string } {
   const { content_type, ...rest } = row
   return {
     ...rest,
     contentType: content_type ?? "job",
+    expert_effect: row.expert_effect ?? null,
     sync_status: "synced",
     updated_at: row.updated_at ?? new Date().toISOString(),
   }
@@ -48,6 +49,28 @@ export async function fetchJobs(): Promise<Job[]> {
   return (data ?? []).map(mapJobRow) as Job[]
 }
 
+/** Fetches a job by ID without applying the public/active catalog filter. */
+export async function fetchJobById(id: string): Promise<Job | null> {
+  const { data, error } = await supabase
+    .from("jobs")
+    .select("*")
+    .eq("id", id)
+    .maybeSingle()
+
+  if (error) {
+    console.error("Failed to fetch job", error)
+    const cached = await db.jobs.get(id)
+    return cached ? cached as unknown as Job : null
+  }
+
+  if (!data) return null
+  const job = mapJobRow(data)
+  // Keep the shared jobs cache limited to public catalog rows. Hidden jobs
+  // may still be assigned from this direct lookup without leaking into it.
+  if (job.status !== "hidden") await db.jobs.put(job)
+  return job
+}
+
 /** User's own jobs — includes hidden. Bypasses the active filter. */
 export async function fetchUserJobs(userId: string): Promise<Job[]> {
   const { data, error } = await supabase
@@ -71,6 +94,7 @@ export async function saveJob(payload: {
   name: string
   description: string
   effects: string
+  expert_effect?: string | null
   expert: boolean
   catalog_id?: string | null
   status?: "active" | "hidden"
@@ -83,6 +107,7 @@ export async function saveJob(payload: {
     description: payload.description,
     content_type: "job",
     effects: payload.effects,
+    expert_effect: payload.expert_effect ?? null,
     expert: payload.expert,
     catalog_id: payload.catalog_id ?? null,
     status: payload.status ?? "active",
