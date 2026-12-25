@@ -11,11 +11,7 @@ export interface NewCharacterInput {
   name: string
 }
 
-/**
- * Creates the character shell in the local database.
- * Primary dice start at d8, with secondary values initialized from DerivedStats formulas.
- * No catalog content is copied or attached at this stage.
- */
+/** Creates the character shell locally. Primary stats start at d8 and EQ starts at 2. */
 export async function createCharacterRecord(
   userId: string,
   input: NewCharacterInput,
@@ -35,6 +31,9 @@ export async function createCharacterRecord(
     contentType: "character",
     user_id: userId,
     alignments: ["neutral"],
+    status: "hidden",
+    group_id: null,
+    roster_order: Date.now(),
   })
 
   const stats: LocalContent<CharacterStats> = markDirty({
@@ -71,7 +70,7 @@ export async function createCharacterRecord(
     atk_temp: 0,
     dmg: 0,
     dmg_temp: 0,
-    equip: 0,
+    equip: 2,
     equip_temp: 0,
   })
 

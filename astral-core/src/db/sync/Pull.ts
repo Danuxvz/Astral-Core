@@ -2,15 +2,14 @@ import { db } from "../Dexie"
 import { supabase } from "../Supabase"
 
 export async function pullCharacterData(userId: string, lastSync: string) {
-  // 1. Pull latest characters for this user
+  // Group rows are pulled first so group references can be hydrated with the roster.
+  await pullUserGroups(userId, lastSync)
   await pullUserCharacters(userId, lastSync)
 
-  // Refresh character ID list
   const characters = await db.characters.where({ user_id: userId }).toArray()
   const characterIds = characters.map(c => c.id)
   if (characterIds.length === 0) return
 
-  // 2. Pull direct character tables
   const directTables = [
     "character_stats",
     "character_secondary_stats",
@@ -26,7 +25,6 @@ export async function pullCharacterData(userId: string, lastSync: string) {
     await pullTableByKey(tableName, "character_id", characterIds, lastSync)
   }
 
-  // 3. Pull skill-scoped tables (need skill IDs)
   const allSkills = await db.character_skills
     .where("character_id")
     .anyOf(characterIds)
@@ -36,6 +34,28 @@ export async function pullCharacterData(userId: string, lastSync: string) {
   if (skillIds.length > 0) {
     await pullTableByKey("character_skill_modules", "character_skill_id", skillIds, lastSync)
     await pullTableByKey("character_skill_restrictions", "character_skill_id", skillIds, lastSync)
+  }
+}
+
+async function pullUserGroups(userId: string, lastSync: string) {
+  const { data, error } = await supabase
+    .from("character_groups")
+    .select("*")
+    .eq("user_id", userId)
+    .gt("updated_at", lastSync)
+
+  if (error) {
+    console.error("Pull character groups error:", error)
+    return
+  }
+
+  for (const row of data ?? []) {
+    const local = await db.character_groups.get(row.id)
+    const pendingDelete = await db.sync_queue
+      .where({ table: "character_groups", entity_id: row.id, action: "delete" })
+      .first()
+    if (pendingDelete || local?.sync_status === "pending" || local?.sync_status === "error") continue
+    await db.character_groups.put({ ...row, sync_status: "synced" })
   }
 }
 
@@ -51,7 +71,7 @@ async function pullUserCharacters(userId: string, lastSync: string) {
     return
   }
 
-  for (const row of data) {
+  for (const row of data ?? []) {
     const local = await db.characters.get(row.id)
     if (local?.sync_status === "pending" || local?.sync_status === "error") continue
 
@@ -87,16 +107,12 @@ async function pullTableByKey(
   const table = (db as any)[tableName]
   if (!table) return
 
-  for (const row of data) {
-    // character_stats and character_secondary_stats use character_id as their Dexie key.
+  for (const row of data ?? []) {
     const localKey = row.id ?? row[keyColumn]
     const local = await table.get(localKey)
     if (local?.sync_status === "pending" || local?.sync_status === "error") continue
 
-    await table.put({
-      ...row,
-      sync_status: "synced"
-    })
+    await table.put({ ...row, sync_status: "synced" })
   }
 }
 
@@ -113,13 +129,10 @@ export async function pullGlobalTable(tableName: string, lastSync?: string) {
   const table = (db as any)[tableName]
   if (!table) return
 
-  for (const row of data) {
+  for (const row of data ?? []) {
     const local = await table.get(row.id)
     if (local?.sync_status === "pending" || local?.sync_status === "error") continue
 
-    await table.put({
-      ...row,
-      sync_status: "synced"
-    })
+    await table.put({ ...row, sync_status: "synced" })
   }
 }

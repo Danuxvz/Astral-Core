@@ -27,6 +27,10 @@ const SECONDARY_STATS = [
   { key: "equip", label: "EQUIP" },
 ] as const
 
+const clampPrimaryDie = (value: number) => Math.min(12, Math.max(6, value))
+const modifierTone = (modifier: number) =>
+  modifier < 0 ? "is-negative" : modifier > 0 ? "is-positive" : "is-zero"
+
 interface CatalogReferences {
   skills: SkillWithModules[]
   modules: Module[]
@@ -69,7 +73,11 @@ function ResourceBar({ label, current, maximum, kind }: {
   )
 }
 
-export default function CharacterSummary() {
+interface CharacterSummaryProps {
+  onPublishableChange: (publishable: boolean) => Promise<void>
+}
+
+export default function CharacterSummary({ onPublishableChange }: CharacterSummaryProps) {
   const data = useCharacterStore((state) => state.data)
   const computed = useComputedSecondaryStats()
   const [references, setReferences] = useState<CatalogReferences>(EMPTY_REFERENCES)
@@ -177,13 +185,20 @@ export default function CharacterSummary() {
           <ResourceBar label="EP" current={computed.currentEp} maximum={computed.maxEp} kind="ep" />
         </div>
         <div className="character-summary-primary-grid" aria-label="Primary stats">
-          {PRIMARY_STATS.map(({ key, tempKey, label }) => (
-            <div className="character-summary-primary-stat" key={key}>
-              <strong>d{data.stats[key]}</strong>
-              <span>{label}</span>
-              {data.stats[tempKey] !== 0 && <small>{data.stats[tempKey] > 0 ? "+" : ""}{data.stats[tempKey]}</small>}
-            </div>
-          ))}
+          {PRIMARY_STATS.map(({ key, tempKey, label }) => {
+            const modifier = data.stats[tempKey]
+            return (
+              <div className="character-summary-primary-stat" key={key}>
+                <strong className={modifierTone(modifier)}>d{clampPrimaryDie(data.stats[key] + modifier)}</strong>
+                <span>{label}</span>
+                {modifier !== 0 && (
+                  <small className={`character-stat-modifier ${modifierTone(modifier)}`}>
+                    d{data.stats[key]} + ({modifier})
+                  </small>
+                )}
+              </div>
+            )
+          })}
         </div>
         <div className="character-summary-secondary-grid" aria-label="Secondary stats">
           {SECONDARY_STATS.map(({ key, label }) => (
@@ -262,8 +277,7 @@ export default function CharacterSummary() {
                 }
                 const primary = primaryDice[stat]
                 if (primary) {
-                  const modifier = primary.temp === 0 ? "" : ` ${primary.temp > 0 ? "+" : ""}${primary.temp}`
-                  return `${stat.toUpperCase()} (d${primary.die}${modifier})`
+                  return `${stat.toUpperCase()} (d${clampPrimaryDie(primary.die + primary.temp)})`
                 }
                 const secondaryValues: Record<string, number> = {
                   hp: computed.maxHp,
@@ -327,6 +341,20 @@ export default function CharacterSummary() {
           </div>
         )}
         {!referencesLoaded && <p className="character-summary-muted">Loading catalog details…</p>}
+      </section>
+
+      <section className="character-summary-publishable">
+        <label className="character-summary-publishable-control">
+          <input
+            type="checkbox"
+            checked={data.character.status === "active"}
+            onChange={(event) => { void onPublishableChange(event.target.checked) }}
+          />
+          <span>
+            <strong>Publishable</strong>
+            <small>Allow this character to be public in the database. The character catalog will be added separately.</small>
+          </span>
+        </label>
       </section>
     </div>
   )

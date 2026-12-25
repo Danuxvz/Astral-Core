@@ -23,6 +23,24 @@ const SKILL_SCOPED_TABLES = [
 ] as const
 
 export async function pushCharacterData(userId: string) {
+  // Groups must exist remotely before characters can reference group_id.
+  const pendingGroups = await db.character_groups
+    .where({ user_id: userId })
+    .and(row => row.sync_status === "pending" || row.sync_status === "error")
+    .toArray()
+
+  for (const group of pendingGroups) {
+    try {
+      const { sync_status, updated_at, ...clean } = group
+      const { error } = await supabase.from("character_groups").upsert(clean)
+      if (error) throw error
+      await db.character_groups.update(group.id, { sync_status: "synced" })
+    } catch (err) {
+      console.error("Push failed (character_groups):", group.id, err)
+      await db.character_groups.update(group.id, { sync_status: "error" })
+    }
+  }
+
   // 1. All characters of this user
   const characters = await db.characters.where({ user_id: userId }).toArray()
   const characterIds = characters.map(c => c.id)
@@ -59,9 +77,9 @@ export async function pushCharacterData(userId: string) {
       .where("character_id")
       .anyOf(characterIds)
       .and(row => {
-      const status = (row as any).sync_status
-      return status === "pending" || status === "error"
-    })
+        const status = (row as any).sync_status
+        return status === "pending" || status === "error"
+      })
       .toArray()
 
     await pushRows(tableName, table, pendingRows)
@@ -81,9 +99,9 @@ export async function pushCharacterData(userId: string) {
         .where("character_skill_id")
         .anyOf(skillIds)
         .and(row => {
-      const status = (row as any).sync_status
-      return status === "pending" || status === "error"
-    })
+          const status = (row as any).sync_status
+          return status === "pending" || status === "error"
+        })
         .toArray()
 
       await pushRows(tableName, table, pendingRows)
@@ -116,7 +134,8 @@ async function processSyncQueue() {
   for (const item of queueItems) {
     try {
       if (item.action === "delete") {
-        await supabase.from(item.table).delete().eq("id", item.entity_id)
+        const { error } = await supabase.from(item.table).delete().eq("id", item.entity_id)
+        if (error) throw error
       }
       await db.sync_queue.delete(item.id)
     } catch (err) {

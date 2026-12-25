@@ -3,24 +3,31 @@ import CharacterSummary from "./CharacterSummary"
 import CharacterStatsEditor from "./CharacterStatsEditor"
 
 const SECTION_INFO: Record<Exclude<CharacterSection, "summary" | "stats">, { title: string; description: string }> = {
-  skills: { title: "Skills", description: "Learned skills will appear here as editable cards. The summary currently displays your learned skills." },
-  "self-core": { title: "Self Core", description: "Manage learned modules, perks, and restrictions for this character." },
-  inventory: { title: "Inventory", description: "Your character inventory will be built here in a later step." },
-  laboratory: { title: "Laboratory", description: "The Laboratory will eventually provide access to the content catalog and character progression options." },
+  skills: { title: "Skills", description: "" },
+  "self-core": { title: "Self Core", description: "" },
+  inventory: { title: "Inventory", description: "" },
+  laboratory: { title: "Laboratory", description: "" },
 }
 
-export default function CharacterSectionContent({ section }: { section: CharacterSection }) {
+interface CharacterSectionContentProps {
+  section: CharacterSection
+  onPublishableChange: (publishable: boolean) => Promise<void>
+}
+
+export default function CharacterSectionContent({
+  section,
+  onPublishableChange,
+}: CharacterSectionContentProps) {
   if (section === "summary") {
     return (
       <section className="character-section-content">
         <div className="character-section-heading">
           <div>
-            <span className="character-section-eyebrow">Character sheet</span>
+            <span className="character-section-eyebrow">{""}</span>
             <h2>Summary</h2>
           </div>
-          <button type="button" className="character-secondary-action" onClick={() => window.print()}>Print summary</button>
         </div>
-        <CharacterSummary />
+        <CharacterSummary onPublishableChange={onPublishableChange} />
       </section>
     )
   }
@@ -30,7 +37,7 @@ export default function CharacterSectionContent({ section }: { section: Characte
       <section className="character-section-content">
         <div className="character-section-heading">
           <div>
-            <span className="character-section-eyebrow">Character sheet</span>
+            <span className="character-section-eyebrow">{""}</span>
             <h2>Stats</h2>
           </div>
         </div>
@@ -44,7 +51,7 @@ export default function CharacterSectionContent({ section }: { section: Characte
     <section className="character-section-content">
       <div className="character-section-heading">
         <div>
-          <span className="character-section-eyebrow">Character sheet</span>
+          <span className="character-section-eyebrow">{""}</span>
           <h2>{info.title}</h2>
         </div>
       </div>

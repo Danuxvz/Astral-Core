@@ -1,6 +1,8 @@
 import { useCharacterStore } from "../../../manager/CharacterStore"
 import { useComputedSecondaryStats } from "../../../manager/DerivedStats"
 import type { CharacterSecondaryStats, CharacterStats } from "../../../types/Types"
+import { FormInput, FormSelect } from "../../ui/FormControls"
+import CharacterJobsEditor from "./CharacterJobsEditor"
 
 const PRIMARY_STATS = [
   { key: "mig_dice", tempKey: "mig_temp", label: "MIG" },
@@ -9,6 +11,8 @@ const PRIMARY_STATS = [
   { key: "int_dice", tempKey: "int_temp", label: "INT" },
   { key: "stl_dice", tempKey: "stl_temp", label: "STL" },
 ] as const
+
+const MODIFIER_VALUES = [-6, -4, -2, 0, 2, 4, 6] as const
 
 const SECONDARY_STATS = [
   { key: "hp", label: "HP", computedKey: "maxHp" },
@@ -19,7 +23,7 @@ const SECONDARY_STATS = [
   { key: "mov", label: "MOV", computedKey: "mov" },
   { key: "atk", label: "ATK", computedKey: "atk" },
   { key: "dmg", label: "DMG", computedKey: "dmg" },
-  { key: "equip", label: "EQUIP", computedKey: "equip" },
+  { key: "equip", label: "EQ", computedKey: "equip" },
 ] as const
 
 export default function CharacterStatsEditor() {
@@ -43,32 +47,51 @@ export default function CharacterStatsEditor() {
   return (
     <div className="character-stats-editor">
       <section className="character-stats-editor-section">
-        <header><h3>Primary Stats</h3><p>Choose the die for each attribute and adjust its temporary modifier.</p></header>
+        <header>
+          <h3>Primary Stats</h3>
+          <p>{""}</p>
+        </header>
         <div className="character-stats-primary-grid">
           {PRIMARY_STATS.map(({ key, tempKey, label }) => (
             <div className="character-stats-primary-field" key={key}>
               <label htmlFor={`character-stat-${key}`}>{label}</label>
-              <select
+              <FormSelect
                 id={`character-stat-${key}`}
                 value={data.stats[key]}
                 onChange={(event) => updatePrimary(key, Number(event.target.value))}
               >
                 {[6, 8, 10, 12].map((die) => <option key={die} value={die}>d{die}</option>)}
-              </select>
-              <label className="character-stats-field-caption" htmlFor={`character-stat-${tempKey}`}>Temporary modifier</label>
-              <input
-                id={`character-stat-${tempKey}`}
-                type="number"
-                value={data.stats[tempKey]}
-                onChange={(event) => updatePrimary(tempKey, Number(event.target.value))}
-              />
+              </FormSelect>
+              <span className="character-stats-modifier-caption">Modifier</span>
+              <div className="character-stats-modifier-buttons" role="group" aria-label={`${label} modifier`}>
+                {MODIFIER_VALUES.map((modifier) => {
+                  const tone = modifier < 0 ? "negative" : modifier > 0 ? "positive" : "zero"
+                  const selected = data.stats[tempKey] === modifier
+                  return (
+                    <button
+                      key={modifier}
+                      type="button"
+                      className={`character-stats-modifier-button is-${tone}${selected ? " is-selected" : ""}`}
+                      aria-pressed={selected}
+                      onClick={() => updatePrimary(tempKey, modifier)}
+                    >
+                      {modifier > 0 ? `+${modifier}` : modifier}
+                    </button>
+                  )
+                })}
+              </div>
             </div>
           ))}
         </div>
       </section>
 
+      <CharacterJobsEditor />
+
       <section className="character-stats-editor-section">
-        <header><h3>Secondary Stats</h3><p>Values are calculated from primary stats and permanent modifiers. Temporary modifiers are editable here.</p></header>
+        <header>
+          <h3>Secondary Stats</h3>
+          <p>{""}</p>
+        </header>
         <div className="character-stats-secondary-grid">
           {SECONDARY_STATS.map(({ key, label, computedKey }) => {
             const modifierKey = `${key}_temp`
@@ -77,7 +100,7 @@ export default function CharacterStatsEditor() {
               <div className="character-stats-secondary-field" key={key}>
                 <div className="character-stats-secondary-value"><span>{label}</span><strong>{computed[computedKey]}</strong></div>
                 <label htmlFor={`character-secondary-${key}`}>Temporary modifier</label>
-                <input
+                <FormInput
                   id={`character-secondary-${key}`}
                   type="number"
                   value={currentModifier}
@@ -86,34 +109,6 @@ export default function CharacterStatsEditor() {
               </div>
             )
           })}
-        </div>
-      </section>
-
-      <section className="character-stats-editor-section">
-        <header><h3>Current Resources</h3><p>Track current HP and EP independently of their calculated maximums.</p></header>
-        <div className="character-stats-resource-grid">
-          <label className="character-stats-resource-field" htmlFor="character-current-hp">
-            <span>Current HP <strong>{computed.currentHp} / {computed.maxHp}</strong></span>
-            <input
-              id="character-current-hp"
-              type="number"
-              min={0}
-              max={Math.max(0, computed.maxHp)}
-              value={data.secondaryStats.current_hp}
-              onChange={(event) => updateSecondary("current_hp", Number(event.target.value))}
-            />
-          </label>
-          <label className="character-stats-resource-field" htmlFor="character-current-ep">
-            <span>Current EP <strong>{computed.currentEp} / {computed.maxEp}</strong></span>
-            <input
-              id="character-current-ep"
-              type="number"
-              min={0}
-              max={Math.max(0, computed.maxEp)}
-              value={data.secondaryStats.current_ep}
-              onChange={(event) => updateSecondary("current_ep", Number(event.target.value))}
-            />
-          </label>
         </div>
       </section>
       <p className="character-stats-save-note">Changes are saved to this character automatically.</p>

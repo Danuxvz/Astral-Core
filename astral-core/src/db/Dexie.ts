@@ -1,6 +1,7 @@
 import Dexie, { type Table } from "dexie"
 import type {
   Character,
+  CharacterGroup,
   CharacterSkill,
   CharacterSkillModule,
   CharacterSkillRestriction,
@@ -34,6 +35,7 @@ import type {
 
 export class AstralDB extends Dexie {
   characters!: Table<LocalContent<Character>>
+  character_groups!: Table<LocalContent<CharacterGroup>>
   character_stats!: Table<LocalContent<CharacterStats>>
   character_secondary_stats!: Table<LocalContent<CharacterSecondaryStats>>
 
@@ -79,6 +81,53 @@ export class AstralDB extends Dexie {
 
     this.version(1).stores({
       characters: "id, user_id, *alignments, updated_at",
+      character_stats: "character_id, updated_at",
+      character_secondary_stats: "character_id, updated_at",
+
+      character_skills: "id, character_id, base_skill_id, updated_at",
+      character_skill_modules:
+        "id, character_skill_id, module_id, position, updated_at",
+      character_skill_restrictions:
+        "id, character_skill_id, restriction_id, updated_at",
+
+      character_modules: "id, character_id, module_id, updated_at",
+      character_items: "id, character_id, item_id, updated_at",
+      character_jobs: "id, character_id, job_id, updated_at",
+      character_perks: "id, character_id, perk_id, updated_at",
+      character_archetypes: "id, character_id, archetype_id, updated_at",
+
+      stat_modifiers: "id, character_id, source_id, stat, updated_at",
+
+      modules: "id, updated_at",
+      skills: "id, updated_at",
+      perks: "id, updated_at",
+      items: "id, updated_at",
+      jobs: "id, updated_at",
+
+      skill_modules: "id, skill_id, module_id, updated_at",
+      skill_restrictions: "skill_id, restriction_id, updated_at",
+      skill_restriction_defs: "id, sort_order, updated_at",
+
+      content_votes: "id, entity_type, entity_id",
+      content_bookmarks: "id, entity_type, entity_id",
+      content_reports: "id, entity_type, entity_id",
+
+      catalogs: "id, *alignments, updated_at",
+      catalog_entries: "id, catalog_id, updated_at",
+      astral_cores: "id, catalog_id, updated_at",
+
+      tag: "id, slug, category",
+      wiki_pages: "slug, id",
+
+      sync_queue: "id, table, entity_id, action, created_at",
+
+      drafts: "id, type, user_id, [type+user_id], updated_at",
+    })
+
+    // Version 2 adds user-owned roster groups without changing existing stores.
+    this.version(2).stores({
+      characters: "id, user_id, group_id, roster_order, *alignments, updated_at",
+      character_groups: "id, user_id, sort_order, updated_at",
       character_stats: "character_id, updated_at",
       character_secondary_stats: "character_id, updated_at",
 

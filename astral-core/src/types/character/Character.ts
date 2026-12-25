@@ -7,6 +7,18 @@ export interface Character extends Omit<BaseContent, "contentType">, Alignable {
   user_id: string | null
   image_url?: string
   characterNotes?: string
+  /** Optional roster group. Null means the character is ungrouped. */
+  group_id?: string | null
+  /** User-controlled ordering within the roster group. */
+  roster_order?: number
+}
+
+export interface CharacterGroup {
+  id: string
+  user_id: string
+  name: string
+  sort_order: number
+  created_at: string
 }
 
 export interface CharacterSkill {
@@ -52,7 +64,12 @@ export interface CharacterItem {
 export interface CharacterJob {
   id: string
   character_id: string
-  job_id: string
+  /** Optional catalog link; manually entered character jobs may leave this null. */
+  job_id?: string | null
+  title: string
+  effect: string
+  custom_effect: boolean
+  reputation: number
 }
 
 export interface CharacterPerk {

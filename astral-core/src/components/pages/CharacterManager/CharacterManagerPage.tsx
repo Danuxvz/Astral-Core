@@ -11,18 +11,28 @@ import CharacterCreateDialog from "./CharacterCreateDialog"
 import { createCharacterRecord } from "../../../manager/createCharacter"
 import type { CharacterSection } from "./types"
 import "../../styles/CharacterManager.scss"
+import "../../styles/CharacterManagerRoster.scss"
 
 export default function CharacterManagerPage() {
   const { session, loading: sessionLoading } = useSession()
+  const userId = session?.user.id ?? null
   const characters = useCharacterManagerStore((state) => state.characters)
+  const groups = useCharacterManagerStore((state) => state.groups)
   const selectedCharacterId = useCharacterManagerStore((state) => state.selectedCharacterId)
+  const activeGroupId = useCharacterManagerStore((state) => state.activeGroupId)
   const isLoadingCharacters = useCharacterManagerStore((state) => state.isLoading)
   const characterError = useCharacterManagerStore((state) => state.error)
   const loadCharacters = useCharacterManagerStore((state) => state.loadCharacters)
   const selectCharacter = useCharacterManagerStore((state) => state.selectCharacter)
+  const setActiveGroup = useCharacterManagerStore((state) => state.setActiveGroup)
+  const createGroup = useCharacterManagerStore((state) => state.createGroup)
+  const deleteGroup = useCharacterManagerStore((state) => state.deleteGroup)
+  const moveCharacter = useCharacterManagerStore((state) => state.moveCharacter)
   const clearCharacterList = useCharacterManagerStore((state) => state.clear)
   const loadCharacter = useCharacterStore((state) => state.loadCharacter)
   const clearCharacter = useCharacterStore((state) => state.clearCharacter)
+  const updateCharacter = useCharacterStore((state) => state.updateCharacter)
+  const patchCharacter = useCharacterManagerStore((state) => state.patchCharacter)
   const isLoadingCharacter = useCharacterStore((state) => state.isLoading)
   const characterLoadError = useCharacterStore((state) => state.error)
   const [sidebarOpen, setSidebarOpen] = useState(true)
@@ -32,9 +42,16 @@ export default function CharacterManagerPage() {
   const [isCreatingCharacter, setIsCreatingCharacter] = useState(false)
   const [createCharacterError, setCreateCharacterError] = useState<string | null>(null)
 
+  const syncChanges = useCallback((ownerId: string) => {
+    void runSync(ownerId).catch((error) => {
+      console.warn("Character changes are saved locally but could not sync yet", error)
+      setSyncError("Changes saved locally. They will sync when the connection is available.")
+    })
+  }, [])
+
   useEffect(() => {
     if (sessionLoading) return
-    if (!session?.user.id) {
+    if (!userId) {
       clearCharacterList()
       clearCharacter()
       return
@@ -44,22 +61,20 @@ export default function CharacterManagerPage() {
     const initialize = async () => {
       setSyncError(null)
       try {
-        await runSync(session.user.id)
+        await runSync(userId)
       } catch (error) {
         console.error("Character sync failed", error)
         if (!cancelled) setSyncError("Could not sync character data. Showing any locally available characters.")
       }
-      if (!cancelled) await loadCharacters(session.user.id)
+      if (!cancelled) await loadCharacters(userId)
     }
     void initialize()
     return () => { cancelled = true }
-  }, [sessionLoading, session?.user.id, loadCharacters, clearCharacterList, clearCharacter])
+  }, [sessionLoading, userId, loadCharacters, clearCharacterList, clearCharacter])
 
   useEffect(() => {
     clearCharacter()
-    if (selectedCharacterId) {
-      void loadCharacter(selectedCharacterId)
-    }
+    if (selectedCharacterId) void loadCharacter(selectedCharacterId)
   }, [selectedCharacterId, loadCharacter, clearCharacter])
 
   const selectedCharacter = characters.find((character) => character.id === selectedCharacterId) ?? null
@@ -70,7 +85,6 @@ export default function CharacterManagerPage() {
   }, [])
 
   const handleCreateCharacter = useCallback(async (input: { name: string }) => {
-    const userId = session?.user.id
     if (!userId) {
       setCreateCharacterError("Sign in before creating a character.")
       return
@@ -82,34 +96,87 @@ export default function CharacterManagerPage() {
       const characterId = await createCharacterRecord(userId, input)
       await loadCharacters(userId)
       selectCharacter(characterId)
+      setActiveGroup("all")
       setActiveSection("summary")
       setSidebarOpen(false)
       setCreateDialogOpen(false)
-
-      try {
-        await runSync(userId)
-      } catch (error) {
-        console.warn("New character is saved locally but could not sync yet", error)
-        setSyncError("Character saved locally. It will sync when the connection is available.")
-      }
+      syncChanges(userId)
     } catch (error) {
       console.error("Failed to create character", error)
       setCreateCharacterError(error instanceof Error ? error.message : "Unable to create character.")
     } finally {
       setIsCreatingCharacter(false)
     }
-  }, [session?.user.id, loadCharacters, selectCharacter])
+  }, [userId, loadCharacters, selectCharacter, setActiveGroup, syncChanges])
+
+  const handleCreateGroup = useCallback(async (name: string) => {
+    if (!userId) throw new Error("Sign in before creating a group.")
+    await createGroup(userId, name)
+    syncChanges(userId)
+  }, [userId, createGroup, syncChanges])
+
+  const handleDeleteGroup = useCallback(async (groupId: string) => {
+    await deleteGroup(groupId)
+    if (userId) syncChanges(userId)
+  }, [deleteGroup, userId, syncChanges])
+
+  const handleMoveCharacter = useCallback(async (
+    characterId: string,
+    groupId: string | null,
+    beforeCharacterId?: string,
+  ) => {
+    await moveCharacter(characterId, groupId, beforeCharacterId)
+    if (userId) syncChanges(userId)
+  }, [moveCharacter, userId, syncChanges])
+
+  const handleImageChange = useCallback(async (imageUrl: string) => {
+    if (!userId) return
+    await updateCharacter({ image_url: imageUrl })
+    await loadCharacters(userId)
+    syncChanges(userId)
+  }, [userId, updateCharacter, loadCharacters, syncChanges])
+
+  const handleNameSave = useCallback(async (name: string) => {
+    if (!userId || !selectedCharacterId) return
+    try {
+      await updateCharacter({ name })
+      patchCharacter(selectedCharacterId, { name })
+      syncChanges(userId)
+    } catch (error) {
+      console.error("Failed to update character name", error)
+      setSyncError("The name could not be saved locally. Please try again.")
+    }
+  }, [userId, selectedCharacterId, updateCharacter, patchCharacter, syncChanges])
+
+  const handlePublishableChange = useCallback(async (publishable: boolean) => {
+    if (!userId || !selectedCharacterId) return
+    const status = publishable ? "active" : "hidden"
+    try {
+      await updateCharacter({ status })
+      patchCharacter(selectedCharacterId, { status })
+      syncChanges(userId)
+    } catch (error) {
+      console.error("Failed to update character publication state", error)
+      setSyncError("The character visibility setting could not be saved. Please try again.")
+    }
+  }, [userId, selectedCharacterId, updateCharacter, patchCharacter, syncChanges])
 
   return (
     <main className="character-manager-page">
       <CharacterSidebar
         characters={characters}
+        groups={groups}
+        activeGroupId={activeGroupId}
         selectedCharacterId={selectedCharacterId}
         open={sidebarOpen}
         onClose={closeSidebar}
         onSelect={selectCharacter}
+        onSelectGroup={setActiveGroup}
+        onCreateGroup={handleCreateGroup}
+        onDeleteGroup={handleDeleteGroup}
+        onMoveCharacter={handleMoveCharacter}
         onCreateCharacter={openCreateDialog}
-        canCreateCharacter={!!session?.user.id}
+        canCreateCharacter={!!userId}
       />
 
       <button
@@ -128,7 +195,9 @@ export default function CharacterManagerPage() {
         <CharacterOverview
           character={selectedCharacter}
           onCreateCharacter={openCreateDialog}
-          canCreateCharacter={!!session?.user.id}
+          onImageChange={handleImageChange}
+          onNameSave={handleNameSave}
+          canCreateCharacter={!!userId}
         />
 
         <section className="character-workspace">
@@ -139,19 +208,19 @@ export default function CharacterManagerPage() {
           ) : !session ? (
             <div className="character-manager-message">
               <h2>Sign in to manage characters</h2>
-              <p>Your character sheets are linked to your account and synced through Supabase.</p>
+              <p>{""}</p>
             </div>
           ) : characterError || characterLoadError ? (
             <div className="character-manager-message character-manager-message-warning">{characterError || characterLoadError}</div>
           ) : characters.length === 0 ? (
             <div className="character-manager-message">
               <h2>Your roster is empty</h2>
-              <p>Use Create new character to start a sheet. It will appear here once created.</p>
+              <p>{""}</p>
             </div>
           ) : (
             <>
               {syncError && <div className="character-manager-sync-warning" role="status">{syncError}</div>}
-              <CharacterSectionContent section={activeSection} />
+              <CharacterSectionContent section={activeSection} onPublishableChange={handlePublishableChange} />
             </>
           )}
         </section>

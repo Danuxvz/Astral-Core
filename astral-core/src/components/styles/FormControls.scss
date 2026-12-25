@@ -1,0 +1,44 @@
+/* Shared form controls for Character Manager, Studio, and catalog workflows. */
+.form-control-input,
+.form-control-select,
+.form-control-textarea {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  padding: 0.45rem 0.65rem;
+  border: 1px solid #2b4f8a;
+  border-radius: 6px;
+  background: #0b1a2f;
+  color: #e0e8ff;
+  font: inherit;
+  font-size: 0.85rem;
+  outline: none;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.form-control-input::placeholder,
+.form-control-textarea::placeholder {
+  color: #6b7fa8;
+  opacity: 1;
+}
+
+.form-control-input:focus,
+.form-control-select:focus,
+.form-control-textarea:focus {
+  border-color: #7aa2f7;
+  outline: 1px solid rgba(122, 162, 247, 0.25);
+  outline-offset: 0;
+}
+
+.form-control-input:disabled,
+.form-control-select:disabled,
+.form-control-textarea:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.form-control-textarea {
+  min-height: 4rem;
+  resize: vertical;
+  line-height: 1.4;
+}

@@ -166,9 +166,10 @@
   &:hover { background: rgba(153, 27, 27, 0.2); color: #ffffff; }
 }
 
+/* Keep the remove control vertically centered on the right edge of its skill. */
 .item-editor-linked-skill {
   position: relative;
-  padding: 0;
+  padding: 0 2.25rem 0 0;
   border: 0;
 
   .skill-detail {
@@ -177,9 +178,14 @@
 }
 
 .item-editor-linked-skill-actions {
+  position: absolute;
+  top: 50%;
+  right: 0;
   display: flex;
-  justify-content: flex-end;
-  margin-bottom: 0.25rem;
+  justify-content: center;
+  margin: 0;
+  transform: translateY(-50%);
+  z-index: 1;
 }
 
 .item-editor-missing-skill {

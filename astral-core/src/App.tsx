@@ -7,20 +7,20 @@ import CatalogPage from "./components/pages/Catalog/Catalog"
 import ConstellationsCatalog from "./components/pages/Catalog/constellations/ConstellationsCatalog"
 import ModulesCatalog from "./components/pages/Catalog/modules/ModulesCatalog"
 import PerksCatalog from "./components/pages/Catalog/perks/PerksCatalog"
-import ItemsCatalog from "./components/pages/Catalog/items/ItemsCatalog"
 import JobsCatalog from "./components/pages/Catalog/jobs/JobsCatalog"
 import SkillListPage from "./components/pages/Catalog/skills/SkillListPage"
+import ItemListPage from "./components/pages/Catalog/items/ItemsCatalog"
 import CatalogPlaceholder from "./components/pages/Catalog/pages/CatalogPlaceholder"
 import CreatorHub from "./components/pages/Studio/CreatorHub"
 import ModuleStudioPage from "./components/pages/Studio/modules/ModuleStudioPage"
 import SkillStudioPage from "./components/pages/Studio/skills/SkillStudioPage"
 import JobStudioPage from "./components/pages/Studio/jobs/JobStudioPage"
-import ItemStudioPage from "./components/pages/Studio/items/ItemStudioPage"
 import TagStudioPage from "./components/pages/Studio/tags/TagStudioPage"
 import PerkStudioPage from "./components/pages/Studio/perks/PerkStudioPage"
+import ItemStudioPage from "./components/pages/Studio/items/ItemStudioPage"
 import AstralCoreStudioPage from "./components/pages/Studio/astral-cores/AstralCoreStudioPage"
-import CharacterManagerPage from "./components/pages/CharacterManager/CharacterManagerPage"
 import ComingSoon from "./components/pages/ComingSoon"
+import CharacterManagerPage from "./components/pages/CharacterManager/CharacterManagerPage"
 import TagTest from "./components/dev/TagTest"
 import ToastContainer from "./components/ui/ToastContainer"
 import { installDevRefresh } from "./db/devRefresh"
@@ -45,9 +45,9 @@ function Shell() {
           <Route path="/catalogs/constellations" element={<ConstellationsCatalog />} />
           <Route path="/catalogs/modules" element={<ModulesCatalog />} />
           <Route path="/catalogs/perks" element={<PerksCatalog />} />
-          <Route path="/catalogs/items" element={<ItemsCatalog />} />
           <Route path="/catalogs/jobs" element={<JobsCatalog />} />
           <Route path="/catalogs/skills" element={<SkillListPage />} />
+          <Route path="/catalogs/items" element={<ItemListPage />} />
           <Route path="/catalogs/:category" element={<CatalogPlaceholder />} />
 
           <Route path="/characters" element={<CharacterManagerPage />} />
