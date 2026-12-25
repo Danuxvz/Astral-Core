@@ -4,7 +4,6 @@ import type {
   Catalog,
   LocalContent,
   StatModifier,
-  StatTreeNode,
   StatTreePurchaseResult,
   PrimaryStatTreeStat,
 } from "../types/Types"
@@ -30,12 +29,7 @@ function rootRewardSourceId(coreId: string, stat: string, occurrence: number): s
 export async function ensureCharacterStatTreeRootRewards(characterId: string): Promise<void> {
   await db.transaction(
     "rw",
-    db.characters,
-    db.character_unlocked_cores,
-    db.catalogs,
-    db.astral_cores,
-    db.stat_modifiers,
-    db.sync_queue,
+    [db.characters, db.character_unlocked_cores, db.catalogs, db.astral_cores, db.stat_modifiers, db.sync_queue],
     async () => {
       const [character, unlockedRows, catalogs, cores, existingModifiers] = await Promise.all([
         db.characters.get(characterId),
@@ -111,29 +105,6 @@ export async function ensureCharacterStatTreeRootRewards(characterId: string): P
   )
 }
 
-function isNodeConnectedToUnlockedProgress(input: {
-  node: StatTreeNode
-  catalog: Catalog
-  ownedNodeIds: Set<string>
-  unlockedCoreIds: Set<string>
-}): boolean {
-  const { node, catalog, ownedNodeIds, unlockedCoreIds } = input
-  const graph = catalog.stat_tree
-  if (!graph) return false
-  return (graph.connections ?? []).some((edge) => {
-    const neighborId = edge.from_id === node.id
-      ? edge.to_id
-      : edge.to_id === node.id
-        ? edge.from_id
-        : null
-    if (!neighborId) return false
-    if (neighborId.startsWith("core:")) {
-      return unlockedCoreIds.has(neighborId.slice("core:".length))
-    }
-    return ownedNodeIds.has(neighborId)
-  })
-}
-
 /** Purchases a star for one constellation level if it touches the unlocked graph. */
 export async function purchaseCharacterStatTreeNode(input: {
   characterId: string
@@ -144,15 +115,7 @@ export async function purchaseCharacterStatTreeNode(input: {
   const { characterId, catalogId, nodeId, selectedStat } = input
   return db.transaction(
     "rw",
-    db.characters,
-    db.character_constellation_progress,
-    db.character_unlocked_cores,
-    db.character_perks,
-    db.perks,
-    db.astral_cores,
-    db.catalogs,
-    db.stat_modifiers,
-    db.sync_queue,
+    [db.characters, db.character_constellation_progress, db.character_unlocked_cores, db.character_perks, db.perks, db.astral_cores, db.catalogs, db.stat_modifiers, db.sync_queue],
     async () => {
       const [character, catalog, progress, unlockedRows, statModifiers, characterPerks, perks, cores] = await Promise.all([
         db.characters.get(characterId),

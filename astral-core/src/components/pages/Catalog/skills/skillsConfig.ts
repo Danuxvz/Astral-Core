@@ -9,7 +9,7 @@ import { useSkillStore } from "../../../../db/store/SkillStore"
 import SkillCard from "./SkillCard"
 import SkillDetailView from "./SkillDetailView"
 
-const STAT_LABELS: Record<StatKey, string> = {
+const STAT_LABELS: Partial<Record<StatKey, string>> = {
   mig: "MIG", dex: "DEX", wlp: "WLP", int: "INT", stl: "STL",
   hp: "HP", ep: "EP", df: "DF", dm: "DM", impr: "IMPR",
   mov: "MOV", atk: "ATK", dmg: "DMG", equip: "EQUIP",

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react"
-import type { AstralCore, Catalog, CharacterModule, Module, Perk, StatTreeNode, PrimaryStatTreeStat, LaboratoryConstellationViewProps, LaboratoryViewMode } from "../../../types/Types"
+import type { AstralCore, CharacterModule, Module, Perk, StatTreeNode, PrimaryStatTreeStat, LaboratoryConstellationViewProps, LaboratoryViewMode } from "../../../types/Types"
 import { getReachableStatTreeNodeIds, PRIMARY_STAT_TREE_STATS } from "../../../types/Types"
 import { usePerkStore } from "../../../db/store/PerkStore"
 import ModuleIcon from "../../ui/ModuleIcon"

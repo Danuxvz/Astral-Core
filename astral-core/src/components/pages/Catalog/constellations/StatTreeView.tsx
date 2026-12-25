@@ -1,5 +1,5 @@
 import { useMemo } from "react"
-import type { AstralCore, Catalog, StatTreeNode, StatTreeViewProps, StatTreePoint, StatTreeStat } from "../../../../types/Types"
+import type { StatTreeViewProps, StatTreePoint, StatTreeStat } from "../../../../types/Types"
 import { getStatTreeStatLabel, statTreeRootId, getReachableStatTreeNodeIds, isPrimaryStatTreeStat } from "../../../../types/Types"
 
 function defaultRootPosition(index: number, count: number): StatTreePoint {

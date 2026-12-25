@@ -10,6 +10,7 @@ import type {
   CatalogStatTree,
   CharacterModule,
   CharacterPerk,
+  CharacterUnlockedCore,
   CharacterSecondaryStats,
   LocalContent,
   Perk,
@@ -74,12 +75,7 @@ export async function purchaseCharacterModule(input: {
 
   return db.transaction(
     "rw",
-    db.characters,
-    db.character_secondary_stats,
-    db.character_modules,
-    db.character_constellation_progress,
-    db.catalogs,
-    db.modules,
+    [db.characters, db.character_secondary_stats, db.character_modules, db.character_constellation_progress, db.catalogs, db.modules],
     async () => {
       const [character, stats, catalog, module, catalogs] = await Promise.all([
         db.characters.get(characterId),
@@ -176,15 +172,7 @@ export async function cancelCharacterModulePurchase(input: {
 
   return db.transaction(
     "rw",
-    db.character_secondary_stats,
-    db.character_modules,
-    db.character_constellation_progress,
-    db.character_perks,
-    db.perks,
-    db.astral_cores,
-    db.catalogs,
-    db.stat_modifiers,
-    db.sync_queue,
+    [db.character_secondary_stats, db.character_modules, db.character_constellation_progress, db.character_perks, db.perks, db.astral_cores, db.catalogs, db.stat_modifiers, db.sync_queue],
     async () => {
       const [stats, learned, catalog] = await Promise.all([
         db.character_secondary_stats.get(characterId),
@@ -270,15 +258,7 @@ export async function purchaseCharacterCoreClass(input: {
 
   return db.transaction(
     "rw",
-    db.characters,
-    db.character_secondary_stats,
-    db.character_unlocked_cores,
-    db.character_constellation_progress,
-    db.character_modules,
-    db.character_perks,
-    db.astral_cores,
-    db.catalogs,
-    db.modules,
+    [db.characters, db.character_secondary_stats, db.character_unlocked_cores, db.character_constellation_progress, db.character_modules, db.character_perks, db.astral_cores, db.catalogs, db.modules],
     async () => {
       const [character, stats, core, catalog, catalogs] = await Promise.all([
         db.characters.get(characterId),
@@ -405,15 +385,7 @@ export async function purchaseCharacterPerk(input: {
 
   return db.transaction(
     "rw",
-    db.characters,
-    db.character_perks,
-    db.character_unlocked_cores,
-    db.character_constellation_progress,
-    db.perks,
-    db.astral_cores,
-    db.catalogs,
-    db.stat_modifiers,
-    db.sync_queue,
+    [db.characters, db.character_perks, db.character_unlocked_cores, db.character_constellation_progress, db.perks, db.astral_cores, db.catalogs, db.stat_modifiers, db.sync_queue],
     async () => {
       const [character, perk, core, progress, catalog] = await Promise.all([
         db.characters.get(characterId),

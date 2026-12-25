@@ -1,4 +1,5 @@
 import { useCharacterStore } from './CharacterStore'
+import { getCharacterSlotStats } from './CharacterSlotStats'
 
 export interface ComputedSecondaryStats {
   maxHp: number
@@ -10,6 +11,7 @@ export interface ComputedSecondaryStats {
   atk: number
   dmg: number
   equip: number
+  jobs: number
   cg: number
   sp: number
   baseMaxHp: number
@@ -71,6 +73,7 @@ export function useComputedSecondaryStats(): ComputedSecondaryStats | null {
     atk: baseAtk + secondary.atk_temp,
     dmg: baseDmg + secondary.dmg_temp,
     equip: baseEquip + secondary.equip_temp,
+    jobs: getCharacterSlotStats(data).jobsAvailable,
     cg: Number(secondary.cg ?? 0),
     sp: Number(secondary.sp ?? 0),
     baseMaxHp,

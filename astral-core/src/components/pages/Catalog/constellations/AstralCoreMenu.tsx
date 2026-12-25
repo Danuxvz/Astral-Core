@@ -1,4 +1,4 @@
-import { useEffect, useMemo, type KeyboardEvent } from "react"
+import { useEffect, useMemo, type KeyboardEvent as ReactKeyboardEvent } from "react"
 import { createPortal } from "react-dom"
 import type { AstralCore, Module, Perk } from "../../../../types/Types"
 import { useCatalogStore } from "../../../../db/store/CatalogStore"
@@ -61,7 +61,7 @@ function PerkEntry({
     else onClick(perk)
   }
 
-  const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+  const handleKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
     if (event.key !== "Enter" && event.key !== " ") return
     event.preventDefault()
     activate()

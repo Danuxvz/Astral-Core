@@ -1,6 +1,6 @@
 import { create } from "zustand"
 import { db } from "../db/Dexie"
-import type { Character, CharacterManagerState, LocalContent } from "../types/Types"
+import type { Character, CharacterGroup, CharacterManagerState, LocalContent } from "../types/Types"
 import { markDirty } from "./syncHelper"
 
 
@@ -132,21 +132,23 @@ export const useCharacterManagerStore = create<CharacterManagerState>((set, get)
 
     await db.transaction(
       "rw",
-      db.characters,
-      db.character_stats,
-      db.character_secondary_stats,
-      db.character_skills,
-      db.character_skill_modules,
-      db.character_skill_restrictions,
-      db.character_modules,
-      db.character_constellation_progress,
-      db.character_unlocked_cores,
-      db.character_items,
-      db.character_jobs,
-      db.character_perks,
-      db.character_archetypes,
-      db.stat_modifiers,
-      db.sync_queue,
+      [
+        db.characters,
+        db.character_stats,
+        db.character_secondary_stats,
+        db.character_skills,
+        db.character_skill_modules,
+        db.character_skill_restrictions,
+        db.character_modules,
+        db.character_constellation_progress,
+        db.character_unlocked_cores,
+        db.character_items,
+        db.character_jobs,
+        db.character_perks,
+        db.character_archetypes,
+        db.stat_modifiers,
+        db.sync_queue,
+      ],
       async () => {
         const [skills, modules, progress, unlockedCores, items, jobs, perks, archetypes, modifiers, stats, secondary] = await Promise.all([
           db.character_skills.where({ character_id: characterId }).toArray(),

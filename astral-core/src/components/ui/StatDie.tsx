@@ -6,7 +6,7 @@ interface StatDieProps {
   size?: number
 }
 
-const LABELS: Record<StatKey, string> = {
+const LABELS: Partial<Record<StatKey, string>> = {
   mig: "MIG", dex: "DEX", wlp: "WLP", int: "INT", stl: "STL",
   hp: "HP", ep: "EP", df: "DF", dm: "DM", impr: "IMPR",
   mov: "MOV", atk: "ATK", dmg: "DMG", equip: "EQUIP",

@@ -1,12 +1,11 @@
 import type {
   CharacterModule,
   CharacterPerk,
-  CharacterSecondaryStats,
   CharacterUnlockedCore,
 } from "./Character"
 import type { LocalContent } from "../local/Sync"
 import type { Perk } from "../core/Perk"
-import type { StatKey, StatModifier } from "./Stats"
+import type { CharacterSecondaryStats, StatKey, StatModifier } from "./Stats"
 import type { PrimaryStatTreeStat, StatTreeNode } from "../public/StatTree"
 import type { AstralCore } from "../public/AstralCore"
 import type { Catalog } from "../public/Catalog"
