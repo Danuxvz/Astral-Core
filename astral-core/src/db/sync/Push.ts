@@ -105,11 +105,11 @@ async function pushRows(tableName: string, table: Table<LocalContent<any>>, rows
 }
 
 async function processSyncQueue() {
-  const queueItems = await db.sync_queue.toArray()
+  const queueItems = (await db.sync_queue.toArray()).sort((a, b) => a.created_at.localeCompare(b.created_at))
   for (const item of queueItems) {
     try {
       if (item.action === "delete") {
-        const { error } = await supabase.from(item.table).delete().eq("id", item.entity_id)
+        const { error } = await supabase.from(item.table).delete().eq(item.key_column ?? "id", item.entity_id)
         if (error) throw error
       }
       await db.sync_queue.delete(item.id)

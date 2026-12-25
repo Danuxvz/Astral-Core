@@ -1,5 +1,6 @@
 export * from "./character/Character"
 export * from "./character/Stats"
+export * from "./character/Laboratory"
 export * from "./character/User"
 
 export * from "./core/Content"
@@ -12,8 +13,10 @@ export * from "./core/Alignment"
 export * from "./core/ModuleDraft"
 
 export * from "./local/Sync"
+export * from "./manager/CharacterManager"
 export * from "./public/Published"
 export * from "./public/Catalog"
+export * from "./public/StatTree"
 export * from "./public/Tag"
 export * from "./public/AstralCore"
 
@@ -23,3 +26,5 @@ export * from "./public/CreatorNav"
 export * from "./ui/Filters"
 export * from "./ui/ItemList"
 export * from "./ui/CatalogBrowser"
+export * from "./ui/CharacterManager"
+export * from "./ui/StatTree"

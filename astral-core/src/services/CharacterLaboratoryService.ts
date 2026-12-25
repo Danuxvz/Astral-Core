@@ -2,67 +2,38 @@ import { db } from "../db/Dexie"
 import type {
   AstralCore,
   CharacterConstellationProgress,
+  CharacterLaboratoryPurchaseResult,
+  CharacterLaboratoryCancellationResult,
+  CharacterLaboratoryClassPurchaseResult,
+  CharacterLaboratoryPerkPurchaseResult,
+  CharacterLaboratorySnapshot,
+  CatalogStatTree,
   CharacterModule,
   CharacterPerk,
   CharacterSecondaryStats,
-  CharacterUnlockedCore,
   LocalContent,
   Perk,
+  StatModifier,
 } from "../types/Types"
 import { markDirty } from "../manager/syncHelper"
 import { calculateCatalogItemPrice, type CatalogPricingModifier } from "./catalogPricing"
 
-export interface CharacterLaboratoryPurchaseResult {
-  cost: number
-  cgRemaining: number
-  cgInvested: number
-  level: number
-}
-
-export interface CharacterLaboratoryCancellationResult {
-  refunded: number
-  cgRemaining: number
-  cgInvested: number
-  level: number
-}
-
-export interface CharacterLaboratoryClassPurchaseResult {
-  cost: number
-  cgRemaining: number
-  cgInvested: number
-  level: number
-  modulesGranted: number
-  perkGranted: boolean
-}
-
-export interface CharacterLaboratoryPerkPurchaseResult {
-  earned: boolean
-  levelsUsed: number
-  totalLevels: number
-  levelCost: number
-}
-
-export interface CharacterLaboratorySnapshot {
-  secondaryStats: LocalContent<CharacterSecondaryStats> | undefined
-  modules: LocalContent<CharacterModule>[]
-  perks: LocalContent<CharacterPerk>[]
-  unlockedCores: LocalContent<CharacterUnlockedCore>[]
-}
-
 /**
  * Levels are earned by CG invested in a constellation (3 CG = 1 level).
- * Perks and restrictions reserve levels without reducing the total level cap.
+ * Perks, restrictions, and purchased stat stars reserve levels without reducing the total level cap.
  */
 export function calculateCatalogLevelsUsed(input: {
   catalogId: string
   characterPerks: CharacterPerk[]
   perks: Perk[]
   cores: AstralCore[]
+  statModifiers?: StatModifier[]
+  statTree?: CatalogStatTree | null
 }): number {
   const perkById = new Map(input.perks.map((perk) => [perk.id, perk]))
   const coreById = new Map(input.cores.map((core) => [core.id, core]))
 
-  return input.characterPerks.reduce((total, owned) => {
+  const perkLevels = input.characterPerks.reduce((total, owned) => {
     const perk = perkById.get(owned.perk_id)
     const coreId = owned.astral_core_id ?? perk?.astral_core_id ?? null
     const core = coreId ? coreById.get(coreId) : undefined
@@ -74,6 +45,14 @@ export function calculateCatalogLevelsUsed(input: {
     const used = owned.level_cost ?? perk?.tier ?? 0
     return total + Math.max(0, Number(used) || 0)
   }, 0)
+
+  const graphNodeIds = new Set((input.statTree?.nodes ?? []).map((node) => node.id))
+  const purchasedStars = (input.statModifiers ?? []).filter((modifier) =>
+    modifier.source_type === "stat_tree" &&
+    (modifier.catalog_id === input.catalogId || graphNodeIds.has(modifier.source_id)),
+  ).length
+
+  return perkLevels + purchasedStars
 }
 
 function moduleCatalogKey(catalogId: string, moduleId: string): string {
@@ -203,13 +182,16 @@ export async function cancelCharacterModulePurchase(input: {
     db.character_perks,
     db.perks,
     db.astral_cores,
+    db.catalogs,
+    db.stat_modifiers,
     db.sync_queue,
     async () => {
-      const [stats, learned] = await Promise.all([
+      const [stats, learned, catalog] = await Promise.all([
         db.character_secondary_stats.get(characterId),
         db.character_modules.where({ character_id: characterId })
           .and((entry) => entry.module_id === moduleId && getCharacterModuleCatalogId(entry) === catalogId)
           .first(),
+        db.catalogs.get(catalogId),
       ])
 
       if (!stats || !learned) throw new Error("This module is not owned from the selected constellation.")
@@ -227,19 +209,22 @@ export async function cancelCharacterModulePurchase(input: {
       const totalLevelsAfterRefund = Math.floor(cgInvested / 3)
 
       // A refund must not erase levels that have already been committed to perks or restrictions.
-      const [ownedPerks, perks, cores] = await Promise.all([
+      const [ownedPerks, perks, cores, statModifiers] = await Promise.all([
         db.character_perks.where({ character_id: characterId }).toArray(),
         db.perks.toArray(),
         db.astral_cores.toArray(),
+        db.stat_modifiers.where({ character_id: characterId }).toArray(),
       ])
       const levelsUsed = calculateCatalogLevelsUsed({
         catalogId,
         characterPerks: ownedPerks,
         perks: perks as Perk[],
         cores: cores as AstralCore[],
+        statModifiers: statModifiers as StatModifier[],
+        statTree: catalog?.stat_tree,
       })
       if (totalLevelsAfterRefund < levelsUsed) {
-        throw new Error(`This refund would reduce the constellation to ${totalLevelsAfterRefund} levels, below the ${levelsUsed} levels already committed to perks and restrictions.`)
+        throw new Error(`This refund would reduce the constellation to ${totalLevelsAfterRefund} levels, below the ${levelsUsed} levels already committed to perks, restrictions, and stat stars.`)
       }
 
       const updatedStats: LocalContent<CharacterSecondaryStats> = markDirty({
@@ -426,14 +411,17 @@ export async function purchaseCharacterPerk(input: {
     db.character_constellation_progress,
     db.perks,
     db.astral_cores,
+    db.catalogs,
+    db.stat_modifiers,
     db.sync_queue,
     async () => {
-      const [character, perk, core, progress] = await Promise.all([
+      const [character, perk, core, progress, catalog] = await Promise.all([
         db.characters.get(characterId),
         db.perks.get(perkId),
         db.astral_cores.get(coreId),
         db.character_constellation_progress.where("[character_id+catalog_id]")
           .equals([characterId, catalogId]).first(),
+        db.catalogs.get(catalogId),
       ])
       if (!character || !perk || !core) {
         throw new Error("Character, perk, or class data is unavailable. Reopen the class and try again.")
@@ -444,13 +432,20 @@ export async function purchaseCharacterPerk(input: {
 
       const ownedPerks = await db.character_perks.where({ character_id: characterId }).toArray()
       const existing = ownedPerks.find((entry) => entry.perk_id === perkId)
-      const perks = await db.perks.toArray() as Perk[]
-      const cores = await db.astral_cores.toArray() as AstralCore[]
+      const [perksRows, coreRows, statModifiers] = await Promise.all([
+        db.perks.toArray(),
+        db.astral_cores.toArray(),
+        db.stat_modifiers.where({ character_id: characterId }).toArray(),
+      ])
+      const perks = perksRows as Perk[]
+      const cores = coreRows as AstralCore[]
       const levelsUsed = calculateCatalogLevelsUsed({
         catalogId,
         characterPerks: ownedPerks,
         perks,
         cores,
+        statModifiers: statModifiers as StatModifier[],
+        statTree: catalog?.stat_tree,
       })
       const totalLevels = Math.floor(Number(progress?.cg_invested ?? 0) / 3)
 
@@ -520,11 +515,12 @@ export async function fetchCharacterUnlockedCores(
 export async function fetchCharacterLaboratorySnapshot(
   characterId: string,
 ): Promise<CharacterLaboratorySnapshot> {
-  const [secondaryStats, modules, perks, unlockedCores] = await Promise.all([
+  const [secondaryStats, modules, perks, unlockedCores, statModifiers] = await Promise.all([
     db.character_secondary_stats.get(characterId),
     db.character_modules.where({ character_id: characterId }).toArray(),
     db.character_perks.where({ character_id: characterId }).toArray(),
     db.character_unlocked_cores.where({ character_id: characterId }).toArray(),
+    db.stat_modifiers.where({ character_id: characterId }).toArray(),
   ])
-  return { secondaryStats, modules, perks, unlockedCores }
+  return { secondaryStats, modules, perks, unlockedCores, statModifiers }
 }

@@ -19,15 +19,14 @@ import TagStudioPage from "./components/pages/Studio/tags/TagStudioPage"
 import PerkStudioPage from "./components/pages/Studio/perks/PerkStudioPage"
 import ItemStudioPage from "./components/pages/Studio/items/ItemStudioPage"
 import AstralCoreStudioPage from "./components/pages/Studio/astral-cores/AstralCoreStudioPage"
+import StatTreeStudioPage from "./components/pages/Studio/stat-trees/StatTreeStudioPage"
 import ComingSoon from "./components/pages/ComingSoon"
 import CharacterManagerPage from "./components/pages/CharacterManager/CharacterManagerPage"
 import TagTest from "./components/dev/TagTest"
 import ToastContainer from "./components/ui/ToastContainer"
 import { installDevRefresh } from "./db/devRefresh"
 
-if (import.meta.env.DEV) {
-  installDevRefresh()
-}
+if (import.meta.env.DEV) installDevRefresh()
 
 function Shell() {
   const location = useLocation()
@@ -40,7 +39,6 @@ function Shell() {
       <div className={isCharacterManager ? "app-main app-main-character-manager" : "app-main"}>
         <Routes>
           <Route path="/" element={<Landing />} />
-
           <Route path="/catalogs" element={<CatalogPage />} />
           <Route path="/catalogs/constellations" element={<ConstellationsCatalog />} />
           <Route path="/catalogs/modules" element={<ModulesCatalog />} />
@@ -49,9 +47,7 @@ function Shell() {
           <Route path="/catalogs/skills" element={<SkillListPage />} />
           <Route path="/catalogs/items" element={<ItemListPage />} />
           <Route path="/catalogs/:category" element={<CatalogPlaceholder />} />
-
           <Route path="/characters" element={<CharacterManagerPage />} />
-
           <Route path="/studio" element={<CreatorHub />} />
           <Route path="/studio/module" element={<ModuleStudioPage />} />
           <Route path="/studio/skill" element={<SkillStudioPage />} />
@@ -60,15 +56,11 @@ function Shell() {
           <Route path="/studio/perk" element={<PerkStudioPage />} />
           <Route path="/studio/item" element={<ItemStudioPage />} />
           <Route path="/studio/astral-core" element={<AstralCoreStudioPage />} />
+          <Route path="/studio/stat-tree" element={<StatTreeStudioPage />} />
           <Route path="/studio/:type/new" element={<ComingSoon title="Content Creator" />} />
-
           <Route path="/rules" element={<ComingSoon title="Rules" />} />
           <Route path="/wiki/:slug" element={<ComingSoon title="Wiki" />} />
-
-          {import.meta.env.DEV && (
-            <Route path="/dev/tags" element={<TagTest />} />
-          )}
-
+          {import.meta.env.DEV && <Route path="/dev/tags" element={<TagTest />} />}
           <Route path="*" element={<ComingSoon title="Not Found" />} />
         </Routes>
       </div>
@@ -78,11 +70,7 @@ function Shell() {
 }
 
 function App() {
-  return (
-    <BrowserRouter>
-      <Shell />
-    </BrowserRouter>
-  )
+  return <BrowserRouter><Shell /></BrowserRouter>
 }
 
 export default App

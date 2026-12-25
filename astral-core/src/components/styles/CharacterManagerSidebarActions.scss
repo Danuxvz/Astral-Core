@@ -1,0 +1,41 @@
+.character-sidebar-footer-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.45rem;
+}
+
+.character-delete-button,
+.character-main-menu-button {
+  width: 100%;
+  min-height: 36px;
+  padding: 0.45rem 0.65rem;
+  border: 1px solid #52647b;
+  border-radius: 5px;
+  background: transparent;
+  color: #b8c7d9;
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.character-delete-button {
+  border-color: rgba(195, 91, 83, 0.62);
+  color: #f0a29b;
+}
+.character-delete-button:hover:not(:disabled) {
+  background: rgba(127, 29, 29, 0.25);
+  border-color: #d97770;
+  color: #ffd0cc;
+}
+.character-delete-button:disabled {
+  opacity: 0.55;
+  cursor: progress;
+}
+
+.character-main-menu-button:hover {
+  background: #26384e;
+  border-color: #7189a8;
+  color: #edf4ff;
+}

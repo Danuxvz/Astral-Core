@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react"
+import { useNavigate } from "react-router-dom"
 import { useSession } from "../../../db/useSession"
 import { runSync } from "../../../db/sync/SyncManager"
 import { useCharacterStore } from "../../../manager/CharacterStore"
@@ -9,12 +10,14 @@ import CharacterSectionNav from "./CharacterSectionNav"
 import CharacterSectionContent from "./CharacterSectionContent"
 import CharacterCreateDialog from "./CharacterCreateDialog"
 import { createCharacterRecord } from "../../../manager/createCharacter"
-import type { CharacterSection } from "./types"
+import type { CharacterSection } from "../../../types/Types"
 import "../../styles/CharacterManager.scss"
 import "../../styles/CharacterManagerRoster.scss"
+import "../../styles/CharacterManagerSidebarActions.scss"
 
 export default function CharacterManagerPage() {
   const { session, loading: sessionLoading } = useSession()
+  const navigate = useNavigate()
   const userId = session?.user.id ?? null
   const characters = useCharacterManagerStore((state) => state.characters)
   const groups = useCharacterManagerStore((state) => state.groups)
@@ -28,6 +31,7 @@ export default function CharacterManagerPage() {
   const createGroup = useCharacterManagerStore((state) => state.createGroup)
   const deleteGroup = useCharacterManagerStore((state) => state.deleteGroup)
   const moveCharacter = useCharacterManagerStore((state) => state.moveCharacter)
+  const deleteCharacter = useCharacterManagerStore((state) => state.deleteCharacter)
   const clearCharacterList = useCharacterManagerStore((state) => state.clear)
   const loadCharacter = useCharacterStore((state) => state.loadCharacter)
   const clearCharacter = useCharacterStore((state) => state.clearCharacter)
@@ -125,6 +129,12 @@ export default function CharacterManagerPage() {
     if (userId) syncChanges(userId)
   }, [moveCharacter, userId, syncChanges])
 
+  const handleDeleteCharacter = useCallback(async (characterId: string) => {
+    await deleteCharacter(characterId)
+    clearCharacter()
+    if (userId) syncChanges(userId)
+  }, [deleteCharacter, clearCharacter, userId, syncChanges])
+
   const handleImageChange = useCallback(async (imageUrl: string) => {
     if (!userId) return
     await updateCharacter({ image_url: imageUrl })
@@ -172,6 +182,8 @@ export default function CharacterManagerPage() {
         onDeleteGroup={handleDeleteGroup}
         onMoveCharacter={handleMoveCharacter}
         onCreateCharacter={openCreateDialog}
+        onDeleteCharacter={handleDeleteCharacter}
+        onMainMenu={() => navigate("/")}
         canCreateCharacter={!!userId}
       />
 

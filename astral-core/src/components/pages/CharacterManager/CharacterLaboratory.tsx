@@ -5,6 +5,7 @@ import { useModuleStore } from "../../../db/store/ModuleStore"
 import { usePerkStore } from "../../../db/store/PerkStore"
 import { useCharacterStore } from "../../../manager/CharacterStore"
 import { assignInitialAstralCoreToCharacter } from "../../../manager/initialAstralCore"
+import { ensureCharacterStatTreeRootRewards, purchaseCharacterStatTreeNode } from "../../../services/CharacterStatTreeService"
 import {
   calculateCatalogItemPrice,
   type CatalogPricingModifier,
@@ -18,7 +19,7 @@ import {
   purchaseCharacterModule,
   purchaseCharacterPerk,
 } from "../../../services/CharacterLaboratoryService"
-import type { AstralCore, CharacterConstellationProgress, CharacterModule, Catalog, Module, Perk } from "../../../types/Types"
+import type { AstralCore, CharacterConstellationProgress, CharacterModule, Catalog, Module, Perk, StatTreeNode, PrimaryStatTreeStat } from "../../../types/Types"
 import ConstellationWheel from "../Catalog/constellations/ConstellationWheel"
 import InitialAstralCoreSelector from "./InitialAstralCoreSelector"
 import LaboratoryConstellationView from "./LaboratoryConstellationView"
@@ -67,6 +68,7 @@ export default function CharacterLaboratory() {
   const [busyModuleId, setBusyModuleId] = useState<string | null>(null)
   const [busyCoreId, setBusyCoreId] = useState<string | null>(null)
   const [busyPerkId, setBusyPerkId] = useState<string | null>(null)
+  const [busyStatNodeId, setBusyStatNodeId] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
 
@@ -99,6 +101,7 @@ export default function CharacterLaboratory() {
           secondaryStats: snapshot.secondaryStats ?? current.secondaryStats,
           modules: snapshot.modules,
           perks: snapshot.perks,
+          statModifiers: snapshot.statModifiers,
         },
       })
     }
@@ -106,7 +109,7 @@ export default function CharacterLaboratory() {
   }, [])
 
   useEffect(() => {
-    if (!characterId) return
+    if (!characterId || !catalogLoaded) return
 
     let cancelled = false
     // A newly selected character starts at the wheel. Updates made inside the
@@ -114,17 +117,30 @@ export default function CharacterLaboratory() {
     setSelectedCatalogId(null)
     setError(null)
     setNotice(null)
-    void Promise.all([
-      fetchCharacterConstellationProgress(characterId),
-      fetchCharacterLaboratorySnapshot(characterId),
-    ]).then(([rows, snapshot]) => {
-      if (cancelled) return
-      setProgress(rows)
-      setUnlockedCoreIds(snapshot.unlockedCores.map((entry) => entry.astral_core_id))
-    }).catch((loadError) => console.error("Failed to load constellation progression", loadError))
+    void (async () => {
+      try {
+        await ensureCharacterStatTreeRootRewards(characterId)
+        if (character?.user_id) {
+          void runSync(character.user_id).catch((syncError) => console.warn("Stat tree root rewards will sync later", syncError))
+        }
+        const [rows, snapshot] = await Promise.all([
+          fetchCharacterConstellationProgress(characterId),
+          fetchCharacterLaboratorySnapshot(characterId),
+        ])
+        if (cancelled) return
+        setProgress(rows)
+        setUnlockedCoreIds(snapshot.unlockedCores.map((entry) => entry.astral_core_id))
+        const current = useCharacterStore.getState().data
+        if (current?.character.id === characterId) {
+          useCharacterStore.setState({ data: { ...current, statModifiers: snapshot.statModifiers } })
+        }
+      } catch (loadError) {
+        console.error("Failed to load constellation progression", loadError)
+      }
+    })()
 
     return () => { cancelled = true }
-  }, [characterId, character?.alignment_catalog_id])
+  }, [characterId, character?.alignment_catalog_id, character?.user_id, catalogLoaded])
 
   const cg = Number(data?.secondaryStats.cg ?? 0)
   const sp = Number(data?.secondaryStats.sp ?? 0)
@@ -152,6 +168,8 @@ export default function CharacterLaboratory() {
         characterPerks: data?.perks ?? [],
         perks,
         cores: astralCores,
+        statModifiers: data?.statModifiers ?? [],
+        statTree: catalog.stat_tree,
       })
       map[catalog.id] = {
         used,
@@ -160,16 +178,9 @@ export default function CharacterLaboratory() {
       }
     }
     return map
-  }, [catalogs, progress, data?.perks, perks, astralCores])
+  }, [catalogs, progress, data?.perks, data?.statModifiers, perks, astralCores])
 
-  const constellationLevels = useMemo(() => catalogs
-    .map((catalog) => ({
-      id: catalog.id,
-      name: catalog.name,
-      ...(levelInfoByCatalog[catalog.id] ?? { used: 0, total: 0, invested: 0 }),
-    }))
-    .filter((entry) => entry.total > 0 || entry.used > 0)
-    .sort((a, b) => a.name.localeCompare(b.name)), [catalogs, levelInfoByCatalog])
+
 
   const pricingModifiers = NO_PRICING_MODIFIERS
   const getModulePrice = useCallback((module: Module, catalog: Catalog) => {
@@ -284,6 +295,7 @@ export default function CharacterLaboratory() {
         catalogId: core.catalog_id,
         modifiers: pricingModifiers,
       })
+      await ensureCharacterStatTreeRootRewards(character.id)
       await refreshCharacterLaboratoryData(character.id)
       await refreshProgress()
       const rewards = [
@@ -322,6 +334,39 @@ export default function CharacterLaboratory() {
       setBusyPerkId(null)
     }
   }
+
+  const handlePurchaseStatNode = async (node: StatTreeNode, selectedStat?: PrimaryStatTreeStat) => {
+    if (!character || !selectedCatalog || busyStatNodeId) return
+    setBusyStatNodeId(node.id)
+    setError(null)
+    setNotice(null)
+    try {
+      const result = await purchaseCharacterStatTreeNode({
+        characterId: character.id,
+        catalogId: selectedCatalog.id,
+        nodeId: node.id,
+        selectedStat,
+      })
+      await refreshCharacterLaboratoryData(character.id)
+      setNotice(result.owned
+        ? `${result.effectiveStat.toUpperCase()} ${node.value > 0 ? `+${node.value}` : node.value} unlocked. Levels ${result.levelsUsed}/${result.totalLevels} are now committed.`
+        : `${result.effectiveStat.toUpperCase()} upgrade removed. One level released (${result.levelsUsed}/${result.totalLevels} used).`)
+      await syncCharacter(result.owned
+        ? `${node.stat.toUpperCase()} stat star unlocked.`
+        : `${node.stat.toUpperCase()} stat star removed.`)
+    } catch (purchaseError) {
+      setError(purchaseError instanceof Error ? purchaseError.message : "The stat upgrade could not be unlocked.")
+    } finally {
+      setBusyStatNodeId(null)
+    }
+  }
+
+  const ownedStatNodeIds = useMemo(() => (data?.statModifiers ?? [])
+    .filter((modifier) => modifier.source_type === "stat_tree")
+    .map((modifier) => modifier.source_id), [data?.statModifiers])
+  const ownedStatByNodeId = useMemo(() => Object.fromEntries((data?.statModifiers ?? [])
+    .filter((modifier) => modifier.source_type === "stat_tree")
+    .map((modifier) => [modifier.source_id, modifier.stat] as const)), [data?.statModifiers])
 
   const ringCatalogs = useMemo(() => catalogs
     .filter((catalog) => !catalog.is_central)
@@ -376,8 +421,14 @@ export default function CharacterLaboratory() {
   const unlockedCatalogIds = new Set(
     astralCores
       .filter((core) => core.catalog_id && unlockedCoreIds.includes(core.id))
-      .map((core) => core.catalog_id as string)
+      .map((core) => core.catalog_id as string),
   )
+  // A paid module purchase also activates its catalog slice on the wheel.
+  for (const module of data.modules ?? []) {
+    if (!isPurchasedModule(module)) continue
+    const catalogId = moduleCatalogId(module)
+    if (catalogId) unlockedCatalogIds.add(catalogId)
+  }
 
   const dimmedCatalogIds = catalogs
     .filter((catalog) => catalog.id !== initialCatalogId && !unlockedCatalogIds.has(catalog.id))
@@ -387,20 +438,13 @@ export default function CharacterLaboratory() {
     <div className="character-laboratory">
       <header className="laboratory-header">
         <div>
+          <span className="character-section-eyebrow">Character progression</span>
           <h2>Laboratory</h2>
+          <p>{selectedCatalog ? `Exploring ${selectedCatalog.name}. Select an owned module to refund its CG.` : "Select a constellation to explore its modules and Astral Core classes."}</p>
         </div>
         <div className="laboratory-header-status">
           <div className="laboratory-currencies"><span>CG <strong>{cg}</strong></span><span>SP <strong>{sp}</strong></span></div>
-          {selectedCatalog && (
-            <div className="laboratory-level-status">
-              <span><strong>{selectedLevels.used} / {selectedLevels.total} - {selectedCatalog.name} Lvl</strong></span>
-            </div>
-          )}
-          <div className="laboratory-level-list" aria-label="Constellation levels used and total">
-            {constellationLevels.length > 0 ? constellationLevels.map((entry) => (
-              <strong key={entry.id} title={`${entry.invested} CG invested`}>{entry.name}  {entry.used}/{entry.total}</strong>
-            )) : <small>No levels gained yet</small>}
-          </div>
+
         </div>
       </header>
 
@@ -421,6 +465,9 @@ export default function CharacterLaboratory() {
           cgBalance={cg}
           levelsUsed={selectedLevels.used}
           totalLevels={selectedLevels.total}
+          ownedStatNodeIds={ownedStatNodeIds}
+          ownedStatByNodeId={ownedStatByNodeId}
+          busyStatNodeId={busyStatNodeId}
           busyModuleId={busyModuleId}
           busyCoreId={busyCoreId}
           busyPerkId={busyPerkId}
@@ -429,6 +476,7 @@ export default function CharacterLaboratory() {
           onToggleModule={(module) => { void handleToggleModule(module, selectedCatalog) }}
           onUnlockClass={(core) => { void handleUnlockClass(core) }}
           onPurchasePerk={(perk, core) => { void handlePurchasePerk(perk, core) }}
+          onPurchaseStatNode={(node, selectedStat) => { void handlePurchaseStatNode(node, selectedStat) }}
           onBack={() => { setSelectedCatalogId(null); setError(null); setNotice(null) }}
           onPrevious={() => navigateConstellation(-1)}
           onNext={() => navigateConstellation(1)}

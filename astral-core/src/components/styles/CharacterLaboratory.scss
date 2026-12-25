@@ -111,29 +111,6 @@
   font-size: 0.75rem;
 }
 .laboratory-currencies strong { color: #f4f7fc; font-size: 0.9rem; font-variant-numeric: tabular-nums; }
-.laboratory-level-status {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: flex-end;
-  gap: 0.3rem 0.55rem;
-  color: #b8c9dc;
-  font-size: 0.74rem;
-}
-.laboratory-level-status strong { color: #e6effa; font-size: 0.84rem; }
-.laboratory-level-status small { color: #9fb2ca; font-size: 0.68rem; }
-.laboratory-level-list {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 0.25rem 0.45rem;
-  max-width: 440px;
-  color: #8fa6c0;
-  font-size: 0.65rem;
-}
-.laboratory-level-list > span { color: #aebed2; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
-.laboratory-level-list small { color: #c1d3e8; font-size: 0.65rem; }
 .laboratory-intro { margin: 0; color: #bacbdd; font-size: 0.82rem; }
 .laboratory-message { margin: 0; padding: 0.55rem 0.7rem; border: 1px solid #47698c; background: #182b40; color: #c9dbee; font-size: 0.78rem; }
 .laboratory-message.is-error { border-color: #85535a; color: #ffb3b3; }
@@ -233,8 +210,6 @@
   .initial-core-wheel-panel { max-width: 480px; margin: 0 auto; }
   .laboratory-header { align-items: flex-start; flex-direction: column; }
   .laboratory-header-status { width: 100%; align-items: flex-start; }
-  .laboratory-level-status,
-  .laboratory-level-list { justify-content: flex-start; }
   .laboratory-constellation-view .cv-dome-wrapper { min-height: 480px; padding-inline: 0.25rem; }
   .laboratory-constellation-view .cv-body { padding-inline: 0.25rem; }
   .laboratory-wheel-stage { padding-inline: 0; }
@@ -363,14 +338,6 @@
 }
 .laboratory-perk-action-row .acm-perk-ownership { margin-right: auto; }
 .laboratory-perk-action-row .acm-perk-ownership.is-earned { color: #a9ddb6; }
-.laboratory-level-status {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 0.1rem;
-}
-.laboratory-level-status > span { color: #9fb2ca; font-size: 0.62rem; }
-.laboratory-level-status > strong { color: #e2ecf9; font-size: 0.88rem; font-variant-numeric: tabular-nums; }
 
 @media (max-width: 620px) {
   .laboratory-tier-header-title { gap: 0.35rem; }

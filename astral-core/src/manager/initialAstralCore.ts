@@ -1,6 +1,7 @@
 import { db } from "../db/Dexie"
 import type { AstralCore, Catalog, Character, CharacterModule, LocalContent } from "../types/Types"
 import { markDirty } from "./syncHelper"
+import { ensureCharacterStatTreeRootRewards } from "../services/CharacterStatTreeService"
 
 export interface InitialAstralCoreAssignment {
   core: AstralCore
@@ -83,4 +84,6 @@ export async function assignInitialAstralCoreToCharacter(
     const creationModules = makeCreationModules(characterId, assignment, existingKeys)
     if (creationModules.length) await db.character_modules.bulkPut(creationModules)
   })
+
+  await ensureCharacterStatTreeRootRewards(characterId)
 }

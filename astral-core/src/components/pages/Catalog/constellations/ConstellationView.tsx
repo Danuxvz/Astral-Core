@@ -141,7 +141,7 @@ export default function ConstellationView({ catalog, cores, modules, onBack, onP
               })}
             </section>
           ) : (
-            <StatTreeView cores={cores} />
+            <StatTreeView catalog={catalog} cores={cores} />
           )}
 
           {cores.length > 0 && (

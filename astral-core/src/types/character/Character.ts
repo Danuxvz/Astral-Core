@@ -118,3 +118,14 @@ export interface CharacterArchetype {
   character_id: string
   archetype_id: string
 }
+
+
+export type CharacterGroupFilter = "all" | string
+
+export type CharacterSection =
+  | "summary"
+  | "stats"
+  | "skills"
+  | "self-core"
+  | "inventory"
+  | "laboratory"

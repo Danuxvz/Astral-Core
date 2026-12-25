@@ -8,6 +8,7 @@ import type {
 } from "../types/Types"
 import { getInitialAstralCoreFields } from "./initialAstralCore"
 import { markDirty } from "./syncHelper"
+import { ensureCharacterStatTreeRootRewards } from "../services/CharacterStatTreeService"
 
 export interface NewCharacterInput {
   name: string
@@ -93,5 +94,6 @@ export async function createCharacterRecord(
     },
   )
 
+  await ensureCharacterStatTreeRootRewards(id)
   return id
 }

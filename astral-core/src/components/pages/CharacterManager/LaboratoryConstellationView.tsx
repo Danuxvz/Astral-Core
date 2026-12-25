@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react"
-import type { AstralCore, Catalog, CharacterModule, Module, Perk } from "../../../types/Types"
+import type { AstralCore, Catalog, CharacterModule, Module, Perk, StatTreeNode, PrimaryStatTreeStat, LaboratoryConstellationViewProps, LaboratoryViewMode } from "../../../types/Types"
+import { getReachableStatTreeNodeIds, PRIMARY_STAT_TREE_STATS } from "../../../types/Types"
 import { usePerkStore } from "../../../db/store/PerkStore"
 import ModuleIcon from "../../ui/ModuleIcon"
 import RichText from "../../ui/RichText"
@@ -14,31 +15,7 @@ import ContentDetailModal from "../../ui/ContentDetailModal"
 import "../../styles/ConstellationTierDisclosure.scss"
 import "../../styles/ConstellationZoomDome.scss"
 
-interface LaboratoryConstellationViewProps {
-  catalog: Catalog
-  cores: AstralCore[]
-  modules: Module[]
-  ownedModulesById: Record<string, CharacterModule>
-  ownedPerkIds: string[]
-  ownedCoreIds: string[]
-  initialAstralCoreId: string | null
-  cgBalance: number
-  levelsUsed: number
-  totalLevels: number
-  busyModuleId: string | null
-  busyCoreId: string | null
-  busyPerkId: string | null
-  getModulePrice: (module: Module, catalog: Catalog) => number | null
-  getClassPrice: (core: AstralCore) => number | null
-  onToggleModule: (module: Module) => void
-  onUnlockClass: (core: AstralCore) => void
-  onPurchasePerk: (perk: Perk, core: AstralCore) => void
-  onBack: () => void
-  onPrevious: () => void
-  onNext: () => void
-}
 
-type ViewMode = "modules" | "stats"
 const TIERS = [1, 2, 3, 4, 5] as const
 const MODULE_TYPE_ORDER: Record<string, number> = { effect: 0, range: 1, special: 2 }
 
@@ -72,6 +49,9 @@ export default function LaboratoryConstellationView({
   cgBalance,
   levelsUsed,
   totalLevels,
+  ownedStatNodeIds,
+  ownedStatByNodeId,
+  busyStatNodeId,
   busyModuleId,
   busyCoreId,
   busyPerkId,
@@ -80,14 +60,16 @@ export default function LaboratoryConstellationView({
   onToggleModule,
   onUnlockClass,
   onPurchasePerk,
+  onPurchaseStatNode,
   onBack,
   onPrevious,
   onNext,
 }: LaboratoryConstellationViewProps) {
-  const [mode, setMode] = useState<ViewMode>("modules")
+  const [mode, setMode] = useState<LaboratoryViewMode>("modules")
   const [openCore, setOpenCore] = useState<AstralCore | null>(null)
   const [selectedModule, setSelectedModule] = useState<Module | null>(null)
   const [selectedPerk, setSelectedPerk] = useState<Perk | null>(null)
+  const [pendingStatNode, setPendingStatNode] = useState<StatTreeNode | null>(null)
 
   const perkLoaded = usePerkStore((state) => state.loaded)
   const loadPerks = usePerkStore((state) => state.load)
@@ -123,6 +105,28 @@ export default function LaboratoryConstellationView({
 
   const classIsUnlocked = (core: AstralCore) =>
     core.id === initialAstralCoreId || ownedCoreIds.includes(core.id)
+
+  const availableStatUpgradeCount = totalLevels > levelsUsed
+    ? getReachableStatTreeNodeIds(
+        catalog.stat_tree,
+        [...ownedCoreIds, ...(initialAstralCoreId ? [initialAstralCoreId] : [])],
+        ownedStatNodeIds,
+      ).size
+    : 0
+
+  const handleStatNodeClick = (node: StatTreeNode) => {
+    if (node.stat === "stat" && !ownedStatNodeIds.includes(node.id)) {
+      setPendingStatNode(node)
+      return
+    }
+    onPurchaseStatNode(node)
+  }
+
+  const choosePrimaryStat = (stat: PrimaryStatTreeStat) => {
+    const node = pendingStatNode
+    setPendingStatNode(null)
+    if (node) onPurchaseStatNode(node, stat)
+  }
 
   const openCoreWithPerks = (core: AstralCore) => {
     if (!perkLoaded) void loadPerks()
@@ -192,6 +196,16 @@ export default function LaboratoryConstellationView({
         </div>
       </div>
 
+      {mode === "stats" && availableStatUpgradeCount > 0 && (
+        <div
+          className="stat-tree-available-notice"
+          style={{ "--stat-tree-notice-color": color } as React.CSSProperties}
+          role="status"
+        >
+          <strong>{availableStatUpgradeCount}</strong> stat upgrade{availableStatUpgradeCount === 1 ? "" : "s"} available
+        </div>
+      )}
+
       <div className="cv-dome-wrapper">
         <svg className="cv-dome" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMin slice" aria-hidden="true">
           <defs>
@@ -249,7 +263,19 @@ export default function LaboratoryConstellationView({
               {modules.length === 0 && <p className="laboratory-empty">No modules are assigned to this constellation.</p>}
             </section>
           ) : (
-            <StatTreeView cores={cores} />
+            <StatTreeView
+              catalog={catalog}
+              cores={cores}
+              interactive
+              initialAstralCoreId={initialAstralCoreId}
+              unlockedCoreIds={ownedCoreIds}
+              ownedNodeIds={ownedStatNodeIds}
+              ownedStatByNodeId={ownedStatByNodeId}
+              levelsUsed={levelsUsed}
+              totalLevels={totalLevels}
+              busyNodeId={busyStatNodeId}
+              onNodeClick={handleStatNodeClick}
+            />
           )}
 
           {cores.length > 0 && (
@@ -297,6 +323,24 @@ export default function LaboratoryConstellationView({
           onModuleClick={setSelectedModule}
           onClose={() => setOpenCore(null)}
         />
+      )}
+
+      {pendingStatNode && (
+        <div className="stat-tree-choice-backdrop" role="presentation" onClick={() => setPendingStatNode(null)}>
+          <section className="stat-tree-choice-dialog" role="dialog" aria-modal="true" aria-labelledby="stat-tree-choice-title" onClick={(event) => event.stopPropagation()}>
+            <span className="stat-tree-choice-kicker">STAT UPGRADE</span>
+            <h2 id="stat-tree-choice-title">Choose a primary stat</h2>
+            <p>This star grants +{pendingStatNode.value} to one of your five primary stats. Choose which stat receives the increase.</p>
+            <div className="stat-tree-choice-options">
+              {PRIMARY_STAT_TREE_STATS.map((stat) => (
+                <button key={stat} type="button" onClick={() => choosePrimaryStat(stat)}>
+                  <strong>{stat.toUpperCase()}</strong><small>+{pendingStatNode.value}</small>
+                </button>
+              ))}
+            </div>
+            <button type="button" className="stat-tree-choice-cancel" onClick={() => setPendingStatNode(null)}>Cancel</button>
+          </section>
+        </div>
       )}
 
       <ContentDetailModal item={selectedModule} DetailView={CatalogAwareModuleDetail} onClose={() => setSelectedModule(null)} />

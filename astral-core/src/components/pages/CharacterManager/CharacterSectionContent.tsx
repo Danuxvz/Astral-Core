@@ -1,4 +1,4 @@
-import type { CharacterSection } from "./types"
+import type { CharacterSection, CharacterSectionContentProps } from "../../../types/Types"
 import CharacterSummary from "./CharacterSummary"
 import CharacterStatsEditor from "./CharacterStatsEditor"
 import CharacterLaboratory from "./CharacterLaboratory"
@@ -9,11 +9,6 @@ const SECTION_INFO: Record<Exclude<CharacterSection, "summary" | "stats" | "labo
   skills: { title: "Skills", description: "" },
   "self-core": { title: "Self Core", description: "" },
   inventory: { title: "Inventory", description: "" },
-}
-
-interface CharacterSectionContentProps {
-  section: CharacterSection
-  onPublishableChange: (publishable: boolean) => Promise<void>
 }
 
 export default function CharacterSectionContent({ section, onPublishableChange }: CharacterSectionContentProps) {

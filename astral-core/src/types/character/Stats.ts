@@ -51,8 +51,10 @@ export interface CharacterSecondaryStats extends SecondaryStatBlock {
 export interface StatModifier {
   id: string
   character_id: string
-  source_type: "module" | "item" | "perk" | "archtype" | "skill"
+  source_type: "module" | "item" | "perk" | "archtype" | "skill" | "stat_tree" | "stat_tree_root"
   source_id: string
+  /** Owning constellation for graph upgrades, retained if the Studio graph changes. */
+  catalog_id?: string | null
   stat: StatKey
   value: number
   type: "flat" | "temp"
