@@ -15,7 +15,6 @@ export default function SkillCard({
   selected,
   onClick,
 }: ItemCardProps<SkillWithModules>) {
-  const filledCount = item.modules.filter(Boolean).length
   const modules = item.modules.map((slot) => slot?.module ?? null)
   const statRequirements = getSkillStatRequirements(modules)
   const statA = statRequirements[0] ?? item.stat_a
@@ -60,9 +59,6 @@ export default function SkillCard({
           <StatDie stat={statA} size={24} />
           +
           <StatDie stat={statB} size={24} />
-        </span>
-        <span className="skill-card-slot-count">
-          {filledCount} / {item.slots}
         </span>
       </div>
 

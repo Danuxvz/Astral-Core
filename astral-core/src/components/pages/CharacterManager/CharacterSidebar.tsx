@@ -29,10 +29,8 @@ export default function CharacterSidebar({
   const [isDeletingCharacter, setIsDeletingCharacter] = useState(false)
 
   const metadata = session?.user.user_metadata ?? {}
-  const metadataName = [metadata.display_name, metadata.full_name, metadata.username, metadata.name]
+  const activeUserAvatar = [metadata.avatar_url, metadata.picture, metadata.avatar]
     .find((value): value is string => typeof value === "string" && value.trim().length > 0)
-  const activeUserLabel = metadataName?.trim() ?? session?.user.email?.split("@")[0] ?? "Signed in"
-  const activeUserTitle = session?.user.email ?? activeUserLabel
 
   const visibleCharacters = useMemo(() => {
     if (activeGroupId === "all") return characters
@@ -96,9 +94,15 @@ export default function CharacterSidebar({
       <aside className={`character-sidebar${open ? " is-open" : ""}`} aria-hidden={!open}>
         <div className="character-sidebar-topbar">
           <button type="button" className="character-main-menu-button" onClick={onMainMenu}>← Main menu</button>
-          <div className="character-sidebar-active-user" title={activeUserTitle}>
-            <span>Active user</span>
-            <strong>{activeUserLabel}</strong>
+          <div
+            className="character-sidebar-active-user"
+            role="img"
+            aria-label={session?.user.email ? "Signed in as " + session.user.email : "Signed-in user"}
+            title={session?.user.email ?? "Signed-in user"}
+          >
+            {activeUserAvatar
+              ? <img src={activeUserAvatar} alt="" />
+              : <span className="character-sidebar-user-fallback" aria-hidden="true">♙</span>}
           </div>
         </div>
 

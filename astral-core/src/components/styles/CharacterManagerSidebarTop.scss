@@ -65,3 +65,49 @@
 .character-sidebar-header {
   padding-right: 0;
 }
+
+
+/* Avatar-only account control and clear space for the sidebar toggle. */
+.character-sidebar-topbar {
+  justify-content: flex-start;
+  padding-right: 48px;
+}
+
+.character-sidebar-active-user {
+  display: grid;
+  flex: 0 0 34px;
+  width: 34px;
+  height: 34px;
+  min-width: 34px;
+  margin-left: auto;
+  overflow: hidden;
+  place-items: center;
+  border: 1px solid #52647b;
+  border-radius: 50%;
+  background: #26384e;
+}
+
+.character-sidebar-active-user img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.character-sidebar-active-user > span.character-sidebar-user-fallback {
+  color: #d4e2f2;
+  font-size: 1.25rem;
+  line-height: 1;
+}
+
+.character-sidebar-toggle {
+  z-index: 340;
+}
+
+@media (max-width: 640px) {
+  .character-sidebar-toggle {
+    display: flex;
+    visibility: visible;
+    z-index: 340;
+  }
+}

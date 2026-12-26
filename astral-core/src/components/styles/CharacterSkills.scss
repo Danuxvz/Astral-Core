@@ -148,3 +148,73 @@
 .character-skill-editor-modal .skill-editor-slots-section .catalog-module-icon .module-icon--image {
   filter: none !important;
 }
+
+
+/* Character summary: one continuous sheet with simple section dividers. */
+.character-summary-sheet {
+  gap: 0;
+}
+
+.character-summary-block {
+  padding: 1rem 0;
+  border: 0;
+  background: transparent;
+}
+
+.character-summary-block + .character-summary-block {
+  border-top: 1px solid #405873;
+}
+
+.character-summary-block-heading {
+  margin-bottom: 0.65rem;
+  padding-bottom: 0;
+  border: 0;
+}
+
+.character-summary-primary-stat,
+.character-summary-secondary-stat {
+  border: 0;
+  background: transparent;
+}
+
+.character-summary-primary-stat strong {
+  width: 46px;
+  height: 46px;
+  font-size: 1.2rem;
+}
+
+.character-summary-secondary-stat strong {
+  font-size: 1.3rem;
+}
+
+.character-summary-perk-groups {
+  gap: 0.4rem;
+}
+
+.character-summary-perk-group {
+  padding: 0.3rem 0;
+  border: 0;
+  background: transparent;
+}
+
+.character-summary-perk {
+  padding: 0.25rem 0;
+  border: 0;
+  background: transparent;
+}
+
+.character-summary-equipment-card {
+  padding: 0.3rem 0;
+  border: 0;
+  background: transparent;
+}
+
+.character-summary-skill-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@media (max-width: 620px) {
+  .character-summary-skill-grid {
+    grid-template-columns: 1fr;
+  }
+}

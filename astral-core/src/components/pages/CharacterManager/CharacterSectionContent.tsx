@@ -1,5 +1,6 @@
 import type { CharacterSection, CharacterSectionContentProps } from "../../../types/Types"
 import CharacterSummary from "./CharacterSummary"
+import CharacterSkills from "./CharacterSkills"
 import CharacterStatsEditor from "./CharacterStatsEditor"
 import CharacterLaboratory from "./CharacterLaboratory"
 import CharacterSelfCore from "./CharacterSelfCore"
@@ -20,6 +21,14 @@ export default function CharacterSectionContent({ section, onPublishableChange }
       <section className="character-section-content">
         <div className="character-section-heading"><div><span className="character-section-eyebrow">{""}</span><h2>Summary</h2></div></div>
         <CharacterSummary onPublishableChange={onPublishableChange} />
+      </section>
+    )
+  }
+
+  if (section === "skills") {
+    return (
+      <section className="character-section-content character-section-content-skills">
+        <CharacterSkills />
       </section>
     )
   }

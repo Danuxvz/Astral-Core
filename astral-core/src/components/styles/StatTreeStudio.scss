@@ -173,3 +173,71 @@
 .astral-core-studio .acs-subsection:has(.acs-tier-grid) {
   display: none;
 }
+
+
+.stat-tree-stat-counter {
+  margin-top: 0.2rem;
+  padding-top: 0.8rem;
+  border-top: 1px solid rgba(95, 130, 192, 0.28);
+}
+
+.stat-tree-stat-counter > header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.55rem;
+  color: #dce8ff;
+  font-size: 0.78rem;
+}
+
+.stat-tree-stat-counter > header span {
+  color: #718dbb;
+  font-size: 0.68rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.stat-tree-stat-counter table {
+  width: 100%;
+  border-collapse: collapse;
+  color: #c0d0f0;
+  font-size: 0.74rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.stat-tree-stat-counter th,
+.stat-tree-stat-counter td {
+  padding: 0.38rem 0.25rem;
+  border-bottom: 1px solid rgba(95, 130, 192, 0.14);
+}
+
+.stat-tree-stat-counter thead th {
+  color: #718dbb;
+  font-size: 0.64rem;
+  font-weight: 750;
+  text-align: left;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.stat-tree-stat-counter tbody th {
+  color: #dce8ff;
+  font-weight: 750;
+  text-align: left;
+}
+
+.stat-tree-stat-counter td {
+  text-align: right;
+}
+
+.stat-tree-stat-counter > p {
+  margin: 0;
+  color: #728bb7;
+  font-size: 0.72rem;
+}
+
+@media (max-width: 900px) {
+  .stat-tree-stat-counter {
+    grid-column: 1 / -1;
+  }
+}

@@ -55,6 +55,15 @@ function displayValue(stat: StatTreeStat, value: number) {
   return `${getStatTreeStatLabel(stat)} ${value > 0 ? "+" : ""}${value}`
 }
 
+function clampBoardPosition(x: number, y: number, maxRadius: number): { x: number; y: number } {
+  const dx = x - 500
+  const dy = y - 500
+  const distance = Math.hypot(dx, dy)
+  if (distance <= maxRadius || distance === 0) return { x, y }
+  const scale = maxRadius / distance
+  return { x: 500 + dx * scale, y: 500 + dy * scale }
+}
+
 export default function StatTreeStudioPage() {
   const { session, loading: sessionLoading } = useSession()
   const refreshCatalogStore = useCatalogStore((state) => state.loadCatalogs)
@@ -138,6 +147,25 @@ export default function StatTreeStudioPage() {
     ? cores.find((core) => core.id === selectedRoot.core_id) ?? null
     : null
 
+  const statCounters = useMemo(() => {
+    const totals = new Map<StatTreeStat, { count: number; value: number }>()
+    graph.nodes.forEach((node) => {
+      const current = totals.get(node.stat) ?? { count: 0, value: 0 }
+      totals.set(node.stat, {
+        count: current.count + 1,
+        value: current.value + node.value,
+      })
+    })
+    return [...totals.entries()]
+      .map(([stat, total]) => ({
+        stat,
+        label: getStatTreeStatLabel(stat),
+        count: total.count,
+        value: total.value,
+      }))
+      .sort((a, b) => a.label.localeCompare(b.label))
+  }, [graph.nodes])
+
   const updateNode = (nodeId: string, patch: Partial<StatTreeNode>) => {
     setGraph((current) => ({
       ...current,
@@ -166,8 +194,11 @@ export default function StatTreeStudioPage() {
       core_id: newNodeCoreId,
       stat,
       value: defaultStatTreeValue(stat),
-      x: Math.max(80, Math.min(920, origin.x + Math.cos(angle) * distance)),
-      y: Math.max(80, Math.min(920, origin.y + Math.sin(angle) * distance)),
+      ...clampBoardPosition(
+        origin.x + Math.cos(angle) * distance,
+        origin.y + Math.sin(angle) * distance,
+        425,
+      ),
     }
     setGraph((current) => ({ ...current, nodes: [...current.nodes, node] }))
     setSelection({ type: "node", id: node.id })
@@ -453,6 +484,31 @@ export default function StatTreeStudioPage() {
             ) : (
               <div className="stat-tree-inspector-empty"><strong>Selection unavailable</strong><button type="button" onClick={() => setSelection(null)}>Clear</button></div>
             )}
+
+            <section className="stat-tree-stat-counter" aria-label="Constellation stat star counters">
+              <header>
+                <strong>Stat star counters</strong>
+                <span>{graph.nodes.length} total</span>
+              </header>
+              {statCounters.length === 0 ? (
+                <p>No stat stars in this constellation yet.</p>
+              ) : (
+                <table>
+                  <thead>
+                    <tr><th>Stat</th><th>Stars</th><th>Total</th></tr>
+                  </thead>
+                  <tbody>
+                    {statCounters.map((entry) => (
+                      <tr key={entry.stat}>
+                        <th scope="row">{entry.label}</th>
+                        <td>{entry.count}</td>
+                        <td>{entry.value > 0 ? "+" + entry.value : entry.value}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </section>
           </aside>
         </div>
       )}

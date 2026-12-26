@@ -208,33 +208,33 @@ export default function CharacterSummary({ onPublishableChange }: CharacterSumma
         </div>
       </section>
 
-      <section className="character-summary-block">
-        <div className="character-summary-block-heading"><h3>Perks by Astral Core</h3></div>
-        {perkGroups.length === 0 ? <p className="character-summary-empty">No perks learned yet.</p> : (
+      {perkGroups.length > 0 && (
+        <section className="character-summary-block">
+          <div className="character-summary-block-heading"><h3>Perks by Astral Core</h3></div>
           <div className="character-summary-perk-groups">
             {perkGroups.map((group) => <div className="character-summary-perk-group" key={group.coreId}><h4>{group.coreName}</h4><div className="character-summary-perk-list">{group.perks.map((perk) => <div className="character-summary-perk" key={perk.id}>{perk.icon && <span className="character-summary-perk-icon">{perk.icon}</span>}<span>{perk.name}</span></div>)}</div></div>)}
           </div>
-        )}
-      </section>
+        </section>
+      )}
 
-      <section className="character-summary-block">
-        <div className="character-summary-block-heading"><h3>Equipment</h3></div>
-        {equippedItems.length === 0 ? <p className="character-summary-empty">No equipment equipped.</p> : (
+      {equippedItems.length > 0 && (
+        <section className="character-summary-block">
+          <div className="character-summary-block-heading"><h3>Equipment</h3></div>
           <div className="character-summary-equipment-grid">
             {equippedItems.map((item) => <article className="character-summary-equipment-card" key={item.id}>{item.icon && <span className="character-summary-equipment-icon">{item.icon}</span>}<div><strong>{item.name}</strong>{item.description && <p>{item.description}</p>}{(item.passive_effects_data ?? []).length > 0 && <ul className="character-summary-equipment-effects">{item.passive_effects_data?.map((effect) => <li key={effect.id}><strong>{effect.title}</strong>: {effect.description}</li>)}</ul>}</div></article>)}
           </div>
-        )}
-      </section>
+        </section>
+      )}
 
-      <section className="character-summary-block">
-        <div className="character-summary-block-heading"><h3>Skills</h3></div>
-        {!referencesLoaded ? <p className="character-summary-muted">Loading skill details…</p> : perkGrantedSkills.length === 0 && characterSkillCards.length === 0 ? <p className="character-summary-empty">No skills learned yet.</p> : (
-          <div className="character-summary-skill-groups">
-            {perkGrantedSkills.length > 0 && <div className="character-summary-skill-group"><h4>Skills from perks</h4><div className="character-summary-skill-grid">{perkGrantedSkills.map(({ perkId, skill }) => <SkillCard key={perkId} item={skill} selected={false} onClick={() => setSelectedSkill(skill)} />)}</div></div>}
-            {characterSkillCards.length > 0 && <div className="character-summary-skill-group"><h4>Character skills</h4><div className="character-summary-skill-grid">{characterSkillCards.map((skill) => <SkillCard key={skill.id} item={skill} selected={false} onClick={() => setSelectedSkill(skill)} />)}</div></div>}
+      {referencesLoaded && (perkGrantedSkills.length > 0 || characterSkillCards.length > 0) && (
+        <section className="character-summary-block">
+          <div className="character-summary-block-heading"><h3>Skills</h3></div>
+          <div className="character-summary-skill-grid">
+            {perkGrantedSkills.map(({ perkId, skill }) => <SkillCard key={"perk-" + perkId} item={skill} selected={false} onClick={() => setSelectedSkill(skill)} />)}
+            {characterSkillCards.map((skill) => <SkillCard key={"character-" + skill.id} item={skill} selected={false} onClick={() => setSelectedSkill(skill)} />)}
           </div>
-        )}
-      </section>
+        </section>
+      )}
 
       <ContentDetailModal item={selectedSkill} DetailView={SummarySkillDetail} onClose={() => setSelectedSkill(null)} />
 
