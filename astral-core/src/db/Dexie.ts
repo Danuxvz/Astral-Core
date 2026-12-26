@@ -5,6 +5,7 @@ import type {
   CharacterSkill,
   CharacterSkillModule,
   CharacterSkillRestriction,
+  CharacterPerkModule,
   CharacterModule,
   CharacterConstellationProgress,
   CharacterUnlockedCore,
@@ -45,6 +46,7 @@ export class AstralDB extends Dexie {
   character_skill_modules!: Table<LocalContent<CharacterSkillModule>>
   character_skill_restrictions!: Table<LocalContent<CharacterSkillRestriction>>
 
+  character_perk_modules!: Table<LocalContent<CharacterPerkModule>>
   character_modules!: Table<LocalContent<CharacterModule>>
   character_constellation_progress!: Table<LocalContent<CharacterConstellationProgress>>
   character_unlocked_cores!: Table<LocalContent<CharacterUnlockedCore>>
@@ -228,6 +230,178 @@ export class AstralDB extends Dexie {
       wiki_pages: "slug, id",
       sync_queue: "id, table, entity_id, action, created_at",
       drafts: "id, type, user_id, [type+user_id], updated_at",
+    })
+
+    // Version 5 stores modules assigned to perks in the character's Self Core.
+    this.version(5).stores({
+      characters: "id, user_id, group_id, roster_order, *alignments, updated_at",
+      character_groups: "id, user_id, sort_order, updated_at",
+      character_stats: "character_id, updated_at",
+      character_secondary_stats: "character_id, updated_at",
+      character_skills: "id, character_id, base_skill_id, updated_at",
+      character_skill_modules: "id, character_skill_id, module_id, position, updated_at",
+      character_skill_restrictions: "id, character_skill_id, restriction_id, updated_at",
+      character_perk_modules: "id, character_id, character_perk_id, module_id, character_module_id, position, updated_at",
+      character_modules: "id, character_id, module_id, updated_at",
+      character_constellation_progress: "id, character_id, catalog_id, [character_id+catalog_id], updated_at",
+      character_unlocked_cores: "id, character_id, astral_core_id, catalog_id, [character_id+astral_core_id], updated_at",
+      character_items: "id, character_id, item_id, updated_at",
+      character_jobs: "id, character_id, job_id, updated_at",
+      character_perks: "id, character_id, perk_id, updated_at",
+      character_archetypes: "id, character_id, archetype_id, updated_at",
+      stat_modifiers: "id, character_id, source_id, stat, updated_at",
+      modules: "id, updated_at",
+      skills: "id, updated_at",
+      perks: "id, updated_at",
+      items: "id, updated_at",
+      jobs: "id, updated_at",
+      skill_modules: "id, skill_id, module_id, updated_at",
+      skill_restrictions: "skill_id, restriction_id, updated_at",
+      skill_restriction_defs: "id, sort_order, updated_at",
+      content_votes: "id, entity_type, entity_id",
+      content_bookmarks: "id, entity_type, entity_id",
+      content_reports: "id, entity_type, entity_id",
+      catalogs: "id, *alignments, updated_at",
+      catalog_entries: "id, catalog_id, updated_at",
+      astral_cores: "id, catalog_id, updated_at",
+      tag: "id, slug, category",
+      wiki_pages: "slug, id",
+      sync_queue: "id, table, entity_id, action, created_at",
+      drafts: "id, type, user_id, [type+user_id], updated_at",
+    })
+
+    // Version 6 indexes the sync queue's common table/entity/action lookup and
+    // adds a persisted temporary modifier for the Jobs slot capacity.
+    this.version(6).stores({
+      characters: "id, user_id, group_id, roster_order, *alignments, updated_at",
+      character_groups: "id, user_id, sort_order, updated_at",
+      character_stats: "character_id, updated_at",
+      character_secondary_stats: "character_id, updated_at",
+      character_skills: "id, character_id, base_skill_id, updated_at",
+      character_skill_modules: "id, character_skill_id, module_id, position, updated_at",
+      character_skill_restrictions: "id, character_skill_id, restriction_id, updated_at",
+      character_perk_modules: "id, character_id, character_perk_id, module_id, character_module_id, position, updated_at",
+      character_modules: "id, character_id, module_id, updated_at",
+      character_constellation_progress: "id, character_id, catalog_id, [character_id+catalog_id], updated_at",
+      character_unlocked_cores: "id, character_id, astral_core_id, catalog_id, [character_id+astral_core_id], updated_at",
+      character_items: "id, character_id, item_id, updated_at",
+      character_jobs: "id, character_id, job_id, updated_at",
+      character_perks: "id, character_id, perk_id, updated_at",
+      character_archetypes: "id, character_id, archetype_id, updated_at",
+      stat_modifiers: "id, character_id, source_id, stat, updated_at",
+      modules: "id, updated_at",
+      skills: "id, updated_at",
+      perks: "id, updated_at",
+      items: "id, updated_at",
+      jobs: "id, updated_at",
+      skill_modules: "id, skill_id, module_id, updated_at",
+      skill_restrictions: "skill_id, restriction_id, updated_at",
+      skill_restriction_defs: "id, sort_order, updated_at",
+      content_votes: "id, entity_type, entity_id",
+      content_bookmarks: "id, entity_type, entity_id",
+      content_reports: "id, entity_type, entity_id",
+      catalogs: "id, *alignments, updated_at",
+      catalog_entries: "id, catalog_id, updated_at",
+      astral_cores: "id, catalog_id, updated_at",
+      tag: "id, slug, category",
+      wiki_pages: "slug, id",
+      sync_queue: "id, table, entity_id, action, [table+entity_id+action], created_at",
+      drafts: "id, type, user_id, [type+user_id], updated_at",
+    }).upgrade(async (transaction) => {
+      const statsTable = transaction.table("character_secondary_stats")
+      const rows = await statsTable.toArray()
+      await Promise.all(rows.map((row: any) => statsTable.update(row.character_id, {
+        jobs_temp: row.jobs_temp ?? 0,
+      })))
+    })
+
+    // Version 7 separates stat-tree progression from perk level commitments.
+    // Existing purchased stars are migrated locally so they stop consuming the perk budget.
+    this.version(7).stores({
+      characters: "id, user_id, group_id, roster_order, *alignments, updated_at",
+      character_groups: "id, user_id, sort_order, updated_at",
+      character_stats: "character_id, updated_at",
+      character_secondary_stats: "character_id, updated_at",
+      character_skills: "id, character_id, base_skill_id, updated_at",
+      character_skill_modules: "id, character_skill_id, module_id, position, updated_at",
+      character_skill_restrictions: "id, character_skill_id, restriction_id, updated_at",
+      character_perk_modules: "id, character_id, character_perk_id, module_id, character_module_id, position, updated_at",
+      character_modules: "id, character_id, module_id, updated_at",
+      character_constellation_progress: "id, character_id, catalog_id, [character_id+catalog_id], updated_at",
+      character_unlocked_cores: "id, character_id, astral_core_id, catalog_id, [character_id+astral_core_id], updated_at",
+      character_items: "id, character_id, item_id, updated_at",
+      character_jobs: "id, character_id, job_id, updated_at",
+      character_perks: "id, character_id, perk_id, updated_at",
+      character_archetypes: "id, character_id, archetype_id, updated_at",
+      stat_modifiers: "id, character_id, source_id, stat, updated_at",
+      modules: "id, updated_at",
+      skills: "id, updated_at",
+      perks: "id, updated_at",
+      items: "id, updated_at",
+      jobs: "id, updated_at",
+      skill_modules: "id, skill_id, module_id, updated_at",
+      skill_restrictions: "skill_id, restriction_id, updated_at",
+      skill_restriction_defs: "id, sort_order, updated_at",
+      content_votes: "id, entity_type, entity_id",
+      content_bookmarks: "id, entity_type, entity_id",
+      content_reports: "id, entity_type, entity_id",
+      catalogs: "id, *alignments, updated_at",
+      catalog_entries: "id, catalog_id, updated_at",
+      astral_cores: "id, catalog_id, updated_at",
+      tag: "id, slug, category",
+      wiki_pages: "slug, id",
+      sync_queue: "id, table, entity_id, action, [table+entity_id+action], created_at",
+      drafts: "id, type, user_id, [type+user_id], updated_at",
+    
+    }).upgrade(async (transaction) => {
+      const modifiersTable = transaction.table("stat_modifiers")
+      const rows = await modifiersTable.toArray()
+      await Promise.all(rows
+        .filter((row: any) => row.source_type === "stat_tree")
+        .map((row: any) => modifiersTable.update(row.id, { source_type: "stat_progression" })))
+    })
+
+    // Version 8 indexes the character skill ordering field used by the Skills tab.
+    this.version(8).stores({
+      characters: "id, user_id, group_id, roster_order, *alignments, updated_at",
+      character_groups: "id, user_id, sort_order, updated_at",
+      character_stats: "character_id, updated_at",
+      character_secondary_stats: "character_id, updated_at",
+      character_skills: "id, character_id, base_skill_id, sort_order, updated_at",
+      character_skill_modules: "id, character_skill_id, module_id, position, updated_at",
+      character_skill_restrictions: "id, character_skill_id, restriction_id, updated_at",
+      character_perk_modules: "id, character_id, character_perk_id, module_id, character_module_id, position, updated_at",
+      character_modules: "id, character_id, module_id, updated_at",
+      character_constellation_progress: "id, character_id, catalog_id, [character_id+catalog_id], updated_at",
+      character_unlocked_cores: "id, character_id, astral_core_id, catalog_id, [character_id+astral_core_id], updated_at",
+      character_items: "id, character_id, item_id, updated_at",
+      character_jobs: "id, character_id, job_id, updated_at",
+      character_perks: "id, character_id, perk_id, updated_at",
+      character_archetypes: "id, character_id, archetype_id, updated_at",
+      stat_modifiers: "id, character_id, source_id, stat, updated_at",
+      modules: "id, updated_at",
+      skills: "id, updated_at",
+      perks: "id, updated_at",
+      items: "id, updated_at",
+      jobs: "id, updated_at",
+      skill_modules: "id, skill_id, module_id, updated_at",
+      skill_restrictions: "skill_id, restriction_id, updated_at",
+      skill_restriction_defs: "id, sort_order, updated_at",
+      content_votes: "id, entity_type, entity_id",
+      content_bookmarks: "id, entity_type, entity_id",
+      content_reports: "id, entity_type, entity_id",
+      catalogs: "id, *alignments, updated_at",
+      catalog_entries: "id, catalog_id, updated_at",
+      astral_cores: "id, catalog_id, updated_at",
+      tag: "id, slug, category",
+      wiki_pages: "slug, id",
+      sync_queue: "id, table, entity_id, action, [table+entity_id+action], created_at",
+      drafts: "id, type, user_id, [type+user_id], updated_at",
+    }).upgrade(async (transaction) => {
+      const skillsTable = transaction.table("character_skills")
+      const rows = await skillsTable.toArray()
+      const ordered = rows.sort((a: any, b: any) => String(a.created_at ?? "").localeCompare(String(b.created_at ?? "")))
+      await Promise.all(ordered.map((row: any, index: number) => skillsTable.update(row.id, { sort_order: row.sort_order ?? index })))
     })
   }
 }

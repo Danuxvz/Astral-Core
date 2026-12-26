@@ -1,0 +1,28 @@
+/* Jobs capacity indicator aligned to the top-right of the Jobs panel. */
+.character-jobs-heading-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.55rem;
+  min-width: 0;
+}
+
+.character-jobs-slot-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 27px;
+  padding: 0.25rem 0.5rem;
+  border: 1px solid #526986;
+  background: #142238;
+  color: #c6d8ed;
+  font-size: 0.68rem;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+@media (max-width: 520px) {
+  .character-jobs-heading-actions { gap: 0.35rem; }
+  .character-jobs-slot-count { padding-inline: 0.35rem; font-size: 0.62rem; }
+}

@@ -9,6 +9,12 @@ export interface Perk extends BaseContent {
   astral_core_id?: string | null
 
   slots_bonus?: number
+  /** Optional catalog job automatically granted while this perk is owned. */
+  granted_job_id?: string | null
+  /** Named perk whose module slots this perk increases (transformacion/gimmick/scope). */
+  module_slots_target?: string | null
+  /** Number of extra module slots granted to module_slots_target. */
+  module_slots_bonus?: number | null
 }
 
 
@@ -24,4 +30,7 @@ export interface PerkDraftPayload {
   hasSlotBonus: boolean
   slotsBonus: string
   isPublished: boolean
+  grantedJobId?: string | null
+  moduleSlotsTarget?: string | null
+  moduleSlotsBonus?: string
 }

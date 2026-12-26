@@ -17,6 +17,16 @@ import type {
 } from '../types/Types'
 import { markDirty } from './syncHelper'
 
+async function queueCharacterChildDelete(table: string, id: string): Promise<void> {
+  await db.sync_queue.add({
+    id: crypto.randomUUID(),
+    table,
+    entity_id: id,
+    action: 'delete',
+    created_at: new Date().toISOString(),
+  })
+}
+
 /* ------------------------------------------------
    Types for the entire character’s loaded data
 ------------------------------------------------ */
@@ -42,7 +52,7 @@ interface CharacterStore {
   error: string | null
 
   // Actions – core
-  loadCharacter: (characterId: string) => Promise<void>
+  loadCharacter: (characterId: string, silent?: boolean) => Promise<void>
   clearCharacter: () => void
 
   // Actions – character meta
@@ -78,6 +88,7 @@ interface CharacterStore {
   // Actions – perks
   addPerk: (perk: Omit<CharacterPerk, 'id'>) => Promise<string>
   removePerk: (perkId: string) => Promise<void>
+  updatePerk: (perkId: string, partial: Partial<CharacterPerk>) => Promise<void>
 
   // Actions – items
   addItem: (item: Omit<CharacterItem, 'id'>) => Promise<string>
@@ -99,16 +110,15 @@ export const useCharacterStore = create<CharacterStore>((set, get) => ({
   error: null,
 
   /* ----------------- loadCharacter ----------------- */
-  loadCharacter: async (characterId) => {
-    set({ isLoading: true, error: null })
+  loadCharacter: async (characterId, silent = false) => {
+    if (!silent) set({ isLoading: true, error: null })
+    else set({ error: null })
     try {
       const [
         character,
         stats,
         secondaryStats,
         skills,
-        skillModules,
-        skillRestrictions,
         modules,
         items,
         jobs,
@@ -120,8 +130,6 @@ export const useCharacterStore = create<CharacterStore>((set, get) => ({
         db.character_stats.get(characterId),
         db.character_secondary_stats.get(characterId),
         db.character_skills.where({ character_id: characterId }).toArray(),
-        db.character_skill_modules.toArray(), // will filter below
-        db.character_skill_restrictions.toArray(),
         db.character_modules.where({ character_id: characterId }).toArray(),
         db.character_items.where({ character_id: characterId }).toArray(),
         db.character_jobs.where({ character_id: characterId }).toArray(),
@@ -135,10 +143,16 @@ export const useCharacterStore = create<CharacterStore>((set, get) => ({
         return
       }
 
-      // Filter skill‑scoped tables by the skills we actually have
-      const skillIds = new Set(skills.map((s) => s.id))
-      const filteredSkillModules = skillModules.filter((m) => skillIds.has(m.character_skill_id))
-      const filteredSkillRestrictions = skillRestrictions.filter((r) => skillIds.has(r.character_skill_id))
+      // Query only this character's skill rows through the character_skill_id
+      // index. Scanning these tables globally made switching characters slower
+      // as the total number of characters and skills grew.
+      const skillIds = skills.map((skill) => skill.id)
+      const [filteredSkillModules, filteredSkillRestrictions] = skillIds.length
+        ? await Promise.all([
+            db.character_skill_modules.where("character_skill_id").anyOf(skillIds).toArray(),
+            db.character_skill_restrictions.where("character_skill_id").anyOf(skillIds).toArray(),
+          ])
+        : [[], []]
 
       set({
         data: {
@@ -209,10 +223,14 @@ export const useCharacterStore = create<CharacterStore>((set, get) => ({
   removeSkill: async (skillId) => {
     const data = get().data
     if (!data) return
-    await db.character_skills.delete(skillId)
-    // Also delete associated modules & restrictions
+    const moduleRows = data.skillModules.filter((row) => row.character_skill_id === skillId)
+    const restrictionRows = data.skillRestrictions.filter((row) => row.character_skill_id === skillId)
     await db.character_skill_modules.where({ character_skill_id: skillId }).delete()
     await db.character_skill_restrictions.where({ character_skill_id: skillId }).delete()
+    await db.character_skills.delete(skillId)
+    for (const row of moduleRows) await queueCharacterChildDelete('character_skill_modules', row.id)
+    for (const row of restrictionRows) await queueCharacterChildDelete('character_skill_restrictions', row.id)
+    await queueCharacterChildDelete('character_skills', skillId)
     set({
       data: {
         ...data,
@@ -247,6 +265,7 @@ export const useCharacterStore = create<CharacterStore>((set, get) => ({
     const data = get().data
     if (!data) return
     await db.character_skill_modules.delete(modId)
+    await queueCharacterChildDelete('character_skill_modules', modId)
     set({ data: { ...data, skillModules: data.skillModules.filter((m) => m.id !== modId) } })
   },
 
@@ -276,6 +295,7 @@ export const useCharacterStore = create<CharacterStore>((set, get) => ({
     const data = get().data
     if (!data) return
     await db.character_skill_restrictions.delete(restId)
+    await queueCharacterChildDelete('character_skill_restrictions', restId)
     set({
       data: {
         ...data,
@@ -345,6 +365,15 @@ export const useCharacterStore = create<CharacterStore>((set, get) => ({
     if (!data) return
     await db.character_perks.delete(perkId)
     set({ data: { ...data, perks: data.perks.filter((p) => p.id !== perkId) } })
+  },
+
+  updatePerk: async (perkId, partial) => {
+    const data = get().data
+    if (!data) return
+    const perks = data.perks.map((perk) => perk.id === perkId ? markDirty({ ...perk, ...partial }) : perk)
+    const updated = perks.find((perk) => perk.id === perkId)
+    if (updated) await db.character_perks.put(updated)
+    set({ data: { ...data, perks } })
   },
 
   /* ----------------- items ----------------- */

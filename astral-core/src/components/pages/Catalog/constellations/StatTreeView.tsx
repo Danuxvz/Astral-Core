@@ -139,8 +139,8 @@ export default function StatTreeView({
             const resolvedStat = ownedStatByNodeId[node.id]
             const displayBonus = formatBonus(node.stat, node.value, resolvedStat)
             const squareNode = isPrimaryStatTreeStat(node.stat)
-            const hasAvailableLevel = levelsUsed === undefined || totalLevels === undefined || levelsUsed < totalLevels
-            const canPurchase = isConnected && hasAvailableLevel && !busyNodeId
+            const hasAvailableProgression = levelsUsed === undefined || totalLevels === undefined || levelsUsed < totalLevels
+            const canPurchase = isConnected && hasAvailableProgression && !busyNodeId
             const isBusy = busyNodeId === node.id
             const canToggle = !isBusy && (isOwned || canPurchase)
             const stateClass = !interactive ? "is-preview" : isOwned ? "is-owned" : "is-locked"
@@ -150,7 +150,7 @@ export default function StatTreeView({
                 className={`stat-tree-star ${stateClass}${isBusy ? " is-busy" : ""}${isConnected && !isOwned ? " is-reachable" : ""}`}
                 role={interactive && canToggle ? "button" : undefined}
                 tabIndex={interactive && canToggle ? 0 : undefined}
-                aria-label={`${displayBonus}${!interactive ? "" : isOwned ? ", unlocked; click to deselect" : canPurchase ? ", available for one level" : isConnected ? ", connected but no levels available" : ", locked"}`}
+                aria-label={`${displayBonus}${!interactive ? "" : isOwned ? ", unlocked; click to remove progression" : canPurchase ? ", available stat progression" : isConnected ? ", connected but no stat progression slots available" : ", locked"}`}
                 onClick={() => { if (interactive && canToggle) onNodeClick?.(node) }}
                 onKeyDown={(event) => {
                   if ((event.key === "Enter" || event.key === " ") && interactive && canToggle) {
@@ -181,8 +181,8 @@ export default function StatTreeView({
       </div>
       <div className="stat-tree-legend">
         <span><i className="is-root" /> Astral Core unlocked</span>
-        <span><i className="is-owned" /> Stat purchased</span>
-        <span><i className="is-locked" /> Not purchased</span>
+        <span><i className="is-owned" /> Stat progression taken</span>
+        <span><i className="is-locked" /> Not taken</span>
       </div>
     </section>
   )

@@ -49,6 +49,27 @@ export async function fetchPerks(): Promise<Perk[]> {
   return (data ?? []).map(mapPerkRow) as Perk[]
 }
 
+/** Resolves owned perk definitions, including entries not present in the active list. */
+export async function fetchPerksByIds(ids: string[]): Promise<Perk[]> {
+  const uniqueIds = [...new Set(ids.filter(Boolean))]
+  if (uniqueIds.length === 0) return []
+
+  const cached = await db.perks.where("id").anyOf(uniqueIds).toArray()
+  const cachedIds = new Set(cached.map((perk) => perk.id))
+  const missingIds = uniqueIds.filter((id) => !cachedIds.has(id))
+  if (missingIds.length === 0) return cached as unknown as Perk[]
+
+  const { data, error } = await supabase.from("perks").select("*").in("id", missingIds)
+  if (error) {
+    console.error("Failed to resolve owned perk definitions", error)
+    return cached as unknown as Perk[]
+  }
+
+  const fetched = (data ?? []).map(mapPerkRow)
+  if (fetched.length) await db.perks.bulkPut(fetched)
+  return [...(cached as unknown as Perk[]), ...fetched]
+}
+
 export async function fetchUserPerks(userId: string): Promise<Perk[]> {
   const { data, error } = await supabase
     .from("perks")
@@ -92,6 +113,9 @@ export async function savePerk(payload: {
   tags: string[]
   astral_core_id?: string | null
   slots_bonus?: number | null
+  granted_job_id?: string | null
+  module_slots_target?: string | null
+  module_slots_bonus?: number | null
   status?: "active" | "hidden"
 }): Promise<void> {
   const { error } = await supabase.from("perks").upsert({
@@ -107,6 +131,9 @@ export async function savePerk(payload: {
     tags: payload.tags,
     astral_core_id: payload.astral_core_id ?? null,
     slots_bonus: payload.slots_bonus ?? null,
+    granted_job_id: payload.granted_job_id ?? null,
+    module_slots_target: payload.module_slots_target ?? null,
+    module_slots_bonus: payload.module_slots_bonus ?? null,
     status: payload.status ?? "active",
     updated_at: new Date().toISOString(),
   })

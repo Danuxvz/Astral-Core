@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from "react"
 import { useCatalogStore } from "../../../db/store/CatalogStore"
 import { useModuleStore } from "../../../db/store/ModuleStore"
-import type { AstralCore, Catalog } from "../../../types/Types"
+import type { AstralCore, Catalog, Module, Perk } from "../../../types/Types"
+import { fetchModulesByIds } from "../../../services/ModuleService"
+import { fetchPerksByIds } from "../../../services/PerkService"
 import ModuleIcon from "../../ui/ModuleIcon"
 import CatalogModuleIcon from "../../ui/CatalogModuleIcon"
 import RichText from "../../ui/RichText"
@@ -29,6 +31,9 @@ export default function InitialAstralCoreSelector({ value, onChange }: InitialAs
 
   const selectedCore = value ? coreById[value] ?? null : null
   const [selectedCatalogId, setSelectedCatalogId] = useState<string | null>(selectedCore?.catalog_id ?? null)
+  const [resolvedRewardModules, setResolvedRewardModules] = useState<Module[]>([])
+  const [unlockPerk, setUnlockPerk] = useState<Perk | null>(null)
+  const [rewardsLoading, setRewardsLoading] = useState(false)
 
   useEffect(() => {
     if (!catalogLoaded && !catalogLoading) void loadCatalogs()
@@ -41,10 +46,58 @@ export default function InitialAstralCoreSelector({ value, onChange }: InitialAs
 
   const selectedCatalog: Catalog | undefined = catalogs.find((catalog) => catalog.id === selectedCatalogId)
   const cores = selectedCatalogId ? coresByCatalog[selectedCatalogId] ?? [] : []
-  const creationModules = useMemo(() => {
-    const ids = selectedCore?.unlock_rewards_config?.creation_module_ids ?? []
-    return ids.map((id) => modulesById[id]).filter((module) => Boolean(module))
-  }, [selectedCore, modulesById])
+
+  const creationModuleIds = useMemo(
+    () => [...new Set(selectedCore?.unlock_rewards_config?.creation_module_ids ?? [])],
+    [selectedCore],
+  )
+  const unlockModuleIds = useMemo(
+    () => [...new Set(selectedCore?.unlock_rewards_config?.unlock_module_ids ?? [])],
+    [selectedCore],
+  )
+  const unlockPerkId = selectedCore?.unlock_rewards_config?.unlock_perk_id ?? null
+  const moduleLookupKey = [...creationModuleIds, ...unlockModuleIds].sort().join("|")
+
+  useEffect(() => {
+    let cancelled = false
+    const moduleIds = moduleLookupKey ? moduleLookupKey.split("|") : []
+    setResolvedRewardModules([])
+    setUnlockPerk(null)
+
+    if (moduleIds.length === 0 && !unlockPerkId) {
+      setRewardsLoading(false)
+      return
+    }
+
+    setRewardsLoading(true)
+    void Promise.all([
+      fetchModulesByIds(moduleIds),
+      unlockPerkId ? fetchPerksByIds([unlockPerkId]) : Promise.resolve([]),
+    ]).then(([moduleRows, perkRows]) => {
+      if (cancelled) return
+      setResolvedRewardModules(moduleRows)
+      setUnlockPerk(unlockPerkId ? perkRows.find((perk) => perk.id === unlockPerkId) ?? null : null)
+    }).catch((error) => {
+      console.error("Failed to resolve starting Astral Core rewards", error)
+    }).finally(() => {
+      if (!cancelled) setRewardsLoading(false)
+    })
+
+    return () => { cancelled = true }
+  }, [moduleLookupKey, unlockPerkId])
+
+  const allModulesById = useMemo(() => {
+    const merged: Record<string, Module> = { ...modulesById }
+    for (const module of resolvedRewardModules) merged[module.id] = module
+    return merged
+  }, [modulesById, resolvedRewardModules])
+
+  const creationModules = creationModuleIds
+    .map((id) => allModulesById[id])
+    .filter((module): module is Module => Boolean(module))
+  const unlockModules = unlockModuleIds
+    .map((id) => allModulesById[id])
+    .filter((module): module is Module => Boolean(module))
 
   const chooseCatalog = (catalog: Catalog) => {
     setSelectedCatalogId(catalog.id)
@@ -57,7 +110,7 @@ export default function InitialAstralCoreSelector({ value, onChange }: InitialAs
         <div>
           <span className="character-section-eyebrow">Starting alignment</span>
           <h3>Choose your initial Astral Core</h3>
-          <p>Your starting core determines your constellation alignment and grants its creation modules.</p>
+          <p>Your starting core determines your constellation alignment and grants its creation and unlock rewards.</p>
         </div>
         {selectedCatalog && <span className="initial-core-alignment">Alignment {selectedCatalog.alignment_position ?? "—"}</span>}
       </header>
@@ -113,26 +166,71 @@ export default function InitialAstralCoreSelector({ value, onChange }: InitialAs
 
             {selectedCore && (
               <div className="initial-core-reward-preview">
-                <h4>Starting modules</h4>
-                {creationModules.length > 0 ? (
-                  <div className="initial-core-reward-list">
-                    {creationModules.map((module) => (
-                      <div key={module.id} className="initial-core-reward-item">
-                        <CatalogModuleIcon
-                          module={module}
-                          alt=""
-                          size={22}
-                          catalogContext={selectedCatalog}
-                          allowAbyssalTint={false}
-                          colorless={selectedCatalog?.is_central === true}
-                        />
-                        <span>{module.name}</span>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <p>No creation modules are assigned to this core.</p>
-                )}
+                <h4>Starting rewards</h4>
+                {rewardsLoading && <p>Loading reward details…</p>}
+
+                <div className="initial-core-reward-subsection">
+                  <strong>Al crear el personaje</strong>
+                  {creationModules.length > 0 ? (
+                    <div className="initial-core-reward-list">
+                      {creationModules.map((module) => (
+                        <div key={module.id} className="initial-core-reward-item">
+                          <CatalogModuleIcon
+                            module={module}
+                            alt=""
+                            size={22}
+                            catalogContext={selectedCatalog}
+                            allowAbyssalTint={false}
+                            colorless={selectedCatalog?.is_central === true}
+                          />
+                          <span>{module.name}</span>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p>No creation modules are assigned.</p>
+                  )}
+                  {creationModules.length < creationModuleIds.length && !rewardsLoading && (
+                    <p className="initial-core-error">One or more configured creation modules could not be loaded.</p>
+                  )}
+                </div>
+
+                <div className="initial-core-reward-subsection">
+                  <strong>Recompensas al desbloquear</strong>
+                  {unlockModules.length > 0 && (
+                    <div className="initial-core-reward-list">
+                      {unlockModules.map((module) => (
+                        <div key={module.id} className="initial-core-reward-item">
+                          <CatalogModuleIcon
+                            module={module}
+                            alt=""
+                            size={22}
+                            catalogContext={selectedCatalog}
+                            allowAbyssalTint={false}
+                            colorless={selectedCatalog?.is_central === true}
+                          />
+                          <span>{module.name}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  {unlockPerk && (
+                    <div className="initial-core-reward-item initial-core-reward-perk">
+                      <span className="initial-core-option-icon">{unlockPerk.icon ? <ModuleIcon icon={unlockPerk.icon} alt="" size={22} /> : "✦"}</span>
+                      <span>{unlockPerk.name}</span>
+                      <small>Perk · free</small>
+                    </div>
+                  )}
+                  {!unlockModuleIds.length && !unlockPerkId && !rewardsLoading && (
+                    <p>No unlock rewards are assigned.</p>
+                  )}
+                  {unlockModules.length < unlockModuleIds.length && !rewardsLoading && (
+                    <p className="initial-core-error">One or more configured unlock modules could not be loaded.</p>
+                  )}
+                  {!unlockPerk && unlockPerkId && !rewardsLoading && (
+                    <p className="initial-core-error">The configured unlock perk could not be loaded.</p>
+                  )}
+                </div>
               </div>
             )}
           </div>

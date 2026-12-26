@@ -3,7 +3,6 @@ import { db } from "../db/Dexie"
 import type { Character, CharacterGroup, CharacterManagerState, LocalContent } from "../types/Types"
 import { markDirty } from "./syncHelper"
 
-
 const sortCharacters = (characters: LocalContent<Character>[]) =>
   [...characters].sort((a, b) =>
     (a.roster_order ?? 0) - (b.roster_order ?? 0) || a.name.localeCompare(b.name),
@@ -124,7 +123,8 @@ export const useCharacterManagerStore = create<CharacterManagerState>((set, get)
 
   /**
    * Deletes all character-owned rows locally and queues remote deletes in FK-safe
-   * order. Two singleton stat tables are keyed by character_id rather than id.
+   * order. The perk-module table is removed before its owning perks and modules.
+   * Two singleton stat tables are keyed by character_id rather than id.
    */
   deleteCharacter: async (characterId) => {
     const character = await db.characters.get(characterId)
@@ -139,6 +139,7 @@ export const useCharacterManagerStore = create<CharacterManagerState>((set, get)
         db.character_skills,
         db.character_skill_modules,
         db.character_skill_restrictions,
+        db.character_perk_modules,
         db.character_modules,
         db.character_constellation_progress,
         db.character_unlocked_cores,
@@ -150,9 +151,10 @@ export const useCharacterManagerStore = create<CharacterManagerState>((set, get)
         db.sync_queue,
       ],
       async () => {
-        const [skills, modules, progress, unlockedCores, items, jobs, perks, archetypes, modifiers, stats, secondary] = await Promise.all([
+        const [skills, modules, perkModules, progress, unlockedCores, items, jobs, perks, archetypes, modifiers, stats, secondary] = await Promise.all([
           db.character_skills.where({ character_id: characterId }).toArray(),
           db.character_modules.where({ character_id: characterId }).toArray(),
+          db.character_perk_modules.where({ character_id: characterId }).toArray(),
           db.character_constellation_progress.where({ character_id: characterId }).toArray(),
           db.character_unlocked_cores.where({ character_id: characterId }).toArray(),
           db.character_items.where({ character_id: characterId }).toArray(),
@@ -187,10 +189,11 @@ export const useCharacterManagerStore = create<CharacterManagerState>((set, get)
           }
         }
 
-        // Delete dependents before their owning skill records and character row.
+        // Delete dependents before their owning skill/perk/module records and character row.
         await queueDelete("character_skill_modules", skillModules)
         await queueDelete("character_skill_restrictions", skillRestrictions)
         await queueDelete("character_skills", skills)
+        await queueDelete("character_perk_modules", perkModules)
         await queueDelete("character_modules", modules)
         await queueDelete("character_constellation_progress", progress)
         await queueDelete("character_unlocked_cores", unlockedCores)
@@ -206,6 +209,7 @@ export const useCharacterManagerStore = create<CharacterManagerState>((set, get)
         if (skillModules.length) await db.character_skill_modules.bulkDelete(skillModules.map((row) => row.id))
         if (skillRestrictions.length) await db.character_skill_restrictions.bulkDelete(skillRestrictions.map((row) => row.id))
         if (skills.length) await db.character_skills.bulkDelete(skillIds)
+        await db.character_perk_modules.where({ character_id: characterId }).delete()
         await db.character_modules.where({ character_id: characterId }).delete()
         await db.character_constellation_progress.where({ character_id: characterId }).delete()
         await db.character_unlocked_cores.where({ character_id: characterId }).delete()

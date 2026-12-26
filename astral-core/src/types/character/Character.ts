@@ -1,5 +1,6 @@
 import type { Alignable } from "../core/Alignment"
 import type { BaseContent } from "../core/Content"
+import type { Element } from "../core/Module"
 
 /** A private, user-owned character sheet rather than a catalog content entry. */
 export interface Character extends Omit<BaseContent, "contentType">, Alignable {
@@ -33,6 +34,10 @@ export interface CharacterSkill {
   base_skill_id: string
   name_override?: string
   notes?: string
+  /** Stable ordering within the character's Skills tab. */
+  sort_order?: number
+  /** SP charged to this character for this skill, including character-specific multipliers. */
+  sp_cost?: number
   created_at: string
 }
 
@@ -90,6 +95,8 @@ export interface CharacterJob {
   effect: string
   custom_effect: boolean
   reputation: number
+  /** Identifies a job automatically granted by an acquired perk. */
+  source_perk_id?: string | null
 }
 
 export interface CharacterPerk {
@@ -102,6 +109,19 @@ export interface CharacterPerk {
   astral_core_id?: string | null
   /** Levels permanently committed to this perk. Class-unlock rewards use 0. */
   level_cost?: number | null
+  /** The two elements selected for perks such as Vulnerabilidad elemental. */
+  selected_elements?: Element[] | null
+}
+
+/** A module assigned to a module-slot perk in a character's Self Core. */
+export interface CharacterPerkModule {
+  id: string
+  character_id: string
+  character_perk_id: string
+  module_id: string
+  /** Exact owned copy selected, preserving its source catalog color. */
+  character_module_id?: string | null
+  position: number
 }
 
 export interface CharacterUnlockedCore {

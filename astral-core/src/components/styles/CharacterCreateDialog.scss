@@ -1,0 +1,153 @@
+.character-dialog-backdrop {
+  position: fixed;
+  z-index: 1200;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: clamp(0.65rem, 2vw, 1.5rem);
+  overflow: auto;
+  background: rgba(3, 8, 15, 0.82);
+  backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(5px);
+}
+
+.character-create-dialog {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: min(680px, 96vw);
+  max-height: min(92dvh, 920px);
+  min-height: 0;
+  overflow: auto;
+  border: 1px solid #536c8b;
+  border-radius: 12px;
+  background: #151d2a;
+  box-shadow: 0 28px 90px rgba(0, 0, 0, 0.68), 0 0 0 1px rgba(139, 184, 255, 0.08);
+  color: #edf2f8;
+  overscroll-behavior: contain;
+}
+
+.character-create-dialog--core { width: min(1080px, 96vw); }
+
+.character-create-dialog-header {
+  position: sticky;
+  z-index: 4;
+  top: 0;
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1rem 1.25rem;
+  border-bottom: 1px solid #34475f;
+  background: #151d2a;
+}
+
+.character-create-dialog .character-section-eyebrow { color: #a5b1c1; }
+
+.character-create-dialog-header h2 {
+  margin: 0.2rem 0 0;
+  color: #f1f5fc;
+  font-size: 1.25rem;
+}
+
+.character-dialog-close {
+  display: grid;
+  flex: 0 0 34px;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  padding: 0;
+  border: 1px solid #52647b;
+  border-radius: 7px;
+  background: #26384e;
+  color: #edf2f8;
+  font: inherit;
+  font-size: 1.4rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.character-dialog-close:hover:not(:disabled) { border-color: #9fc4f8; background: #334b69; }
+.character-dialog-close:disabled { cursor: not-allowed; opacity: 0.5; }
+
+.character-create-dialog > form {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 0.9rem;
+  min-height: 0;
+  padding: 1rem 1.25rem 1.25rem;
+}
+
+.character-form-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  color: #dce7f5;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.character-form-field input {
+  width: 100%;
+  min-width: 0;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid #52647b;
+  border-radius: 6px;
+  outline: none;
+  background: #0e1621;
+  color: #edf2f8;
+  font: inherit;
+  font-weight: 400;
+}
+
+.character-form-field input:focus { border-color: #8bb8ff; box-shadow: 0 0 0 2px rgba(139, 184, 255, 0.16); }
+.character-create-dialog-error { margin: 0; padding: 0.6rem 0.7rem; border: 1px solid #8f4f5b; background: #351e29; color: #ffdce0; font-size: 0.78rem; }
+
+.character-create-dialog-actions {
+  position: sticky;
+  z-index: 4;
+  bottom: -1.25rem;
+  display: flex;
+  flex: 0 0 auto;
+  justify-content: flex-end;
+  gap: 0.55rem;
+  margin-top: 0.15rem;
+  padding: 0.75rem 0 0.25rem;
+  border-top: 1px solid rgba(74, 96, 124, 0.38);
+  background: #151d2a;
+}
+
+.character-create-dialog-actions .character-secondary-action { min-width: 84px; }
+.character-create-dialog-actions .character-create-button { min-width: 145px; }
+
+@media (max-width: 760px) {
+  .character-dialog-backdrop { align-items: stretch; padding: 0.5rem; }
+  .character-create-dialog,
+  .character-create-dialog--core { width: 100%; max-height: 100%; border-radius: 9px; }
+  .character-create-dialog-header { padding: 0.85rem; }
+  .character-create-dialog > form { padding: 0.85rem; }
+  .character-create-dialog-actions { bottom: -0.85rem; }
+}
+
+/* Starting-core rewards are split into their two configured reward groups. */
+.initial-core-reward-subsection {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin-top: 0.6rem;
+}
+.initial-core-reward-subsection > strong {
+  color: #dce9fa;
+  font-size: 0.72rem;
+  letter-spacing: 0.035em;
+}
+.initial-core-reward-perk {
+  padding: 0.25rem 0;
+}
+.initial-core-reward-perk small {
+  margin-left: auto;
+  color: #a9ddb6;
+  font-size: 0.65rem;
+}

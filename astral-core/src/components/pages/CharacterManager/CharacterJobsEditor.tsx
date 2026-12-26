@@ -2,6 +2,8 @@ import { useEffect, useState } from "react"
 import { fetchJobById, fetchJobs } from "../../../services/JobService"
 import type { Job } from "../../../types/Types"
 import { useCharacterStore } from "../../../manager/CharacterStore"
+import { getCharacterSlotStats } from "../../../manager/CharacterSlotStats"
+import "../../styles/CharacterJobsSlotCount.scss"
 import RichText from "../../ui/RichText"
 import { FormInput } from "../../ui/FormControls"
 import CharacterJobPickerModal from "./CharacterJobPickerModal"
@@ -59,6 +61,8 @@ export default function CharacterJobsEditor() {
 
   if (!data) return null
 
+  const slots = getCharacterSlotStats(data)
+
   const handleAddJob = () => {
     void addJob({
       character_id: data.character.id,
@@ -89,9 +93,14 @@ export default function CharacterJobsEditor() {
       <section className="character-stats-editor-section character-jobs-section">
         <header className="character-jobs-heading">
           <div><h3>Jobs</h3></div>
-          <button type="button" className="character-jobs-add-button" onClick={handleAddJob}>
-            <span aria-hidden="true">＋</span> Add job
-          </button>
+          <div className="character-jobs-heading-actions">
+            <span className="character-jobs-slot-count" aria-label={`${slots.jobsUsed} of ${slots.jobsAvailable} job slots used`}>
+              {slots.jobsUsed}/{slots.jobsAvailable} slots
+            </span>
+            <button type="button" className="character-jobs-add-button" onClick={handleAddJob}>
+              <span aria-hidden="true">＋</span> Add job
+            </button>
+          </div>
         </header>
 
         {data.jobs.length === 0 ? (
@@ -111,13 +120,15 @@ export default function CharacterJobsEditor() {
                           <strong>{displayTitle}</strong>
                           {selectedCatalogJob?.expert && <span className="character-job-expert-tag">Expert</span>}
                         </div>
-                        <button
+                        {job.source_perk_id ? (
+                          <span className="character-job-expert-tag">Granted by perk</span>
+                        ) : <button
                           type="button"
                           className="character-job-picker-trigger"
                           onClick={() => setJobPickerTargetId(job.id)}
                         >
                           {selectedCatalogJob || job.job_id ? "Change job" : "Select job"}
-                        </button>
+                        </button>}
                       </div>
 
                       {selectedCatalogJob?.description && (
@@ -155,15 +166,17 @@ export default function CharacterJobsEditor() {
                     />
                   </label>
 
-                  <button
-                    type="button"
-                    className="character-job-remove-button"
-                    aria-label={`Remove ${displayTitle}`}
-                    title="Remove job"
-                    onClick={() => { void removeJob(job.id) }}
-                  >
-                    ×
-                  </button>
+                  {!job.source_perk_id && (
+                    <button
+                      type="button"
+                      className="character-job-remove-button"
+                      aria-label={`Remove ${displayTitle}`}
+                      title="Remove job"
+                      onClick={() => { void removeJob(job.id) }}
+                    >
+                      ×
+                    </button>
+                  )}
                 </article>
               )
             })}

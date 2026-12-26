@@ -2,6 +2,8 @@ import { db } from "../Dexie"
 import { supabase } from "../Supabase"
 import type { Table } from "dexie"
 import type { LocalContent } from "../../types/Types"
+import { fetchPerksByIds } from "../../services/PerkService"
+import { fetchModulesByIds } from "../../services/ModuleService"
 
 /** Tables that belong directly to a character (have a `character_id` column) */
 const DIRECT_CHARACTER_TABLES = [
@@ -12,10 +14,12 @@ const DIRECT_CHARACTER_TABLES = [
   "character_constellation_progress",
   "character_unlocked_cores",
   "character_items",
-  "character_jobs",
   "character_perks",
+  "character_jobs",
   "character_archetypes",
   "stat_modifiers",
+  // Child records are synced after their character, perk, and module parents.
+  "character_perk_modules",
 ] as const
 
 const SKILL_SCOPED_TABLES = ["character_skill_modules", "character_skill_restrictions"] as const
@@ -39,7 +43,12 @@ export async function pushCharacterData(userId: string) {
   }
 
   const characters = await db.characters.where({ user_id: userId }).toArray()
-  const characterIds = characters.map((character) => character.id)
+  // Only push child rows after their owning character is confirmed on Supabase.
+  // This prevents a failed parent insert (for example, roster_order overflow)
+  // from producing a cascade of child-table RLS failures.
+  const readyCharacterIds = new Set(
+    characters.filter((character) => character.sync_status === "synced").map((character) => character.id),
+  )
   const pendingChars = await db.characters
     .where({ user_id: userId })
     .and((row) => row.sync_status === "pending" || row.sync_status === "error")
@@ -55,15 +64,17 @@ export async function pushCharacterData(userId: string) {
       })
       if (error) throw error
       await db.characters.update(character.id, { sync_status: "synced" })
+      readyCharacterIds.add(character.id)
     } catch (err) {
       console.error("Push failed (characters):", character.id, err)
       await db.characters.update(character.id, { sync_status: "error" })
     }
   }
 
+  const characterIds = [...readyCharacterIds]
   for (const tableName of DIRECT_CHARACTER_TABLES) {
     const table = (db as any)[tableName] as Table<LocalContent<any>>
-    const pendingRows = await table
+    const pendingRows = characterIds.length === 0 ? [] : await table
       .where("character_id")
       .anyOf(characterIds)
       .and((row) => row.sync_status === "pending" || row.sync_status === "error")
@@ -88,16 +99,89 @@ export async function pushCharacterData(userId: string) {
   await processSyncQueue()
 }
 
+async function ensureModuleDefinitionExists(moduleId: string): Promise<void> {
+  if (!moduleId) throw new Error("A character module has no module_id.")
+
+  const { data: remote, error: lookupError } = await supabase
+    .from("modules")
+    .select("id")
+    .eq("id", moduleId)
+    .maybeSingle()
+  if (lookupError) throw lookupError
+  if (remote) return
+
+  let localModule = await db.modules.get(moduleId)
+  if (!localModule) {
+    const resolved = await fetchModulesByIds([moduleId])
+    localModule = resolved.find((module) => module.id === moduleId) as any
+  }
+  if (!localModule) {
+    throw new Error(`The referenced module (${moduleId}) does not exist in the local cache or Supabase modules table. Check the Astral Core reward configuration.`)
+  }
+
+  const { sync_status, updated_at, contentType, ...cleanModule } = localModule as any
+  const { error: insertError } = await supabase.from("modules").upsert({
+    ...cleanModule,
+    content_type: contentType ?? "module",
+    updated_at: updated_at ?? new Date().toISOString(),
+  })
+  if (insertError) throw insertError
+}
+
+async function ensurePerkDefinitionExists(perkId: string): Promise<void> {
+  if (!perkId) throw new Error("A character perk has no perk_id.")
+
+  const { data: remote, error: lookupError } = await supabase
+    .from("perks")
+    .select("id")
+    .eq("id", perkId)
+    .maybeSingle()
+  if (lookupError) throw lookupError
+  if (remote) return
+
+  let localPerk = await db.perks.get(perkId)
+  if (!localPerk) {
+    const resolved = await fetchPerksByIds([perkId])
+    localPerk = resolved.find((perk) => perk.id === perkId) as any
+  }
+  if (!localPerk) {
+    throw new Error(`The referenced perk (${perkId}) does not exist in the local cache or Supabase perks table. Check the Astral Core unlock_perk_id configuration.`)
+  }
+
+  const { sync_status, updated_at, contentType, ...cleanPerk } = localPerk as any
+  const { error: insertError } = await supabase.from("perks").upsert({
+    ...cleanPerk,
+    content_type: contentType ?? "perk",
+    updated_at: updated_at ?? new Date().toISOString(),
+  })
+  if (insertError) throw insertError
+}
+
 async function pushRows(tableName: string, table: Table<LocalContent<any>>, rows: any[]) {
   for (const record of rows) {
     try {
+      // character_perks has a real FK to perks. Make sure its definition exists
+      // remotely before attempting the character-owned link.
+      if (tableName === "character_modules") {
+        await ensureModuleDefinitionExists(record.module_id)
+      }
+      if (tableName === "character_perks") {
+        await ensurePerkDefinitionExists(record.perk_id)
+      }
+      if (tableName === "character_perk_modules") {
+        const parentPerk = await db.character_perks.get(record.character_perk_id)
+        if (!parentPerk || parentPerk.sync_status !== "synced") {
+          throw new Error("The owning character perk has not synced yet; its module slots will be retried after the perk exists remotely.")
+        }
+      }
+
       const { sync_status, updated_at, ...cleanRecord } = record
       const { error } = await supabase.from(tableName).upsert(cleanRecord)
       if (error) throw error
       const localKey = record.id ?? record.character_id
       await table.update(localKey, { sync_status: "synced" })
     } catch (err) {
-      console.error("Push failed:", tableName, record.id, err)
+      console.error("Push failed:", tableName, record.id ?? record.character_id, err)
       const localKey = record.id ?? record.character_id
       await table.update(localKey, { sync_status: "error" })
     }

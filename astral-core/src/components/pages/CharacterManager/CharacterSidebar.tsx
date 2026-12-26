@@ -1,5 +1,6 @@
 import { useMemo, useState, type DragEvent, type FormEvent } from "react"
 import type { CharacterSidebarProps } from "../../../types/Types"
+import { useSession } from "../../../db/useSession"
 import { FormInput } from "../../ui/FormControls"
 
 const readDraggedCharacter = (event: DragEvent): string | null =>
@@ -11,7 +12,6 @@ export default function CharacterSidebar({
   activeGroupId,
   selectedCharacterId,
   open,
-  onClose,
   onSelect,
   onSelectGroup,
   onCreateGroup,
@@ -22,10 +22,17 @@ export default function CharacterSidebar({
   onMainMenu,
   canCreateCharacter,
 }: CharacterSidebarProps) {
+  const { session } = useSession()
   const [addingGroup, setAddingGroup] = useState(false)
   const [newGroupName, setNewGroupName] = useState("")
   const [groupError, setGroupError] = useState<string | null>(null)
   const [isDeletingCharacter, setIsDeletingCharacter] = useState(false)
+
+  const metadata = session?.user.user_metadata ?? {}
+  const metadataName = [metadata.display_name, metadata.full_name, metadata.username, metadata.name]
+    .find((value): value is string => typeof value === "string" && value.trim().length > 0)
+  const activeUserLabel = metadataName?.trim() ?? session?.user.email?.split("@")[0] ?? "Signed in"
+  const activeUserTitle = session?.user.email ?? activeUserLabel
 
   const visibleCharacters = useMemo(() => {
     if (activeGroupId === "all") return characters
@@ -86,15 +93,15 @@ export default function CharacterSidebar({
   }
 
   return (
-    <>
-      <button
-        type="button"
-        className={`character-sidebar-backdrop${open ? " is-open" : ""}`}
-        aria-label="Close character selector"
-        tabIndex={open ? 0 : -1}
-        onClick={onClose}
-      />
       <aside className={`character-sidebar${open ? " is-open" : ""}`} aria-hidden={!open}>
+        <div className="character-sidebar-topbar">
+          <button type="button" className="character-main-menu-button" onClick={onMainMenu}>← Main menu</button>
+          <div className="character-sidebar-active-user" title={activeUserTitle}>
+            <span>Active user</span>
+            <strong>{activeUserLabel}</strong>
+          </div>
+        </div>
+
         <div className="character-sidebar-header">
           <div><span className="character-sidebar-eyebrow">{ "" }</span><h2>Characters</h2></div>
         </div>
@@ -167,7 +174,7 @@ export default function CharacterSidebar({
               type="button"
               draggable
               className={`character-sidebar-item${selectedCharacterId === character.id ? " is-selected" : ""}`}
-              onClick={() => { onSelect(character.id); onClose() }}
+              onClick={() => onSelect(character.id)}
               onDragStart={(event) => {
                 event.dataTransfer.effectAllowed = "move"
                 event.dataTransfer.setData("text/plain", character.id)
@@ -198,9 +205,7 @@ export default function CharacterSidebar({
               {isDeletingCharacter ? "Deleting…" : `Delete ${selectedCharacter.name || "character"}`}
             </button>
           )}
-          <button type="button" className="character-main-menu-button" onClick={onMainMenu}>← Main menu</button>
         </div>
       </aside>
-    </>
   )
 }

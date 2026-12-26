@@ -2,6 +2,8 @@ import type { CharacterSection, CharacterSectionContentProps } from "../../../ty
 import CharacterSummary from "./CharacterSummary"
 import CharacterStatsEditor from "./CharacterStatsEditor"
 import CharacterLaboratory from "./CharacterLaboratory"
+import CharacterSelfCore from "./CharacterSelfCore"
+import CharacterSkills from "./CharacterSkills"
 import { useCharacterStore } from "../../../manager/CharacterStore"
 import { FormInput } from "../../ui/FormControls"
 
@@ -58,6 +60,23 @@ export default function CharacterSectionContent({ section, onPublishableChange }
     return (
       <section className="character-section-content character-section-content-laboratory">
         <CharacterLaboratory />
+      </section>
+    )
+  }
+
+  if (section === "skills") {
+    return (
+      <section className="character-section-content">
+        <CharacterSkills />
+      </section>
+    )
+  }
+
+  if (section === "self-core") {
+    return (
+      <section className="character-section-content">
+        <div className="character-section-heading"><div><span className="character-section-eyebrow">Character identity</span><h2>Self Core</h2></div></div>
+        <CharacterSelfCore />
       </section>
     )
   }

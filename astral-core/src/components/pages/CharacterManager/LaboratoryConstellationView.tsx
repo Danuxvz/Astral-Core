@@ -2,6 +2,9 @@ import { useEffect, useMemo, useState } from "react"
 import type { AstralCore, CharacterModule, Module, Perk, StatTreeNode, PrimaryStatTreeStat, LaboratoryConstellationViewProps, LaboratoryViewMode } from "../../../types/Types"
 import { getReachableStatTreeNodeIds, PRIMARY_STAT_TREE_STATS } from "../../../types/Types"
 import { usePerkStore } from "../../../db/store/PerkStore"
+import { useModuleStore } from "../../../db/store/ModuleStore"
+import { fetchModulesByIds } from "../../../services/ModuleService"
+import { fetchPerksByIds } from "../../../services/PerkService"
 import ModuleIcon from "../../ui/ModuleIcon"
 import RichText from "../../ui/RichText"
 import TierDots from "../../ui/TierDots"
@@ -14,7 +17,6 @@ import PerkDetail from "../Catalog/perks/PerkDetail"
 import ContentDetailModal from "../../ui/ContentDetailModal"
 import "../../styles/ConstellationTierDisclosure.scss"
 import "../../styles/ConstellationZoomDome.scss"
-
 
 const TIERS = [1, 2, 3, 4, 5] as const
 const MODULE_TYPE_ORDER: Record<string, number> = { effect: 0, range: 1, special: 2 }
@@ -106,13 +108,18 @@ export default function LaboratoryConstellationView({
   const classIsUnlocked = (core: AstralCore) =>
     core.id === initialAstralCoreId || ownedCoreIds.includes(core.id)
 
-  const availableStatUpgradeCount = totalLevels > levelsUsed
-    ? getReachableStatTreeNodeIds(
-        catalog.stat_tree,
-        [...ownedCoreIds, ...(initialAstralCoreId ? [initialAstralCoreId] : [])],
-        ownedStatNodeIds,
-      ).size
-    : 0
+  // Stat progression has its own allowance: one stat node for every level.
+  // These purchases are independent of the levels committed to perks.
+  const statProgressionsUsed = new Set(ownedStatNodeIds).size
+  const reachableStatNodes = getReachableStatTreeNodeIds(
+    catalog.stat_tree,
+    [...ownedCoreIds, ...(initialAstralCoreId ? [initialAstralCoreId] : [])],
+    ownedStatNodeIds,
+  )
+  const availableStatUpgradeCount = Math.min(
+    Math.max(0, totalLevels - statProgressionsUsed),
+    reachableStatNodes.size,
+  )
 
   const handleStatNodeClick = (node: StatTreeNode) => {
     if (node.stat === "stat" && !ownedStatNodeIds.includes(node.id)) {
@@ -131,6 +138,42 @@ export default function LaboratoryConstellationView({
   const openCoreWithPerks = (core: AstralCore) => {
     if (!perkLoaded) void loadPerks()
     setOpenCore(core)
+
+    // Reward definitions may be hidden from the active catalogue query, but
+    // their IDs are explicitly referenced by the Astral Core configuration.
+    void (async () => {
+      const moduleIds = core.unlock_rewards_config?.unlock_module_ids ?? []
+      const perkId = core.unlock_rewards_config?.unlock_perk_id
+      const [rewardModules, rewardPerks] = await Promise.all([
+        fetchModulesByIds(moduleIds),
+        perkId ? fetchPerksByIds([perkId]) : Promise.resolve([]),
+      ])
+
+      if (rewardModules.length) {
+        const moduleState = useModuleStore.getState()
+        const byId = { ...moduleState.byId }
+        for (const module of rewardModules) byId[module.id] = module
+        useModuleStore.setState({ modules: Object.values(byId), byId, loaded: true })
+      }
+
+      if (rewardPerks.length) {
+        const perkState = usePerkStore.getState()
+        const perks = [...perkState.perks]
+        const byId = { ...perkState.byId }
+        const byCore = { ...perkState.byCore }
+        for (const perk of rewardPerks) {
+          byId[perk.id] = perk
+          if (!perks.some((entry) => entry.id === perk.id)) perks.push(perk)
+          if (perk.astral_core_id) {
+            const corePerks = byCore[perk.astral_core_id] ?? []
+            if (!corePerks.some((entry) => entry.id === perk.id)) {
+              byCore[perk.astral_core_id] = [...corePerks, perk]
+            }
+          }
+        }
+        usePerkStore.setState({ perks, byId, byCore, loaded: true })
+      }
+    })().catch((error) => console.warn("Could not load one or more Astral Core unlock reward definitions", error))
   }
 
   const renderModule = (module: Module) => {
@@ -202,7 +245,7 @@ export default function LaboratoryConstellationView({
           style={{ "--stat-tree-notice-color": color } as React.CSSProperties}
           role="status"
         >
-          <strong>{availableStatUpgradeCount}</strong> stat upgrade{availableStatUpgradeCount === 1 ? "" : "s"} available
+          <strong>{availableStatUpgradeCount}</strong> stat progression{availableStatUpgradeCount === 1 ? "" : "s"} available
         </div>
       )}
 
@@ -224,7 +267,7 @@ export default function LaboratoryConstellationView({
             <h1 style={{ color }}>{catalog.name}</h1>
             {catalog.description && <p className="cv-subtitle"><RichText text={catalog.description} /></p>}
             <span className="laboratory-constellation-alignment">
-              Alignment {catalog.alignment_position ?? "—"} · Levels {levelsUsed}/{totalLevels}
+              Alignment {catalog.alignment_position ?? "—"} · Perk levels {levelsUsed}/{totalLevels} · Stat progressions {statProgressionsUsed}/{totalLevels}
             </span>
           </div>
           {!isCentral && <button type="button" className="cv-arrow cv-arrow--right" onClick={onNext} aria-label="Next constellation"><ArrowIcon direction="right" /></button>}
@@ -271,7 +314,8 @@ export default function LaboratoryConstellationView({
               unlockedCoreIds={ownedCoreIds}
               ownedNodeIds={ownedStatNodeIds}
               ownedStatByNodeId={ownedStatByNodeId}
-              levelsUsed={levelsUsed}
+              // The StatTreeView allowance is progression count, not perk levels used.
+              levelsUsed={statProgressionsUsed}
               totalLevels={totalLevels}
               busyNodeId={busyStatNodeId}
               onNodeClick={handleStatNodeClick}
@@ -330,7 +374,7 @@ export default function LaboratoryConstellationView({
           <section className="stat-tree-choice-dialog" role="dialog" aria-modal="true" aria-labelledby="stat-tree-choice-title" onClick={(event) => event.stopPropagation()}>
             <span className="stat-tree-choice-kicker">STAT UPGRADE</span>
             <h2 id="stat-tree-choice-title">Choose a primary stat</h2>
-            <p>This star grants +{pendingStatNode.value} to one of your five primary stats. Choose which stat receives the increase.</p>
+            <p>This progression grants +{pendingStatNode.value} to one of your five primary stats. Choose which stat receives the increase.</p>
             <div className="stat-tree-choice-options">
               {PRIMARY_STAT_TREE_STATS.map((stat) => (
                 <button key={stat} type="button" onClick={() => choosePrimaryStat(stat)}>

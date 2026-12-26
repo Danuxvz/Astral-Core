@@ -8,19 +8,26 @@ import type {
   PrimaryStatTreeStat,
 } from "../types/Types"
 import { markDirty } from "../manager/syncHelper"
-import { statTreeRootId, getReachableStatTreeNodeIds, areOwnedStatNodesConnected, PRIMARY_STAT_TREE_STATS } from "../types/Types"
+import {
+  statTreeRootId,
+  getReachableStatTreeNodeIds,
+  areOwnedStatNodesConnected,
+  PRIMARY_STAT_TREE_STATS,
+} from "../types/Types"
+
+const STAT_PROGRESSION_SOURCE = "stat_progression" as const
 
 export function getPurchasedStatTreeNodeIds(modifiers: StatModifier[]): Set<string> {
   return new Set(
     modifiers
-      .filter((modifier) => modifier.source_type === "stat_tree")
+      .filter((modifier) => modifier.source_type === STAT_PROGRESSION_SOURCE)
       .map((modifier) => modifier.source_id),
   )
 }
 
 /**
- * Root rewards are free permanent stat modifiers. The stable source ID makes
- * reconciliation idempotent and lets later Studio edits update the reward.
+ * Root rewards are free permanent stat modifiers. Their source identifiers are
+ * stable descriptive keys, so stat_modifiers.source_id must be stored as text.
  */
 function rootRewardSourceId(coreId: string, stat: string, occurrence: number): string {
   return `root:${coreId}:${stat}:${occurrence}`
@@ -85,7 +92,13 @@ export async function ensureCharacterStatTreeRootRewards(characterId: string): P
         const current = existingBySource.get(sourceId)
         if (current) {
           if (current.stat !== reward.stat || Number(current.value) !== reward.value || current.type !== "flat" || current.catalog_id !== reward.catalog_id) {
-            await db.stat_modifiers.put(markDirty({ ...current, stat: reward.stat, value: reward.value, catalog_id: reward.catalog_id, type: "flat" }))
+            await db.stat_modifiers.put(markDirty({
+              ...current,
+              stat: reward.stat,
+              value: reward.value,
+              catalog_id: reward.catalog_id,
+              type: "flat",
+            }))
           }
           continue
         }
@@ -105,7 +118,11 @@ export async function ensureCharacterStatTreeRootRewards(characterId: string): P
   )
 }
 
-/** Purchases a star for one constellation level if it touches the unlocked graph. */
+/**
+ * Purchases one stat progression from the character's separate stat allowance.
+ * The allowance equals the constellation's level count (CG invested / 3),
+ * but these progressions do not consume the levels reserved for perks.
+ */
 export async function purchaseCharacterStatTreeNode(input: {
   characterId: string
   catalogId: string
@@ -115,17 +132,14 @@ export async function purchaseCharacterStatTreeNode(input: {
   const { characterId, catalogId, nodeId, selectedStat } = input
   return db.transaction(
     "rw",
-    [db.characters, db.character_constellation_progress, db.character_unlocked_cores, db.character_perks, db.perks, db.astral_cores, db.catalogs, db.stat_modifiers, db.sync_queue],
+    [db.characters, db.character_constellation_progress, db.character_unlocked_cores, db.catalogs, db.stat_modifiers, db.sync_queue],
     async () => {
-      const [character, catalog, progress, unlockedRows, statModifiers, characterPerks, perks, cores] = await Promise.all([
+      const [character, catalog, progress, unlockedRows, statModifiers] = await Promise.all([
         db.characters.get(characterId),
         db.catalogs.get(catalogId),
         db.character_constellation_progress.where("[character_id+catalog_id]").equals([characterId, catalogId]).first(),
         db.character_unlocked_cores.where({ character_id: characterId }).toArray(),
         db.stat_modifiers.where({ character_id: characterId }).toArray(),
-        db.character_perks.where({ character_id: characterId }).toArray(),
-        db.perks.toArray(),
-        db.astral_cores.toArray(),
       ])
       if (!character || !catalog) throw new Error("Character or constellation data is unavailable.")
       const node = catalog.stat_tree?.nodes?.find((entry) => entry.id === nodeId)
@@ -136,7 +150,8 @@ export async function purchaseCharacterStatTreeNode(input: {
         ...unlockedRows.map((entry) => entry.astral_core_id),
       ])
       const existing = statModifiers.find((modifier) =>
-        modifier.source_type === "stat_tree" && modifier.source_id === nodeId &&
+        modifier.source_type === STAT_PROGRESSION_SOURCE &&
+        modifier.source_id === nodeId &&
         (modifier.catalog_id === catalogId || !modifier.catalog_id),
       )
 
@@ -153,28 +168,17 @@ export async function purchaseCharacterStatTreeNode(input: {
       }
 
       const nodesInCatalog = new Set((catalog.stat_tree?.nodes ?? []).map((entry) => entry.id))
-      const perksById = new Map(perks.map((perk) => [perk.id, perk]))
-      const coresById = new Map((cores as AstralCore[]).map((core) => [core.id, core]))
-      const levelsFromPerks = (characterPerks as any[]).reduce((sum, owned) => {
-        const perk = perksById.get(owned.perk_id)
-        const coreId = owned.astral_core_id ?? perk?.astral_core_id ?? null
-        const core = coreId ? coresById.get(coreId) : undefined
-        const belongs = owned.catalog_id ? owned.catalog_id === catalogId : core?.catalog_id === catalogId
-        return belongs ? sum + Math.max(0, Number(owned.level_cost ?? perk?.tier ?? 0) || 0) : sum
-      }, 0)
-      const levelsFromNodes = statModifiers.filter((modifier) =>
-        modifier.source_type === "stat_tree" &&
+      const ownedProgressions = statModifiers.filter((modifier) =>
+        modifier.source_type === STAT_PROGRESSION_SOURCE &&
         (modifier.catalog_id === catalogId || nodesInCatalog.has(modifier.source_id)),
-      ).length
-      const levelsUsed = levelsFromPerks + levelsFromNodes
-      const totalLevels = Math.floor(Number(progress?.cg_invested ?? 0) / 3)
+      )
+      const progressionsUsed = ownedProgressions.length
+      const statProgressionLimit = Math.floor(Number(progress?.cg_invested ?? 0) / 3)
 
-      // Clicking an owned star deselects it and releases its one committed level.
+      // Clicking an owned star removes its progression, without refunding or spending perk levels.
       if (existing) {
-        const remainingOwned = statModifiers
-          .filter((modifier) => modifier.source_type === "stat_tree" &&
-            (modifier.catalog_id === catalogId || nodesInCatalog.has(modifier.source_id)) &&
-            modifier.id !== existing.id)
+        const remainingOwned = ownedProgressions
+          .filter((modifier) => modifier.id !== existing.id)
           .map((modifier) => modifier.source_id)
         if (!areOwnedStatNodesConnected(catalog.stat_tree, unlockedCoreIds, remainingOwned)) {
           throw new Error("Remove the connected stat upgrades first. This star is still a path to another purchased upgrade.")
@@ -191,13 +195,13 @@ export async function purchaseCharacterStatTreeNode(input: {
           node,
           effectiveStat,
           owned: false,
-          levelsUsed: Math.max(0, levelsUsed - 1),
-          totalLevels,
-          levelCost: 1,
+          levelsUsed: Math.max(0, progressionsUsed - 1),
+          totalLevels: statProgressionLimit,
+          levelCost: 0,
         }
       }
 
-      const ownedNodeIds = new Set(getPurchasedStatTreeNodeIds(statModifiers))
+      const ownedNodeIds = new Set(ownedProgressions.map((modifier) => modifier.source_id))
       const reachableNodeIds = getReachableStatTreeNodeIds(
         catalog.stat_tree,
         unlockedCoreIds,
@@ -206,14 +210,14 @@ export async function purchaseCharacterStatTreeNode(input: {
       if (!reachableNodeIds.has(nodeId)) {
         throw new Error("Unlock a connected stat first to reach this star.")
       }
-      if (levelsUsed + 1 > totalLevels) {
-        throw new Error(`Not enough levels. This star requires 1 level; ${Math.max(0, totalLevels - levelsUsed)} remain (${levelsUsed}/${totalLevels} used).`)
+      if (progressionsUsed + 1 > statProgressionLimit) {
+        throw new Error(`You have used all ${statProgressionLimit} stat progressions available in this constellation. Invest more CG to gain another progression slot.`)
       }
 
       const modifier: LocalContent<StatModifier> = markDirty({
         id: crypto.randomUUID(),
         character_id: characterId,
-        source_type: "stat_tree",
+        source_type: STAT_PROGRESSION_SOURCE,
         source_id: node.id,
         catalog_id: catalogId,
         stat: effectiveStat,
@@ -221,7 +225,14 @@ export async function purchaseCharacterStatTreeNode(input: {
         type: "flat",
       })
       await db.stat_modifiers.add(modifier)
-      return { node, effectiveStat, owned: true, levelsUsed: levelsUsed + 1, totalLevels, levelCost: 1 }
+      return {
+        node,
+        effectiveStat,
+        owned: true,
+        levelsUsed: progressionsUsed + 1,
+        totalLevels: statProgressionLimit,
+        levelCost: 0,
+      }
     },
   )
 }

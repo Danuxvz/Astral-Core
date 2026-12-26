@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react"
 import { useTagStore } from "../../db/store/TagStore"
+import type { Module } from "../../types/Types"
 import { TagPickerModal, TagEditModal } from "./RichTextModals"
+import ModulePickerModal from "./ModulePickerModal"
 import "../styles/RichTextEditor.scss"
 
 export interface RichTextEditorProps {
@@ -10,6 +12,8 @@ export interface RichTextEditorProps {
   minHeight?: number
   disabled?: boolean
   className?: string
+  /** Optional restriction to specific modules; omitted to allow the full catalog. */
+  availableModules?: Module[]
 }
 
 /* ============================================================
@@ -44,6 +48,7 @@ function tokenDisplay(
 ): string {
   const parsed = parseToken(token)
   if (!parsed) return token
+  if (parsed.slug === "module") return parsed.label || "Module"
   const tag = tagsBySlug[parsed.slug]
   const name = parsed.label || tag?.name || parsed.slug
   return parsed.value ? `${name} ${parsed.value}` : name
@@ -90,7 +95,8 @@ function createTokenSpan(
   const span = document.createElement("span")
   span.dataset.token = token
   span.contentEditable = "false"
-  span.className = "rte-token"
+  const parsed = parseToken(token)
+  span.className = parsed?.slug === "module" ? "rte-token rte-module-token" : "rte-token"
   span.textContent = tokenDisplay(token, tagsBySlug)
   return span
 }
@@ -105,7 +111,7 @@ function deserializeInto(
   let i = 0
 
   while (i < text.length) {
-    // Tag
+    // Tag or module token
     if (text[i] === "[" && text[i + 1] === "[") {
       const m = text.slice(i).match(TOKEN_RE)
       if (m) {
@@ -169,12 +175,14 @@ export default function RichTextEditor({
   minHeight = 100,
   disabled = false,
   className = "",
+  availableModules,
 }: RichTextEditorProps) {
   const editorRef = useRef<HTMLDivElement>(null)
   const lastSerializedRef = useRef(value)
   const savedRangeRef = useRef<Range | null>(null)
 
   const [showPicker, setShowPicker] = useState(false)
+  const [showModulePicker, setShowModulePicker] = useState(false)
   const [editingTokenEl, setEditingTokenEl] = useState<HTMLElement | null>(null)
 
   const tagsBySlug = useTagStore((s) => s.tagsBySlug)
@@ -304,10 +312,22 @@ export default function RichTextEditor({
     setShowPicker(true)
   }
 
+  function handleOpenModulePicker(e: React.MouseEvent) {
+    e.preventDefault()
+    saveSelection()
+    setShowModulePicker(true)
+  }
+
+  function handleModulePicked(module: Module) {
+    setShowModulePicker(false)
+    insertTokenAtCursor(buildToken("module", module.id, module.name))
+  }
+
   function handleEditorMouseDown(e: React.MouseEvent) {
     const target = e.target as HTMLElement
     const tokenEl = target.closest("[data-token]") as HTMLElement | null
     if (tokenEl) {
+      if (parseToken(tokenEl.dataset.token || "")?.slug === "module") return
       e.preventDefault()
       e.stopPropagation()
       setEditingTokenEl(tokenEl)
@@ -377,6 +397,16 @@ export default function RichTextEditor({
         >
           + tag
         </button>
+        <button
+          type="button"
+          className="rte-toolbar-btn rte-toolbar-btn--module"
+          style={{ color: "#8ac6b8" }}
+          onClick={handleOpenModulePicker}
+          title="Insert module"
+          disabled={disabled}
+        >
+          + module
+        </button>
       </div>
 
       <div
@@ -396,6 +426,14 @@ export default function RichTextEditor({
         <TagPickerModal
           onPick={handleTagPicked}
           onClose={() => setShowPicker(false)}
+        />
+      )}
+
+      {showModulePicker && (
+        <ModulePickerModal
+          availableModules={availableModules}
+          onPick={handleModulePicked}
+          onClose={() => setShowModulePicker(false)}
         />
       )}
 

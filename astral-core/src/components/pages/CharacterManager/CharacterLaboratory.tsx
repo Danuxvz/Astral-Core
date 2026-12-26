@@ -4,8 +4,9 @@ import { useCatalogStore } from "../../../db/store/CatalogStore"
 import { useModuleStore } from "../../../db/store/ModuleStore"
 import { usePerkStore } from "../../../db/store/PerkStore"
 import { useCharacterStore } from "../../../manager/CharacterStore"
-import { assignInitialAstralCoreToCharacter } from "../../../manager/initialAstralCore"
+import { assignInitialAstralCoreToCharacter, ensureCharacterInitialAstralCoreRewards } from "../../../manager/initialAstralCore"
 import { ensureCharacterStatTreeRootRewards, purchaseCharacterStatTreeNode } from "../../../services/CharacterStatTreeService"
+import { fetchPerksByIds } from "../../../services/PerkService"
 import {
   calculateCatalogItemPrice,
   type CatalogPricingModifier,
@@ -25,6 +26,7 @@ import InitialAstralCoreSelector from "./InitialAstralCoreSelector"
 import LaboratoryConstellationView from "./LaboratoryConstellationView"
 import "../../styles/CharacterLaboratory.scss"
 import "../../styles/ConstellationsCatalog.scss"
+import "../../styles/CharacterLabProgression.scss"
 
 const NO_PRICING_MODIFIERS: CatalogPricingModifier[] = []
 
@@ -112,16 +114,18 @@ export default function CharacterLaboratory() {
     if (!characterId || !catalogLoaded) return
 
     let cancelled = false
-    // A newly selected character starts at the wheel. Updates made inside the
-    // Lab keep the same character/alignment identifiers and therefore stay put.
     setSelectedCatalogId(null)
     setError(null)
     setNotice(null)
     void (async () => {
       try {
+        const startingRewards = await ensureCharacterInitialAstralCoreRewards(characterId)
+        if (startingRewards.modulesAdded > 0 || startingRewards.perksAdded > 0) {
+          await loadCharacter(characterId)
+        }
         await ensureCharacterStatTreeRootRewards(characterId)
         if (character?.user_id) {
-          void runSync(character.user_id).catch((syncError) => console.warn("Stat tree root rewards will sync later", syncError))
+          void runSync(character.user_id).catch((syncError) => console.warn("Character progression rewards will sync later", syncError))
         }
         const [rows, snapshot] = await Promise.all([
           fetchCharacterConstellationProgress(characterId),
@@ -132,23 +136,29 @@ export default function CharacterLaboratory() {
         setUnlockedCoreIds(snapshot.unlockedCores.map((entry) => entry.astral_core_id))
         const current = useCharacterStore.getState().data
         if (current?.character.id === characterId) {
-          useCharacterStore.setState({ data: { ...current, statModifiers: snapshot.statModifiers } })
+          useCharacterStore.setState({
+            data: {
+              ...current,
+              modules: snapshot.modules,
+              perks: snapshot.perks,
+              statModifiers: snapshot.statModifiers,
+            },
+          })
         }
       } catch (loadError) {
         console.error("Failed to load constellation progression", loadError)
+        if (!cancelled) setError(loadError instanceof Error ? loadError.message : "Could not load character progression.")
       }
     })()
 
     return () => { cancelled = true }
-  }, [characterId, character?.alignment_catalog_id, character?.user_id, catalogLoaded])
+  }, [characterId, character?.alignment_catalog_id, character?.user_id, catalogLoaded, loadCharacter])
 
   const cg = Number(data?.secondaryStats.cg ?? 0)
   const sp = Number(data?.secondaryStats.sp ?? 0)
   const initialCatalogId = character?.alignment_catalog_id ?? null
   const selectedCatalog = catalogs.find((catalog) => catalog.id === selectedCatalogId) ?? null
 
-  // Ownership is deliberately scoped to the catalog. The same Module row can
-  // appear in more than one catalog, but learning one copy does not grant all.
   const ownedModulesById = useMemo(() => {
     const byCatalogAndId: Record<string, CharacterModule> = {}
     for (const entry of data?.modules ?? []) {
@@ -163,6 +173,7 @@ export default function CharacterLaboratory() {
     const map: Record<string, { used: number; total: number; invested: number }> = {}
     for (const catalog of catalogs) {
       const invested = progress.find((entry) => entry.catalog_id === catalog.id)?.cg_invested ?? 0
+      // Perk levels are a separate budget. Stat progressions never fill this allowance.
       const used = calculateCatalogLevelsUsed({
         catalogId: catalog.id,
         characterPerks: data?.perks ?? [],
@@ -171,16 +182,10 @@ export default function CharacterLaboratory() {
         statModifiers: data?.statModifiers ?? [],
         statTree: catalog.stat_tree,
       })
-      map[catalog.id] = {
-        used,
-        total: Math.floor(invested / 3),
-        invested,
-      }
+      map[catalog.id] = { used, total: Math.floor(invested / 3), invested }
     }
     return map
   }, [catalogs, progress, data?.perks, data?.statModifiers, perks, astralCores])
-
-
 
   const pricingModifiers = NO_PRICING_MODIFIERS
   const getModulePrice = useCallback((module: Module, catalog: Catalog) => {
@@ -231,7 +236,7 @@ export default function CharacterLaboratory() {
       await refreshCharacterLaboratoryData(characterId)
       setSelectedCatalogId(null)
       await refreshProgress()
-      await syncCharacter("Starting Astral Core assigned.")
+      void syncCharacter("Starting Astral Core assigned.")
     } catch (assignError) {
       setError(assignError instanceof Error ? assignError.message : "Could not assign the starting Astral Core.")
     }
@@ -259,7 +264,7 @@ export default function CharacterLaboratory() {
         await refreshCharacterLaboratoryData(character.id)
         await refreshProgress()
         setNotice(`${module.name} removed from this catalog. ${cancellation.refunded} CG refunded.`)
-        await syncCharacter(`${module.name} purchase cancelled.`)
+        void syncCharacter(`${module.name} purchase cancelled.`)
       } else {
         const cost = getModulePrice(module, catalog)
         if (cost === null) throw new Error("The module price could not be calculated.")
@@ -274,7 +279,7 @@ export default function CharacterLaboratory() {
         await refreshCharacterLaboratoryData(character.id)
         await refreshProgress()
         setNotice(`${module.name} added to this catalog for ${purchase.cost} CG.`)
-        await syncCharacter(`${module.name} purchased.`)
+        void syncCharacter(`${module.name} purchased.`)
       }
     } catch (toggleError) {
       setError(toggleError instanceof Error ? toggleError.message : "The module could not be updated.")
@@ -289,6 +294,13 @@ export default function CharacterLaboratory() {
     setError(null)
     setNotice(null)
     try {
+      // Resolve the configured reward definition before creating its character_perks FK.
+      if (core.unlock_rewards_config?.unlock_perk_id) {
+        const perkRows = await fetchPerksByIds([core.unlock_rewards_config.unlock_perk_id])
+        if (!perkRows.some((perk) => perk.id === core.unlock_rewards_config?.unlock_perk_id)) {
+          throw new Error("This class references an unlock perk that is missing from the Perks catalog. Fix its reward configuration before unlocking the class.")
+        }
+      }
       const result = await purchaseCharacterCoreClass({
         characterId: character.id,
         coreId: core.id,
@@ -303,7 +315,7 @@ export default function CharacterLaboratory() {
         result.perkGranted ? "1 perk" : "",
       ].filter(Boolean)
       setNotice(`${core.name} unlocked for ${result.cost} CG.${rewards.length ? ` Rewards added: ${rewards.join(", ")}.` : ""}`)
-      await syncCharacter(`${core.name} class unlocked.`)
+      void syncCharacter(`${core.name} class unlocked.`)
     } catch (unlockError) {
       setError(unlockError instanceof Error ? unlockError.message : "The class could not be unlocked.")
     } finally {
@@ -327,7 +339,7 @@ export default function CharacterLaboratory() {
       setNotice(result.earned
         ? `${perk.name} earned. Levels ${result.levelsUsed}/${result.totalLevels} are now committed.`
         : `${perk.name} removed. ${result.levelCost} levels released (${result.levelsUsed}/${result.totalLevels} used).`)
-      await syncCharacter(result.earned ? `${perk.name} earned.` : `${perk.name} removed.`)
+      void syncCharacter(result.earned ? `${perk.name} earned.` : `${perk.name} removed.`)
     } catch (purchaseError) {
       setError(purchaseError instanceof Error ? purchaseError.message : "The perk or restriction could not be earned.")
     } finally {
@@ -349,9 +361,9 @@ export default function CharacterLaboratory() {
       })
       await refreshCharacterLaboratoryData(character.id)
       setNotice(result.owned
-        ? `${result.effectiveStat.toUpperCase()} ${node.value > 0 ? `+${node.value}` : node.value} unlocked. Levels ${result.levelsUsed}/${result.totalLevels} are now committed.`
-        : `${result.effectiveStat.toUpperCase()} upgrade removed. One level released (${result.levelsUsed}/${result.totalLevels} used).`)
-      await syncCharacter(result.owned
+        ? `${result.effectiveStat.toUpperCase()} ${node.value > 0 ? `+${node.value}` : node.value} unlocked. Stat progressions ${result.levelsUsed}/${result.totalLevels}.`
+        : `${result.effectiveStat.toUpperCase()} progression removed. ${result.levelsUsed}/${result.totalLevels} stat progressions remain in use.`)
+      void syncCharacter(result.owned
         ? `${node.stat.toUpperCase()} stat star unlocked.`
         : `${node.stat.toUpperCase()} stat star removed.`)
     } catch (purchaseError) {
@@ -361,12 +373,18 @@ export default function CharacterLaboratory() {
     }
   }
 
-  const ownedStatNodeIds = useMemo(() => (data?.statModifiers ?? [])
-    .filter((modifier) => modifier.source_type === "stat_tree")
-    .map((modifier) => modifier.source_id), [data?.statModifiers])
+  const ownedStatNodeIds = useMemo(() => {
+    const catalog = catalogs.find((entry) => entry.id === selectedCatalogId)
+    if (!catalog) return []
+    const nodeIds = new Set((catalog.stat_tree?.nodes ?? []).map((node) => node.id))
+    return (data?.statModifiers ?? [])
+      .filter((modifier) => modifier.source_type === "stat_progression" &&
+        (modifier.catalog_id === selectedCatalogId || nodeIds.has(modifier.source_id)))
+      .map((modifier) => modifier.source_id)
+  }, [data?.statModifiers, catalogs, selectedCatalogId])
   const ownedStatByNodeId = useMemo(() => Object.fromEntries((data?.statModifiers ?? [])
-    .filter((modifier) => modifier.source_type === "stat_tree")
-    .map((modifier) => [modifier.source_id, modifier.stat] as const)), [data?.statModifiers])
+    .filter((modifier) => modifier.source_type === "stat_progression" && ownedStatNodeIds.includes(modifier.source_id))
+    .map((modifier) => [modifier.source_id, modifier.stat] as const)), [data?.statModifiers, ownedStatNodeIds])
 
   const ringCatalogs = useMemo(() => catalogs
     .filter((catalog) => !catalog.is_central)
@@ -409,21 +427,18 @@ export default function CharacterLaboratory() {
           <div><span className="character-section-eyebrow">Character progression</span><h2>Laboratory</h2></div>
           <div className="laboratory-currencies"><span>CG <strong>{cg}</strong></span><span>SP <strong>{sp}</strong></span></div>
         </header>
-        <p className="laboratory-intro">Choose an initial Astral Core to establish the character's alignment and receive its starting modules.</p>
+        <p className="laboratory-intro">Choose an initial Astral Core to establish the character's alignment and receive its creation and unlock rewards.</p>
         <InitialAstralCoreSelector value={character?.initial_astral_core_id ?? null} onChange={handleInitialCoreSelect} />
         {error && <p className="laboratory-message is-error" role="alert">{error}</p>}
       </div>
     )
   }
 
-  // A catalog becomes fully colored as soon as the character unlocks any
-  // Astral Core class belonging to it. The initial catalog is always active.
   const unlockedCatalogIds = new Set(
     astralCores
       .filter((core) => core.catalog_id && unlockedCoreIds.includes(core.id))
       .map((core) => core.catalog_id as string),
   )
-  // A paid module purchase also activates its catalog slice on the wheel.
   for (const module of data.modules ?? []) {
     if (!isPurchasedModule(module)) continue
     const catalogId = moduleCatalogId(module)
@@ -444,7 +459,6 @@ export default function CharacterLaboratory() {
         </div>
         <div className="laboratory-header-status">
           <div className="laboratory-currencies"><span>CG <strong>{cg}</strong></span><span>SP <strong>{sp}</strong></span></div>
-
         </div>
       </header>
 

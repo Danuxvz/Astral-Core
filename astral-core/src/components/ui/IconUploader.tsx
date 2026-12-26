@@ -10,46 +10,68 @@ interface IconUploaderProps {
   size?: number
 }
 
-const MAX_FILE_SIZE = 200 * 1024  // 200 KB
-const MAX_DIMENSION = 128  // px
+const MAX_SOURCE_FILE_SIZE = 12 * 1024 * 1024
+const MAX_OUTPUT_BYTES = 180 * 1024
+const OUTPUT_DIMENSIONS = [192, 176, 160, 144]
+const WEBP_QUALITIES = [0.84, 0.8, 0.76, 0.72]
+
+function dataUrlBytes(dataUrl: string): number {
+  const base64 = dataUrl.slice(dataUrl.indexOf(",") + 1)
+  return Math.floor(base64.length * 3 / 4)
+}
+
+function loadImage(file: File): Promise<{ image: HTMLImageElement; objectUrl: string }> {
+  return new Promise((resolve, reject) => {
+    const objectUrl = URL.createObjectURL(file)
+    const image = new Image()
+    image.onload = () => resolve({ image, objectUrl })
+    image.onerror = () => {
+      URL.revokeObjectURL(objectUrl)
+      reject(new Error("No se pudo abrir la imagen seleccionada."))
+    }
+    image.src = objectUrl
+  })
+}
 
 async function processFile(file: File): Promise<string> {
   if (!file.type.startsWith("image/")) {
-    throw new Error("Debe ser una imagen")
+    throw new Error("Selecciona un archivo de imagen válido.")
   }
-  if (file.size > MAX_FILE_SIZE) {
-    throw new Error(
-      `Imagen demasiado grande (máx ${MAX_FILE_SIZE / 1024} KB)`
-    )
+  if (file.size > MAX_SOURCE_FILE_SIZE) {
+    throw new Error("La imagen original supera los 12 MB. Elige una imagen más pequeña.")
   }
 
-  return new Promise((resolve, reject) => {
-    const img = new Image()
-    img.onload = () => {
-      const canvas = document.createElement("canvas")
-      canvas.width = MAX_DIMENSION
-      canvas.height = MAX_DIMENSION
-      const ctx = canvas.getContext("2d")
-      if (!ctx) {
-        reject(new Error("no 2d ctx"))
-        return
+  const { image, objectUrl } = await loadImage(file)
+  try {
+    const canvas = document.createElement("canvas")
+    const context = canvas.getContext("2d")
+    if (!context) throw new Error("No se pudo procesar la imagen en este navegador.")
+
+    let smallestCandidate: string | null = null
+    for (const dimension of OUTPUT_DIMENSIONS) {
+      const scale = Math.min(dimension / image.naturalWidth, dimension / image.naturalHeight, 1)
+      const width = Math.max(1, Math.round(image.naturalWidth * scale))
+      const height = Math.max(1, Math.round(image.naturalHeight * scale))
+      canvas.width = width
+      canvas.height = height
+      context.clearRect(0, 0, width, height)
+      context.drawImage(image, 0, 0, width, height)
+
+      for (const quality of WEBP_QUALITIES) {
+        const webp = canvas.toDataURL("image/webp", quality)
+        // Some browsers silently return PNG when WebP encoding is unavailable.
+        const candidate = webp.startsWith("data:image/webp") ? webp : canvas.toDataURL("image/png")
+        smallestCandidate = candidate
+        if (dataUrlBytes(candidate) <= MAX_OUTPUT_BYTES) return candidate
+        if (!candidate.startsWith("data:image/webp")) break
       }
-
-      const scale = Math.min(
-        MAX_DIMENSION / img.width,
-        MAX_DIMENSION / img.height
-      )
-      const w = Math.round(img.width * scale)
-      const h = Math.round(img.height * scale)
-      const x = Math.round((MAX_DIMENSION - w) / 2)
-      const y = Math.round((MAX_DIMENSION - h) / 2)
-
-      ctx.drawImage(img, x, y, w, h)
-      resolve(canvas.toDataURL("image/png"))
     }
-    img.onerror = () => reject(new Error("No se pudo cargar la imagen"))
-    img.src = URL.createObjectURL(file)
-  })
+
+    if (smallestCandidate && dataUrlBytes(smallestCandidate) <= MAX_OUTPUT_BYTES) return smallestCandidate
+    throw new Error("La imagen sigue siendo demasiado pesada después de comprimirla. Prueba con otra imagen más simple.")
+  } finally {
+    URL.revokeObjectURL(objectUrl)
+  }
 }
 
 export default function IconUploader({
@@ -61,42 +83,42 @@ export default function IconUploader({
 }: IconUploaderProps) {
   const inputRef = useRef<HTMLInputElement>(null)
   const [error, setError] = useState<string | null>(null)
+  const [isProcessing, setIsProcessing] = useState(false)
 
-  async function handleFile(e: React.ChangeEvent<HTMLInputElement>) {
+  async function handleFile(event: React.ChangeEvent<HTMLInputElement>) {
     setError(null)
-    const file = e.target.files?.[0]
+    const file = event.target.files?.[0]
     if (!file) return
 
+    setIsProcessing(true)
     try {
       const dataUrl = await processFile(file)
       onChange(dataUrl)
-    } catch (err: any) {
-      setError(err.message || "Error al cargar la imagen")
+    } catch (uploadError) {
+      setError(uploadError instanceof Error ? uploadError.message : "No se pudo cargar la imagen.")
+    } finally {
+      setIsProcessing(false)
+      if (inputRef.current) inputRef.current.value = ""
     }
-    if (inputRef.current) inputRef.current.value = ""
   }
 
-  const tintColor =
-    previewTint && previewColor ? previewColor : undefined
+  const tintColor = previewTint && previewColor ? previewColor : undefined
 
   return (
-    <div className="icon-uploader">
+    <div className={`icon-uploader${error ? " has-error" : ""}`}>
       <div className="icon-uploader-box">
         <button
           type="button"
           className="icon-uploader-preview"
           onClick={() => inputRef.current?.click()}
           title={value ? "Cambiar icono" : "Añadir icono"}
+          disabled={isProcessing}
+          style={{ width: size, height: size }}
         >
           {value ? (
-            <ModuleIcon
-              icon={value}
-              alt=""
-              size={size}
-              tintColor={tintColor}
-            />
+            <ModuleIcon icon={value} alt="" size={size} tintColor={tintColor} />
           ) : (
-            <span className="icon-uploader-placeholder">+</span>
+            <span className="icon-uploader-placeholder">{isProcessing ? "…" : "+"}</span>
           )}
         </button>
 
@@ -104,8 +126,8 @@ export default function IconUploader({
           <button
             type="button"
             className="icon-uploader-clear"
-            onClick={(e) => {
-              e.stopPropagation()
+            onClick={(event) => {
+              event.stopPropagation()
               onChange("")
             }}
             aria-label="Quitar icono"
@@ -114,6 +136,7 @@ export default function IconUploader({
             ×
           </button>
         )}
+        {error && <div className="icon-uploader-error" role="alert">{error}</div>}
       </div>
 
       <input
@@ -123,8 +146,6 @@ export default function IconUploader({
         onChange={handleFile}
         style={{ display: "none" }}
       />
-
-      {error && <div className="icon-uploader-error">{error}</div>}
     </div>
   )
 }

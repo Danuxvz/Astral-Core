@@ -7,7 +7,6 @@ export interface CharacterSidebarProps {
   activeGroupId: CharacterGroupFilter
   selectedCharacterId: string | null
   open: boolean
-  onClose: () => void
   onSelect: (id: string) => void
   onSelectGroup: (groupId: CharacterGroupFilter) => void
   onCreateGroup: (name: string) => Promise<void>
@@ -18,7 +17,6 @@ export interface CharacterSidebarProps {
   onMainMenu: () => void
   canCreateCharacter: boolean
 }
-
 
 export interface CharacterSectionContentProps {
   section: import("../character/Character").CharacterSection

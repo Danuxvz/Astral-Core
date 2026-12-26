@@ -4,7 +4,7 @@ export type CatalogPricingCategory = "module" | "skill" | "perk" | "class"
 
 /**
  * Extensible price modifiers. Perks and other content can supply these later
- * without changing the Laboratory's base alignment pricing rules.
+ * without changing the base catalog pricing rules.
  */
 export interface CatalogPricingModifier {
   id: string
@@ -80,7 +80,7 @@ export function getAlignmentMultiplier(distance: 0 | 1 | 2 | 3): number {
 export function calculateCatalogItemPrice(input: {
   tier: number
   catalogId: string
-  characterAlignmentCatalogId: string | null | undefined
+  characterAlignmentCatalogId?: string | null
   characterAlignmentPosition?: number | null
   catalogs: Catalog[]
   category?: CatalogPricingCategory
@@ -96,15 +96,22 @@ export function calculateCatalogItemPrice(input: {
     modifiers = [],
   } = input
 
-  if (!characterAlignmentCatalogId || !Number.isFinite(tier) || tier < 0) return null
+  if (!Number.isFinite(tier) || tier < 0) return null
 
-  const distance = getConstellationDistance(
-    catalogId,
-    characterAlignmentCatalogId,
-    catalogs,
-    characterAlignmentPosition,
-  )
-  let price = tier * getAlignmentMultiplier(distance)
+  // Modules and skills have fixed base prices. Alignment affects other catalog
+  // purchases, but does not change module prices or skill/SP costs. Explicit
+  // perk/restriction modifiers still apply below.
+  let price = tier
+  if (category !== "module" && category !== "skill") {
+    if (!characterAlignmentCatalogId) return null
+    const distance = getConstellationDistance(
+      catalogId,
+      characterAlignmentCatalogId,
+      catalogs,
+      characterAlignmentPosition,
+    )
+    price *= getAlignmentMultiplier(distance)
+  }
 
   for (const modifier of modifiers) {
     if (modifier.appliesTo !== "all" && modifier.appliesTo !== category) continue

@@ -20,6 +20,27 @@ export async function fetchModules(): Promise<Module[]> {
   return (data ?? []).map(mapModuleRow) as Module[]
 }
 
+/** Resolves owned module definitions even when they are not in the active catalogue list. */
+export async function fetchModulesByIds(ids: string[]): Promise<Module[]> {
+  const uniqueIds = [...new Set(ids.filter(Boolean))]
+  if (uniqueIds.length === 0) return []
+
+  const cached = await db.modules.where("id").anyOf(uniqueIds).toArray()
+  const cachedIds = new Set(cached.map((module) => module.id))
+  const missingIds = uniqueIds.filter((id) => !cachedIds.has(id))
+  if (missingIds.length === 0) return cached as unknown as Module[]
+
+  const { data, error } = await supabase.from("modules").select("*").in("id", missingIds)
+  if (error) {
+    console.error("Failed to resolve owned module definitions", error)
+    return cached as unknown as Module[]
+  }
+
+  const fetched = (data ?? []).map(mapModuleRow)
+  if (fetched.length) await db.modules.bulkPut(fetched)
+  return [...(cached as unknown as Module[]), ...fetched]
+}
+
 export async function fetchUserModules(userId: string): Promise<Module[]> {
   const { data, error } = await supabase.from("modules").select("*").eq("created_by", userId).order("name", { ascending: true })
   if (error) { console.error("Failed to fetch user modules", error); return [] }

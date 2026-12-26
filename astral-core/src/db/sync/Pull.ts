@@ -17,10 +17,11 @@ export async function pullCharacterData(userId: string, lastSync: string) {
     "character_constellation_progress",
     "character_unlocked_cores",
     "character_items",
-    "character_jobs",
     "character_perks",
+    "character_jobs",
     "character_archetypes",
     "stat_modifiers",
+    "character_perk_modules",
   ]
   for (const tableName of directTables) await pullTableByKey(tableName, "character_id", characterIds, lastSync)
 
@@ -45,7 +46,10 @@ async function pullUserGroups(userId: string, lastSync: string) {
 
   for (const row of data ?? []) {
     const local = await db.character_groups.get(row.id)
-    const pendingDelete = await db.sync_queue.where({ table: "character_groups", entity_id: row.id, action: "delete" }).first()
+    const pendingDelete = await db.sync_queue
+      .where("[table+entity_id+action]")
+      .equals(["character_groups", row.id, "delete"])
+      .first()
     if (pendingDelete || local?.sync_status === "pending" || local?.sync_status === "error") continue
     await db.character_groups.put({ ...row, sync_status: "synced" })
   }
@@ -92,7 +96,8 @@ async function pullTableByKey(tableName: string, keyColumn: string, ids: string[
   for (const row of data ?? []) {
     const localKey = row.id ?? row[keyColumn]
     const pendingDelete = await db.sync_queue
-      .where({ table: tableName, entity_id: localKey, action: "delete" })
+      .where("[table+entity_id+action]")
+      .equals([tableName, localKey, "delete"])
       .first()
     if (pendingDelete) continue
 

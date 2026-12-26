@@ -34,6 +34,7 @@ export interface SecondaryStatBlock {
   dmg_temp: number
   equip: number
   equip_temp: number
+  jobs_temp: number
   /** Core Growth currency available to spend in the Laboratory. */
   cg: number
   /** Skill Points reserved for future skill purchases. */
@@ -51,7 +52,7 @@ export interface CharacterSecondaryStats extends SecondaryStatBlock {
 export interface StatModifier {
   id: string
   character_id: string
-  source_type: "module" | "item" | "perk" | "archtype" | "skill" | "stat_tree" | "stat_tree_root"
+  source_type: "module" | "item" | "perk" | "archtype" | "skill" | "stat_tree" | "stat_progression" | "stat_tree_root"
   source_id: string
   /** Owning constellation for graph upgrades, retained if the Studio graph changes. */
   catalog_id?: string | null

@@ -23,6 +23,14 @@ interface ModulePickerModalProps {
   sortMode?: ModulePickerSortMode
   /** Explicit source catalog; omitted in general pickers to prefer normal constellations. */
   catalogContext?: Catalog | null
+  /** Optional restricted module list, used by character-owned perk slots or rich-text editors. */
+  availableModules?: Module[]
+  /** Extra catalogue modules that can be revealed as locked, dimmed choices. */
+  additionalModules?: Module[]
+  /** Identifies which modules in the merged list are actually owned. */
+  ownedModuleIds?: string[]
+  /** Adds an opt-in toggle for showing unowned modules. Off by default. */
+  showUnownedToggle?: boolean
 }
 
 function ModulePreview({ module, catalogContext }: { module: Module; catalogContext?: Catalog | null }) {
@@ -55,6 +63,10 @@ export default function ModulePickerModal({
   selectedIds = [],
   sortMode = "catalog",
   catalogContext,
+  availableModules,
+  additionalModules = [],
+  ownedModuleIds,
+  showUnownedToggle = false,
 }: ModulePickerModalProps) {
   const modules = useModuleStore((s) => s.modules)
   const loadModules = useModuleStore((s) => s.load)
@@ -65,6 +77,13 @@ export default function ModulePickerModal({
   const [activeFilters, setActiveFilters] = useState<
     Record<string, FilterValue[]>
   >({})
+  const [showUnowned, setShowUnowned] = useState(false)
+  const ownedSet = useMemo(() => new Set(ownedModuleIds ?? []), [ownedModuleIds])
+  const ownedOnlyModules = availableModules ?? modules
+  const pickerModules = useMemo(() => {
+    if (!showUnownedToggle || !showUnowned) return ownedOnlyModules
+    return [...new Map([...ownedOnlyModules, ...additionalModules].map((module) => [module.id, module])).values()]
+  }, [showUnownedToggle, showUnowned, ownedOnlyModules, additionalModules])
 
   useEffect(() => {
     loadModules()
@@ -92,7 +111,7 @@ export default function ModulePickerModal({
 
   const groupedByTier = useMemo(() => {
     const q = search.trim().toLowerCase()
-    const filtered = modules.filter((m) => {
+    const filtered = pickerModules.filter((m) => {
       if (q && !moduleSearchMatch(m, q)) return false
       for (const filter of modulesConfig.filters) {
         const values = activeFilters[filter.key]
@@ -128,7 +147,7 @@ export default function ModulePickerModal({
       sorted.push([tier, sortedList])
     }
     return sorted
-  }, [modules, search, activeFilters, moduleToCatalogs, sortMode])
+  }, [pickerModules, search, activeFilters, moduleToCatalogs, sortMode])
 
   return createPortal(
     <div className="module-picker-backdrop" onClick={onClose}>
@@ -154,9 +173,16 @@ export default function ModulePickerModal({
           placeholder="Buscar módulos…"
         />
 
+        {showUnownedToggle && (
+          <label className="module-picker-unowned-toggle">
+            <input type="checkbox" checked={showUnowned} onChange={(event) => setShowUnowned(event.target.checked)} />
+            <span>Show unowned modules</span>
+          </label>
+        )}
+
         <FilterPanel
           filters={modulesConfig.filters}
-          items={modules}
+          items={pickerModules}
           active={activeFilters}
           onToggle={handleToggleFilter}
           onClear={() => setActiveFilters({})}
@@ -173,6 +199,7 @@ export default function ModulePickerModal({
                 <div className="module-picker-grid">
                   {list.map((m) => {
                     const selected = selectedIds.includes(m.id)
+                    const isOwned = ownedModuleIds ? ownedSet.has(m.id) : true
                     return (
                       <HoverPopup
                         key={m.id}
@@ -181,11 +208,12 @@ export default function ModulePickerModal({
                       >
                         <button
                           type="button"
-                          className={`module-picker-cell${selected ? " is-selected" : ""}`}
-                          onClick={() => onPick(m)}
-                          aria-label={m.name}
+                          className={`module-picker-cell${selected ? " is-selected" : ""}${!isOwned ? " is-unowned" : ""}`}
+                          onClick={() => { if (isOwned) onPick(m) }}
+                          disabled={!isOwned}
+                          aria-label={isOwned ? m.name : `${m.name}, not owned`}
                           aria-pressed={selected}
-                          title={selected ? `${m.name} · Ya seleccionado` : m.name}
+                          title={!isOwned ? `${m.name} · Not in Self Core` : selected ? `${m.name} · Ya seleccionado` : m.name}
                         >
                           <CatalogModuleIcon module={m} alt="" size={28} catalogContext={catalogContext} />
                           {selected && <span className="module-picker-selected-mark" aria-hidden="true">✓</span>}

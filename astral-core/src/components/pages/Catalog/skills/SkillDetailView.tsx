@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react"
-import type { SkillWithModules } from "../../../../types/Types"
+import { useEffect, useMemo, useState } from "react"
+import type { SkillRestrictionDef, SkillWithModules } from "../../../../types/Types"
 import SlotGrid from "../../../ui/SlotGrid"
 import SlotListView from "../../../ui/SlotListView"
 import RichText from "../../../ui/RichText"
@@ -7,10 +7,7 @@ import BatteryIcon from "../../../ui/BatteryIcon"
 import StatDie from "../../../ui/StatDie"
 import SkillTypeIcon from "../../../ui/SkillTypeIcon"
 import SkillModuleTagDisplay from "../../../ui/SkillModuleTagDisplay"
-import {
-  getSkillModuleEpCost,
-  getSkillStatRequirements,
-} from "../../../../services/skillModuleRules"
+import { getSkillStatRequirements } from "../../../../services/skillModuleRules"
 import { useSkillRestrictionStore } from "../../../../db/store/SkillRestrictionStore"
 import "../../../styles/DetailPanel.scss"
 
@@ -19,21 +16,18 @@ interface SkillDetailViewProps {
   showTags?: boolean
   showSpCost?: boolean
   compact?: boolean
+  restrictionDefinitions?: SkillRestrictionDef[]
 }
 
-export default function SkillDetailView({
-  item,
-  showTags = true,
-  showSpCost = true,
-  compact = false,
-}: SkillDetailViewProps) {
+export default function SkillDetailView({ item, showTags = true, showSpCost = true, compact = false, restrictionDefinitions = [] }: SkillDetailViewProps) {
   const [detailed, setDetailed] = useState(false)
-  const loaded = useSkillRestrictionStore((s) => s.loaded)
-  const loadDefs = useSkillRestrictionStore((s) => s.load)
-  const byId = useSkillRestrictionStore((s) => s.byId)
+  const loaded = useSkillRestrictionStore((state) => state.loaded)
+  const loadDefs = useSkillRestrictionStore((state) => state.load)
+  const storeById = useSkillRestrictionStore((state) => state.byId)
+  const byId = useMemo(() => ({ ...storeById, ...Object.fromEntries(restrictionDefinitions.map((restriction) => [restriction.id, restriction])) }), [storeById, restrictionDefinitions])
 
   useEffect(() => {
-    if (!loaded) loadDefs()
+    if (!loaded) void loadDefs()
   }, [loaded, loadDefs])
 
   const restrictionIds = item.restriction_ids ?? []
@@ -41,61 +35,34 @@ export default function SkillDetailView({
   const statRequirements = getSkillStatRequirements(modules)
   const statA = statRequirements[0] ?? item.stat_a
   const statB = statRequirements[1] ?? item.stat_b
-  const totalEP = Math.round(((item.epCost ?? 0) + getSkillModuleEpCost(modules)) * 100) / 100
+  // epCost is already the full saved cost, so module EP must not be added twice.
+  const totalEP = Math.round(Number(item.epCost ?? 0) * 100) / 100
 
   return (
     <article className={`module-detail skill-detail${compact ? " skill-detail-compact" : ""}`}>
       <header className="module-detail-header">
         <SkillTypeIcon modules={modules} />
         <h2 className="module-detail-name">{item.name}</h2>
-        <span className="skill-detail-stats">
-          <StatDie stat={statA} size={22} />
-          <span className="skill-detail-stat-plus">+</span>
-          <StatDie stat={statB} size={22} />
-        </span>
+        <span className="skill-detail-stats"><StatDie stat={statA} size={22} /><span className="skill-detail-stat-plus">+</span><StatDie stat={statB} size={22} /></span>
         <div className="skill-detail-costs">
           {showSpCost && <span className="skill-detail-sp">{item.spCost} SP</span>}
-          {totalEP !== 0 && (
-            <span className="skill-detail-ep">
-              <BatteryIcon size={14} />
-              {totalEP} EP
-            </span>
-          )}
+          {totalEP !== 0 && <span className="skill-detail-ep"><BatteryIcon size={14} />{totalEP} EP</span>}
         </div>
       </header>
-
       <section className="skill-detail-slots">
-        <div className="skill-detail-slots-header">
-          <span className="skill-detail-slots-title">Módulos</span>
-          <button type="button" className="skill-detail-view-toggle" onClick={() => setDetailed((v) => !v)}>
-            {detailed ? "Vista compacta" : "Vista detallada"}
-          </button>
-        </div>
+        <div className="skill-detail-slots-header"><span className="skill-detail-slots-title">Modules</span><button type="button" className="skill-detail-view-toggle" onClick={() => setDetailed((value) => !value)}>{detailed ? "Compact view" : "Detailed view"}</button></div>
         {detailed ? <SlotListView slots={item.modules} /> : <SlotGrid slots={item.modules} mode="view" />}
       </section>
-
       {restrictionIds.length > 0 && (
         <section className="skill-detail-restrictions">
-          <h3 className="skill-detail-section-title">Restricciones</h3>
-          {restrictionIds.map((rid) => {
-            const def = byId[rid]
-            return (
-              <div key={rid} className="skill-detail-restriction">
-                <div className="skill-detail-restriction-name">{def?.name ?? rid}</div>
-                {def?.description && <div className="skill-detail-restriction-desc">{def.description}</div>}
-              </div>
-            )
+          <h3 className="skill-detail-section-title">Restrictions</h3>
+          {restrictionIds.map((restrictionId) => {
+            const definition = byId[restrictionId]
+            return <div key={restrictionId} className="skill-detail-restriction"><div className="skill-detail-restriction-name">{definition?.name ?? restrictionId}</div>{definition?.description && <div className="skill-detail-restriction-desc">{definition.description}</div>}</div>
           })}
         </section>
       )}
-
-      {item.description && (
-        <section className="skill-detail-description">
-          <h3 className="skill-detail-section-title">Descripción</h3>
-          <RichText text={item.description} />
-        </section>
-      )}
-
+      {item.description && <section className="skill-detail-description"><h3 className="skill-detail-section-title">Description</h3><RichText text={item.description} /></section>}
       {showTags && <SkillModuleTagDisplay modules={modules} />}
     </article>
   )

@@ -3,10 +3,12 @@ import type {
   Character,
   CharacterStats,
   CharacterSecondaryStats,
-  CharacterModule,
   LocalContent,
 } from "../types/Types"
-import { getInitialAstralCoreFields } from "./initialAstralCore"
+import {
+  ensureInitialAstralCoreRewardDefinitions,
+  getInitialAstralCoreFields,
+} from "./initialAstralCore"
 import { markDirty } from "./syncHelper"
 import { ensureCharacterStatTreeRootRewards } from "../services/CharacterStatTreeService"
 
@@ -15,7 +17,7 @@ export interface NewCharacterInput {
   initialAstralCoreId: string
 }
 
-/** Creates the character and grants its chosen Astral Core's creation modules. */
+/** Creates a character and grants both creation and unlock rewards for its starting core. */
 export async function createCharacterRecord(
   userId: string,
   input: NewCharacterInput,
@@ -28,6 +30,7 @@ export async function createCharacterRecord(
 
   const { initial_astral_core_id, alignment_catalog_id, alignment_position, assignment } =
     await getInitialAstralCoreFields(input.initialAstralCoreId)
+  await ensureInitialAstralCoreRewardDefinitions(assignment)
 
   const character: LocalContent<Character> = markDirty({
     id,
@@ -39,6 +42,7 @@ export async function createCharacterRecord(
     alignments: ["neutral"],
     status: "hidden",
     group_id: null,
+    // PostgreSQL roster_order is bigint because this stores a millisecond timestamp.
     roster_order: Date.now(),
     initial_astral_core_id,
     alignment_catalog_id,
@@ -65,11 +69,16 @@ export async function createCharacterRecord(
     atk: 0, atk_temp: 0,
     dmg: 0, dmg_temp: 0,
     equip: 2, equip_temp: 0,
+    jobs_temp: 0,
     cg: 0,
     sp: 0,
   })
 
-  const creationModules: LocalContent<CharacterModule>[] = assignment.creationModuleIds.map((moduleId) => markDirty({
+  const rewardModuleIds = [...new Set([
+    ...assignment.creationModuleIds,
+    ...assignment.unlockModuleIds,
+  ])]
+  const rewardModules = rewardModuleIds.map((moduleId) => markDirty({
     id: crypto.randomUUID(),
     character_id: id,
     module_id: moduleId,
@@ -80,17 +89,27 @@ export async function createCharacterRecord(
     is_purchase: false,
   }))
 
+  const rewardPerks: LocalContent<import("../types/Types").CharacterPerk>[] = assignment.unlockPerkId
+    ? [markDirty({
+        id: crypto.randomUUID(),
+        character_id: id,
+        perk_id: assignment.unlockPerkId,
+        catalog_id: assignment.catalog.id,
+        astral_core_id: assignment.core.id,
+        // Unlock rewards are granted automatically and cost no levels.
+        level_cost: 0,
+      })]
+    : []
+
   await db.transaction(
     "rw",
-    db.characters,
-    db.character_stats,
-    db.character_secondary_stats,
-    db.character_modules,
+    [db.characters, db.character_stats, db.character_secondary_stats, db.character_modules, db.character_perks],
     async () => {
       await db.characters.add(character)
       await db.character_stats.add(stats)
       await db.character_secondary_stats.add(secondaryStats)
-      if (creationModules.length) await db.character_modules.bulkAdd(creationModules)
+      if (rewardModules.length) await db.character_modules.bulkAdd(rewardModules)
+      if (rewardPerks.length) await db.character_perks.bulkAdd(rewardPerks)
     },
   )
 

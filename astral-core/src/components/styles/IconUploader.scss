@@ -11,62 +11,70 @@
 }
 
 .icon-uploader-preview {
+  display: flex;
   width: 64px;
   height: 64px;
-  display: flex;
   align-items: center;
   justify-content: center;
-  background: #1f3a5f;
-  border: 1px dashed #3b5998;
-  border-radius: 8px;
-  cursor: pointer;
   padding: 0;
-  transition: border-color 0.15s ease;
-
-  &:hover {
-    border-color: #7aa2f7;
-  }
+  border: 1px dashed #526f96;
+  border-radius: 8px;
+  background: #1f3a5f;
+  cursor: pointer;
+  transition: border-color 0.15s ease, opacity 0.15s ease;
 }
 
-.icon-uploader-placeholder {
-  font-size: 1.5rem;
-  color: #6b7fa8;
-  line-height: 1;
-}
+.icon-uploader-preview:hover { border-color: #a4c5f7; }
+.icon-uploader-preview:disabled { cursor: progress; opacity: 0.65; }
+.icon-uploader-placeholder { color: #a9bfdf; font-size: 1.5rem; line-height: 1; }
 
 .icon-uploader-clear {
   position: absolute;
+  z-index: 3;
   top: -6px;
   right: -6px;
+  display: flex;
   width: 20px;
   height: 20px;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 1px solid #4a1a1a;
   border-radius: 50%;
   background: #991b1b;
-  color: #ffffff;
-  border: 1px solid #4a1a1a;
+  color: #fff;
   font-size: 0.85rem;
   line-height: 1;
   cursor: pointer;
-  padding: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
   opacity: 0;
   transition: opacity 0.15s ease, background 0.15s ease;
-  z-index: 2;
-
-  .icon-uploader-box:hover &,
-  &:focus-visible {
-    opacity: 1;
-  }
-
-  &:hover {
-    background: #7f1d1d;
-  }
 }
 
+.icon-uploader-box:hover .icon-uploader-clear,
+.icon-uploader-clear:focus-visible { opacity: 1; }
+.icon-uploader-clear:hover { background: #7f1d1d; }
+
 .icon-uploader-error {
-  font-size: 0.7rem;
-  color: #f87171;
-  max-width: 80px;
+  position: absolute;
+  z-index: 10;
+  top: 0;
+  left: calc(100% + 0.6rem);
+  width: min(280px, 62vw);
+  padding: 0.6rem 0.7rem;
+  border: 1px solid #a95b65;
+  border-radius: 6px;
+  background: #351e29;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  color: #ffe1e4;
+  font-size: 0.76rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 640px) {
+  .icon-uploader-error {
+    top: calc(100% + 0.45rem);
+    left: 0;
+    width: min(280px, 76vw);
+  }
 }

@@ -14,6 +14,7 @@ import type { CharacterSection } from "../../../types/Types"
 import "../../styles/CharacterManager.scss"
 import "../../styles/CharacterManagerRoster.scss"
 import "../../styles/CharacterManagerSidebarActions.scss"
+import "../../styles/CharacterManagerSidebarTop.scss"
 
 export default function CharacterManagerPage() {
   const { session, loading: sessionLoading } = useSession()
@@ -40,6 +41,7 @@ export default function CharacterManagerPage() {
   const isLoadingCharacter = useCharacterStore((state) => state.isLoading)
   const characterLoadError = useCharacterStore((state) => state.error)
   const [sidebarOpen, setSidebarOpen] = useState(true)
+  const [hasLoadedLocalRoster, setHasLoadedLocalRoster] = useState(false)
   const [activeSection, setActiveSection] = useState<CharacterSection>("summary")
   const [syncError, setSyncError] = useState<string | null>(null)
   const [createDialogOpen, setCreateDialogOpen] = useState(false)
@@ -56,6 +58,7 @@ export default function CharacterManagerPage() {
   useEffect(() => {
     if (sessionLoading) return
     if (!userId) {
+      setHasLoadedLocalRoster(false)
       clearCharacterList()
       clearCharacter()
       return
@@ -64,17 +67,26 @@ export default function CharacterManagerPage() {
     let cancelled = false
     const initialize = async () => {
       setSyncError(null)
-      try {
-        await runSync(userId)
-      } catch (error) {
+      setHasLoadedLocalRoster(false)
+
+      // IndexedDB is the fast first paint. Sync in the background, then refresh
+      // the roster and selected sheet silently after any remote rows arrive.
+      await loadCharacters(userId)
+      if (cancelled) return
+      setHasLoadedLocalRoster(true)
+      void runSync(userId).then(async () => {
+        if (cancelled) return
+        await loadCharacters(userId)
+        const selectedId = useCharacterManagerStore.getState().selectedCharacterId
+        if (selectedId && !cancelled) await loadCharacter(selectedId, true)
+      }).catch((error) => {
         console.error("Character sync failed", error)
         if (!cancelled) setSyncError("Could not sync character data. Showing any locally available characters.")
-      }
-      if (!cancelled) await loadCharacters(userId)
+      })
     }
     void initialize()
     return () => { cancelled = true }
-  }, [sessionLoading, userId, loadCharacters, clearCharacterList, clearCharacter])
+  }, [sessionLoading, userId, loadCharacters, loadCharacter, clearCharacterList, clearCharacter])
 
   useEffect(() => {
     clearCharacter()
@@ -82,7 +94,6 @@ export default function CharacterManagerPage() {
   }, [selectedCharacterId, loadCharacter, clearCharacter])
 
   const selectedCharacter = characters.find((character) => character.id === selectedCharacterId) ?? null
-  const closeSidebar = useCallback(() => setSidebarOpen(false), [])
   const openCreateDialog = useCallback(() => {
     setCreateCharacterError(null)
     setCreateDialogOpen(true)
@@ -102,7 +113,6 @@ export default function CharacterManagerPage() {
       selectCharacter(characterId)
       setActiveGroup("all")
       setActiveSection("summary")
-      setSidebarOpen(false)
       setCreateDialogOpen(false)
       syncChanges(userId)
     } catch (error) {
@@ -175,7 +185,6 @@ export default function CharacterManagerPage() {
         activeGroupId={activeGroupId}
         selectedCharacterId={selectedCharacterId}
         open={sidebarOpen}
-        onClose={closeSidebar}
         onSelect={selectCharacter}
         onSelectGroup={setActiveGroup}
         onCreateGroup={handleCreateGroup}
@@ -209,7 +218,7 @@ export default function CharacterManagerPage() {
         <section className="character-workspace">
           <CharacterSectionNav activeSection={activeSection} onSelect={setActiveSection} />
 
-          {sessionLoading || isLoadingCharacters || (selectedCharacterId && isLoadingCharacter) ? (
+          {sessionLoading || (userId && !hasLoadedLocalRoster) || (!hasLoadedLocalRoster && isLoadingCharacters) || (selectedCharacterId && isLoadingCharacter) ? (
             <div className="character-manager-message">Loading your characters…</div>
           ) : !session ? (
             <div className="character-manager-message"><h2>Sign in to manage characters</h2><p>{""}</p></div>

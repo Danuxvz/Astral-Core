@@ -1,14 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react"
-import type { Perk, PerkType, PerkDraftPayload } from "../../../../types/Types"
+import type { Job, Perk, PerkType, PerkDraftPayload } from "../../../../types/Types"
 import { useSession } from "../../../../db/useSession"
 import { useCatalogStore } from "../../../../db/store/CatalogStore"
 import { useAdminModeStore } from "../../../../db/store/AdminModeStore"
 import { getCreatorIdentity } from "../../../../services/CreatorService"
 import { savePerk, deletePerk } from "../../../../services/PerkService"
-import {
-  resolveDraftUserId,
-  clearDraftForOrigin,
-} from "../../../../services/DraftService"
+import { fetchJobs, fetchUserJobs } from "../../../../services/JobService"
+import { resolveDraftUserId, clearDraftForOrigin } from "../../../../services/DraftService"
 import TierSelector from "../../../ui/TierSelector"
 import RichTextEditor from "../../../ui/RichTextEditor"
 import IconUploader from "../../../ui/IconUploader"
@@ -44,14 +42,8 @@ function sortCores<T extends { name: string }>(cores: T[]): T[] {
   })
 }
 
-/**
- * Normalize a legacy `perkType` value. "Desventaja" was a PerkType
- * before it became an Astral Core — old drafts may still carry it.
- */
 function normalizePerkType(raw: unknown): PerkType {
-  if (raw === "Restricción") return "Restricción"
-  // "Perk", "Desventaja", undefined, or anything else → Perk
-  return "Perk"
+  return raw === "Restricción" ? "Restricción" : "Perk"
 }
 
 export default function PerkEditor({
@@ -65,19 +57,11 @@ export default function PerkEditor({
 }: PerkEditorProps) {
   const { session } = useSession()
   const adminMode = useAdminModeStore((s) => s.adminMode)
-  const identity = useMemo(
-    () => getCreatorIdentity(session, adminMode),
-    [session, adminMode]
-  )
+  const identity = useMemo(() => getCreatorIdentity(session, adminMode), [session, adminMode])
 
   const seeded = useMemo(() => {
     if (draftPayload) {
-      // Defensive: old drafts predate `tags`, `icon`, `hasSlotBonus`,
-      // `slotsBonus` and the Desventaja→Perk type change. Fill in
-      // safe defaults so the editor doesn't crash on `tags.map` etc.
-      const raw = draftPayload as Partial<PerkDraftPayload> & {
-        perkType?: unknown
-      }
+      const raw = draftPayload as Partial<PerkDraftPayload> & { perkType?: unknown }
       return {
         perkId: raw.perkId ?? crypto.randomUUID(),
         name: raw.name ?? "",
@@ -88,16 +72,17 @@ export default function PerkEditor({
         astralCoreId: raw.astralCoreId ?? null,
         tags: Array.isArray(raw.tags) ? raw.tags : [],
         hasSlotBonus: raw.hasSlotBonus ?? false,
-        slotsBonus:
-          typeof raw.slotsBonus === "string" ? raw.slotsBonus : "",
+        slotsBonus: typeof raw.slotsBonus === "string" ? raw.slotsBonus : "",
+        grantedJobId: raw.grantedJobId ?? null,
+        moduleSlotsTarget: raw.moduleSlotsTarget ?? null,
+        moduleSlotsBonus: typeof raw.moduleSlotsBonus === "string" ? raw.moduleSlotsBonus : "1",
         isPublished: raw.isPublished ?? true,
       }
     }
     if (initialData) {
       const isRestriction = initialData.perk_type === "Restricción"
       const slotNum = initialData.slots_bonus
-      const hasSlotValue =
-        slotNum !== undefined && slotNum !== null && slotNum !== 0
+      const hasSlotValue = slotNum !== undefined && slotNum !== null && slotNum !== 0
       return {
         perkId: initialData.id,
         name: initialData.name ?? "",
@@ -109,6 +94,9 @@ export default function PerkEditor({
         tags: Array.isArray(initialData.tags) ? initialData.tags : [],
         hasSlotBonus: isRestriction ? true : hasSlotValue,
         slotsBonus: hasSlotValue ? String(slotNum) : "",
+        grantedJobId: initialData.granted_job_id ?? null,
+        moduleSlotsTarget: initialData.module_slots_target ?? null,
+        moduleSlotsBonus: initialData.module_slots_bonus != null ? String(initialData.module_slots_bonus) : "1",
         isPublished: initialData.status !== "hidden",
       }
     }
@@ -123,6 +111,9 @@ export default function PerkEditor({
       tags: [] as string[],
       hasSlotBonus: false,
       slotsBonus: "",
+      grantedJobId: null as string | null,
+      moduleSlotsTarget: null as string | null,
+      moduleSlotsBonus: "1",
       isPublished: true,
     }
   }, [initialData, draftPayload])
@@ -133,140 +124,81 @@ export default function PerkEditor({
   const [tier, setTier] = useState(seeded.tier)
   const [perkType, setPerkType] = useState<PerkType>(seeded.perkType)
   const [icon, setIcon] = useState(seeded.icon)
-  const [astralCoreId, setAstralCoreId] = useState<string | null>(
-    seeded.astralCoreId
-  )
+  const [astralCoreId, setAstralCoreId] = useState<string | null>(seeded.astralCoreId)
   const [tags, setTags] = useState<string[]>(seeded.tags)
   const [hasSlotBonus, setHasSlotBonus] = useState(seeded.hasSlotBonus)
   const [slotsBonus, setSlotsBonus] = useState(seeded.slotsBonus)
+  const [grantedJobId, setGrantedJobId] = useState<string | null>(seeded.grantedJobId)
+  const [moduleSlotsTarget, setModuleSlotsTarget] = useState<string | null>(seeded.moduleSlotsTarget)
+  const [moduleSlotsBonus, setModuleSlotsBonus] = useState(seeded.moduleSlotsBonus)
   const [isPublished, setIsPublished] = useState(seeded.isPublished)
 
   const [showTagPicker, setShowTagPicker] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
+  const [jobOptions, setJobOptions] = useState<Job[]>([])
 
   const catalogLoaded = useCatalogStore((s) => s.loaded)
   const loadCatalogs = useCatalogStore((s) => s.loadCatalogs)
   const astralCores = useCatalogStore((s) => s.astralCores)
 
   useEffect(() => {
-    if (!catalogLoaded) loadCatalogs()
+    if (!catalogLoaded) void loadCatalogs()
   }, [catalogLoaded, loadCatalogs])
 
+  useEffect(() => {
+    let cancelled = false
+    void Promise.all([
+      fetchJobs(),
+      identity.created_by ? fetchUserJobs(identity.created_by) : Promise.resolve([]),
+    ]).then(([publicJobs, ownJobs]) => {
+      if (!cancelled) setJobOptions([...new Map([...publicJobs, ...ownJobs].map((job) => [job.id, job])).values()])
+    }).catch((jobError) => console.error("Failed to load perk job options", jobError))
+    return () => { cancelled = true }
+  }, [identity.created_by])
+
   const sortedCores = useMemo(() => sortCores(astralCores), [astralCores])
-
-  const handleSetType = (t: PerkType) => {
-    setPerkType(t)
-    if (t === "Perk" && !hasSlotBonus && slotsBonus.trim() !== "") {
-      setHasSlotBonus(true)
-    }
+  const handleSetType = (type: PerkType) => {
+    setPerkType(type)
+    if (type === "Perk" && !hasSlotBonus && slotsBonus.trim() !== "") setHasSlotBonus(true)
   }
-
   const addTag = (slug: string) => {
-    if (tags.includes(slug)) return
-    setTags([...tags, slug])
+    if (!tags.includes(slug)) setTags([...tags, slug])
   }
+  const removeTag = (slug: string) => setTags(tags.filter((tag) => tag !== slug))
 
-  const removeTag = (slug: string) => {
-    setTags(tags.filter((t) => t !== slug))
-  }
-
-  // ─── Draft persistence ───────────────────────────────────
-  const stateSnapshot = useMemo(
-    () =>
-      JSON.stringify({
-        name,
-        description,
-        tier,
-        perkType,
-        icon,
-        astralCoreId,
-        tags,
-        hasSlotBonus,
-        slotsBonus,
-        isPublished,
-      }),
-    [
-      name,
-      description,
-      tier,
-      perkType,
-      icon,
-      astralCoreId,
-      tags,
-      hasSlotBonus,
-      slotsBonus,
-      isPublished,
-    ]
-  )
+  const stateSnapshot = useMemo(() => JSON.stringify({
+    name, description, tier, perkType, icon, astralCoreId, tags,
+    hasSlotBonus, slotsBonus, grantedJobId, moduleSlotsTarget, moduleSlotsBonus, isPublished,
+  }), [name, description, tier, perkType, icon, astralCoreId, tags, hasSlotBonus, slotsBonus, grantedJobId, moduleSlotsTarget, moduleSlotsBonus, isPublished])
 
   const lastPersistedRef = useRef(stateSnapshot)
-
   const latestStateRef = useRef<PerkDraftPayload>({
-    perkId,
-    name,
-    description,
-    tier,
-    perkType,
-    icon,
-    astralCoreId,
-    tags,
-    hasSlotBonus,
-    slotsBonus,
-    isPublished,
+    perkId, name, description, tier, perkType, icon, astralCoreId, tags,
+    hasSlotBonus, slotsBonus, grantedJobId, moduleSlotsTarget, moduleSlotsBonus, isPublished,
   })
 
   useEffect(() => {
     latestStateRef.current = {
-      perkId,
-      name,
-      description,
-      tier,
-      perkType,
-      icon,
-      astralCoreId,
-      tags,
-      hasSlotBonus,
-      slotsBonus,
-      isPublished,
+      perkId, name, description, tier, perkType, icon, astralCoreId, tags,
+      hasSlotBonus, slotsBonus, grantedJobId, moduleSlotsTarget, moduleSlotsBonus, isPublished,
     }
-  }, [
-    perkId,
-    name,
-    description,
-    tier,
-    perkType,
-    icon,
-    astralCoreId,
-    tags,
-    hasSlotBonus,
-    slotsBonus,
-    isPublished,
-  ])
+  }, [perkId, name, description, tier, perkType, icon, astralCoreId, tags, hasSlotBonus, slotsBonus, grantedJobId, moduleSlotsTarget, moduleSlotsBonus, isPublished])
 
   useEffect(() => {
     return () => {
-      const currentSnapshot = JSON.stringify({
-        name: latestStateRef.current.name,
-        description: latestStateRef.current.description,
-        tier: latestStateRef.current.tier,
-        perkType: latestStateRef.current.perkType,
-        icon: latestStateRef.current.icon,
-        astralCoreId: latestStateRef.current.astralCoreId,
-        tags: latestStateRef.current.tags,
-        hasSlotBonus: latestStateRef.current.hasSlotBonus,
-        slotsBonus: latestStateRef.current.slotsBonus,
-        isPublished: latestStateRef.current.isPublished,
+      const current = latestStateRef.current
+      const snapshot = JSON.stringify({
+        name: current.name, description: current.description, tier: current.tier,
+        perkType: current.perkType, icon: current.icon, astralCoreId: current.astralCoreId,
+        tags: current.tags, hasSlotBonus: current.hasSlotBonus, slotsBonus: current.slotsBonus,
+        grantedJobId: current.grantedJobId, moduleSlotsTarget: current.moduleSlotsTarget,
+        moduleSlotsBonus: current.moduleSlotsBonus, isPublished: current.isPublished,
       })
-      if (currentSnapshot === lastPersistedRef.current) return
-
-      const payload = latestStateRef.current
-      const hasContent =
-        payload.name.trim() !== "" || payload.description.trim() !== ""
-      if (!hasContent) return
-
-      onDraftSave(payload, originId)
+      if (snapshot === lastPersistedRef.current) return
+      if (!current.name.trim() && !current.description.trim()) return
+      onDraftSave(current, originId)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -279,30 +211,33 @@ export default function PerkEditor({
 
     const isRestriction = perkType === "Restricción"
     const willHaveSlots = isRestriction || hasSlotBonus
-
     let parsedSlots: number | null = null
-
     if (willHaveSlots) {
       const trimmed = slotsBonus.trim()
       if (trimmed === "") {
-        setError(
-          isRestriction
-            ? "Indica cuántos espacios otorga la restricción."
-            : "Indica cuántos espacios otorga el perk."
-        )
+        setError(isRestriction ? "Indica cuántos espacios otorga la restricción." : "Indica cuántos espacios otorga el perk.")
         return
       }
-      const n = Number(trimmed)
-      if (isNaN(n) || !Number.isInteger(n)) {
+      const amount = Number(trimmed)
+      if (!Number.isInteger(amount)) {
         setError("Los espacios deben ser un número entero.")
         return
       }
-      parsedSlots = n
+      parsedSlots = amount
+    }
+
+    let parsedModuleSlotsBonus: number | null = null
+    if (moduleSlotsTarget) {
+      const amount = Number(moduleSlotsBonus)
+      if (!Number.isInteger(amount) || amount <= 0) {
+        setError("El bonus de espacios debe ser un entero positivo.")
+        return
+      }
+      parsedModuleSlotsBonus = amount
     }
 
     setSaving(true)
     setError(null)
-
     try {
       await savePerk({
         id: perkId,
@@ -316,9 +251,11 @@ export default function PerkEditor({
         tags,
         astral_core_id: astralCoreId,
         slots_bonus: parsedSlots,
+        granted_job_id: isRestriction ? null : grantedJobId,
+        module_slots_target: isRestriction ? null : moduleSlotsTarget,
+        module_slots_bonus: isRestriction ? null : parsedModuleSlotsBonus,
         status: isPublished ? "active" : "hidden",
       })
-
       await clearDraftForOrigin("perk", resolveDraftUserId(session), originId)
       lastPersistedRef.current = stateSnapshot
       onDraftClear(originId)
@@ -342,21 +279,13 @@ export default function PerkEditor({
   }
 
   const isRestriction = perkType === "Restricción"
-  // Defensive — should always be an array thanks to seeding, but guard
-  // against any future write path that forgets to include `tags`.
   const safeTags = Array.isArray(tags) ? tags : []
 
   return (
     <div className="perk-editor">
       <header className="perk-editor-header">
         <IconUploader value={icon} onChange={setIcon} size={48} />
-        <input
-          type="text"
-          className="perk-editor-name"
-          placeholder="Nombre del perk"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-        />
+        <input type="text" className="perk-editor-name" placeholder="Nombre del perk" value={name} onChange={(e) => setName(e.target.value)} />
         <TierSelector value={tier} onChange={setTier} />
       </header>
 
@@ -365,54 +294,25 @@ export default function PerkEditor({
       <div className="perk-editor-type-row">
         <span className="perk-editor-label">Tipo</span>
         <div className="perk-editor-type-group">
-          {(["Perk", "Restricción"] as PerkType[]).map((t) => (
-            <button
-              key={t}
-              type="button"
-              className={`perk-editor-type-btn${perkType === t ? " is-active" : ""}`}
-              onClick={() => handleSetType(t)}
-            >
-              {TYPE_LABELS[t]}
-            </button>
+          {(["Perk", "Restricción"] as PerkType[]).map((type) => (
+            <button key={type} type="button" className={`perk-editor-type-btn${perkType === type ? " is-active" : ""}`} onClick={() => handleSetType(type)}>{TYPE_LABELS[type]}</button>
           ))}
         </div>
 
         {!isRestriction && (
           <>
             <label className="perk-editor-checkbox perk-editor-slot-toggle">
-              <input
-                type="checkbox"
-                checked={hasSlotBonus}
-                onChange={(e) => setHasSlotBonus(e.target.checked)}
-              />
+              <input type="checkbox" checked={hasSlotBonus} onChange={(e) => setHasSlotBonus(e.target.checked)} />
               <span>Incluye espacios de módulo</span>
             </label>
-            {hasSlotBonus && (
-              <input
-                type="number"
-                step="1"
-                value={slotsBonus}
-                onChange={(e) => setSlotsBonus(e.target.value)}
-                placeholder="1"
-                className="perk-editor-slot-input"
-                aria-label="Cantidad de espacios"
-              />
-            )}
+            {hasSlotBonus && <input type="number" step="1" value={slotsBonus} onChange={(e) => setSlotsBonus(e.target.value)} placeholder="1" className="perk-editor-slot-input" aria-label="Cantidad de espacios" />}
           </>
         )}
 
         {isRestriction && (
           <label className="perk-editor-restriction-slots">
             <span>Espacios:</span>
-            <input
-              type="number"
-              step="1"
-              value={slotsBonus}
-              onChange={(e) => setSlotsBonus(e.target.value)}
-              placeholder="2"
-              className="perk-editor-slot-input"
-              aria-label="Cantidad de espacios"
-            />
+            <input type="number" step="1" value={slotsBonus} onChange={(e) => setSlotsBonus(e.target.value)} placeholder="2" className="perk-editor-slot-input" aria-label="Cantidad de espacios" />
           </label>
         )}
       </div>
@@ -420,27 +320,35 @@ export default function PerkEditor({
       <div className="perk-editor-fields">
         <label className="perk-editor-field">
           <span>Astral Core</span>
-          <select
-            value={astralCoreId ?? ""}
-            onChange={(e) => setAstralCoreId(e.target.value || null)}
-          >
-            {sortedCores
-              .filter((ac) => ac.name === "Desventaja")
-              .map((ac) => (
-                <option key={ac.id} value={ac.id}>
-                  {ac.name}
-                </option>
-              ))}
+          <select value={astralCoreId ?? ""} onChange={(e) => setAstralCoreId(e.target.value || null)}>
+            {sortedCores.filter((core) => core.name === "Desventaja").map((core) => <option key={core.id} value={core.id}>{core.name}</option>)}
             <option value="">— Origen —</option>
-            {sortedCores
-              .filter((ac) => ac.name !== "Desventaja")
-              .map((ac) => (
-                <option key={ac.id} value={ac.id}>
-                  {ac.name}
-                </option>
-              ))}
+            {sortedCores.filter((core) => core.name !== "Desventaja").map((core) => <option key={core.id} value={core.id}>{core.name}</option>)}
           </select>
         </label>
+
+        {!isRestriction && (
+          <label className="perk-editor-field">
+            <span>Job granted while this perk is owned</span>
+            <select value={grantedJobId ?? ""} onChange={(event) => setGrantedJobId(event.target.value || null)}>
+              <option value="">— No job —</option>
+              {jobOptions.map((job) => <option key={job.id} value={job.id}>{job.name}</option>)}
+            </select>
+          </label>
+        )}
+
+        {!isRestriction && (
+          <label className="perk-editor-field">
+            <span>Bonus module slots for</span>
+            <select value={moduleSlotsTarget ?? ""} onChange={(event) => setModuleSlotsTarget(event.target.value || null)}>
+              <option value="">— No slot bonus —</option>
+              <option value="transformacion">Transformación</option>
+              <option value="gimmick">Gimmick</option>
+              <option value="scope">Scope</option>
+            </select>
+            {moduleSlotsTarget && <input type="number" min="1" step="1" value={moduleSlotsBonus} onChange={(event) => setModuleSlotsBonus(event.target.value)} className="perk-editor-slot-input" aria-label="Bonus module slots" />}
+          </label>
+        )}
       </div>
 
       <div className="perk-editor-tags">
@@ -449,90 +357,36 @@ export default function PerkEditor({
           {safeTags.map((slug) => (
             <span key={slug} className="perk-editor-tag-pill">
               <Tag slug={slug} nonInteractive />
-              <button
-                type="button"
-                className="perk-editor-tag-remove"
-                onClick={() => removeTag(slug)}
-                aria-label={`Quitar ${slug}`}
-              >
-                ×
-              </button>
+              <button type="button" className="perk-editor-tag-remove" onClick={() => removeTag(slug)} aria-label={`Quitar ${slug}`}>×</button>
             </span>
           ))}
-          <button
-            type="button"
-            className="perk-editor-tag-add"
-            onClick={() => setShowTagPicker(true)}
-          >
-            + Etiqueta
-          </button>
+          <button type="button" className="perk-editor-tag-add" onClick={() => setShowTagPicker(true)}>+ Etiqueta</button>
         </div>
       </div>
 
       <div className="perk-editor-desc">
         <span className="perk-editor-label">Descripción</span>
-        <RichTextEditor
-          value={description}
-          onChange={setDescription}
-          placeholder="Describe el perk…"
-          minHeight={120}
-        />
+        <RichTextEditor value={description} onChange={setDescription} placeholder="Describe el perk…" minHeight={120} />
       </div>
 
       <footer className="perk-editor-footer">
         <label className="perk-editor-publish">
-          <input
-            type="checkbox"
-            checked={isPublished}
-            onChange={(e) => setIsPublished(e.target.checked)}
-          />
+          <input type="checkbox" checked={isPublished} onChange={(e) => setIsPublished(e.target.checked)} />
           <span>Publicar en el catálogo</span>
         </label>
-
-        {initialData && (
-          <button
-            type="button"
-            className="perk-editor-delete"
-            onClick={() => setConfirmDelete(true)}
-          >
-            Eliminar
-          </button>
-        )}
-
-        <button
-          type="button"
-          className="perk-editor-save"
-          onClick={handleSave}
-          disabled={saving}
-        >
-          {saving ? "Saving…" : "Save"}
-        </button>
+        {initialData && <button type="button" className="perk-editor-delete" onClick={() => setConfirmDelete(true)}>Eliminar</button>}
+        <button type="button" className="perk-editor-save" onClick={handleSave} disabled={saving}>{saving ? "Saving…" : "Save"}</button>
       </footer>
 
-      {showTagPicker && (
-        <TagPickerModal
-          onPick={(slug) => {
-            addTag(slug)
-            setShowTagPicker(false)
-          }}
-          onClose={() => setShowTagPicker(false)}
-        />
-      )}
+      {showTagPicker && <TagPickerModal onPick={(slug) => { addTag(slug); setShowTagPicker(false) }} onClose={() => setShowTagPicker(false)} />}
 
       {confirmDelete && (
         <div className="perk-editor-confirm-backdrop">
           <div className="perk-editor-confirm">
             <p>¿Eliminar "{name}"?</p>
             <div className="perk-editor-confirm-btns">
-              <button onClick={() => setConfirmDelete(false)}>
-                Cancelar
-              </button>
-              <button
-                className="perk-editor-confirm-danger"
-                onClick={handleDelete}
-              >
-                Eliminar
-              </button>
+              <button onClick={() => setConfirmDelete(false)}>Cancelar</button>
+              <button className="perk-editor-confirm-danger" onClick={handleDelete}>Eliminar</button>
             </div>
           </div>
         </div>

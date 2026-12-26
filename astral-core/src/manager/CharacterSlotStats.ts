@@ -9,11 +9,7 @@ export interface CharacterSlotStats {
 
 const clampPrimaryDie = (value: number) => Math.min(12, Math.max(6, value))
 
-/**
- * Shared slot calculations for the sheet and Stats screen. Job modifiers are
- * deliberately read from stat_modifiers so perks and skills can grant slots
- * without adding special-case logic to the Character Manager.
- */
+/** Shared slot calculations for the sheet and Stats screen. */
 export function getCharacterSlotStats(data: CharacterFullData): CharacterSlotStats {
   const flatModifier = (stat: string) => data.statModifiers
     .filter((modifier) => modifier.stat === stat && modifier.type === "flat")
@@ -32,6 +28,8 @@ export function getCharacterSlotStats(data: CharacterFullData): CharacterSlotSta
       Number(data.secondaryStats.equip ?? 2) + flatModifier("equip") + Number(data.secondaryStats.equip_temp ?? 0),
     )),
     jobsUsed: data.jobs.filter((job) => Boolean(job.job_id || job.title.trim())).length,
-    jobsAvailable: Math.max(1, Math.ceil(baseJobsAvailable + jobModifier)),
+    jobsAvailable: Math.max(1, Math.ceil(
+      baseJobsAvailable + jobModifier + Number(data.secondaryStats.jobs_temp ?? 0),
+    )),
   }
 }

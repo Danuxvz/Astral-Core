@@ -1,0 +1,4 @@
+/* Class state is already represented by the Astral Core chip's color. */
+.acm-body:not(.is-class-locked) .laboratory-class-unlock {
+  display: none !important;
+}

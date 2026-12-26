@@ -41,7 +41,7 @@ export default function CharacterStatsEditor() {
   const updatePrimary = (field: string, value: number) => {
     void updatePrimaryStats({ [field]: value } as Partial<CharacterStats>)
   }
-  const updateSecondary = (field: string, value: number) => {
+  const updateSecondary = (field: keyof CharacterSecondaryStats, value: number) => {
     void updateSecondaryStats({ [field]: value } as Partial<CharacterSecondaryStats>)
   }
 
@@ -56,24 +56,24 @@ export default function CharacterStatsEditor() {
               .filter((item) => item.stat === statKey && item.type === "flat")
               .reduce((sum, item) => sum + item.value, 0)
             return (
-            <div className="character-stats-primary-field" key={key}>
-              <label htmlFor={`character-stat-${key}`}>{label}{permanentBonus !== 0 ? ` · Permanent ${permanentBonus > 0 ? "+" : ""}${permanentBonus}` : ""}</label>
-              <FormSelect id={`character-stat-${key}`} value={data.stats[key]} onChange={(event) => updatePrimary(key, Number(event.target.value))}>
-                {[6, 8, 10, 12].map((die) => <option key={die} value={die}>d{die}</option>)}
-              </FormSelect>
-              <span className="character-stats-modifier-caption">Modifier</span>
-              <div className="character-stats-modifier-buttons" role="group" aria-label={`${label} modifier`}>
-                {MODIFIER_VALUES.map((modifier) => {
-                  const tone = modifier < 0 ? "negative" : modifier > 0 ? "positive" : "zero"
-                  const selected = data.stats[tempKey] === modifier
-                  return (
-                    <button key={modifier} type="button" className={`character-stats-modifier-button is-${tone}${selected ? " is-selected" : ""}`} aria-pressed={selected} onClick={() => updatePrimary(tempKey, modifier)}>
-                      {modifier > 0 ? `+${modifier}` : modifier}
-                    </button>
-                  )
-                })}
+              <div className="character-stats-primary-field" key={key}>
+                <label htmlFor={`character-stat-${key}`}>{label}{permanentBonus !== 0 ? ` · Permanent ${permanentBonus > 0 ? "+" : ""}${permanentBonus}` : ""}</label>
+                <FormSelect id={`character-stat-${key}`} value={data.stats[key]} onChange={(event) => updatePrimary(key, Number(event.target.value))}>
+                  {[6, 8, 10, 12].map((die) => <option key={die} value={die}>d{die}</option>)}
+                </FormSelect>
+                <span className="character-stats-modifier-caption">Modifier</span>
+                <div className="character-stats-modifier-buttons" role="group" aria-label={`${label} modifier`}>
+                  {MODIFIER_VALUES.map((modifier) => {
+                    const tone = modifier < 0 ? "negative" : modifier > 0 ? "positive" : "zero"
+                    const selected = data.stats[tempKey] === modifier
+                    return (
+                      <button key={modifier} type="button" className={`character-stats-modifier-button is-${tone}${selected ? " is-selected" : ""}`} aria-pressed={selected} onClick={() => updatePrimary(tempKey, modifier)}>
+                        {modifier > 0 ? `+${modifier}` : modifier}
+                      </button>
+                    )
+                  })}
+                </div>
               </div>
-            </div>
             )
           })}
         </div>
@@ -98,10 +98,14 @@ export default function CharacterStatsEditor() {
           <div className="character-stats-secondary-field character-slot-stat">
             <div className="character-stats-secondary-value"><span>EQUIP</span><strong>{slots.equipmentUsed}/{slots.equipmentAvailable}</strong></div>
             <small>Slots used / available</small>
+            <label htmlFor="character-secondary-equip">Temporary modifier</label>
+            <FormInput id="character-secondary-equip" type="number" step={1} value={data.secondaryStats.equip_temp ?? 0} onChange={(event) => updateSecondary("equip_temp", Number(event.target.value))} />
           </div>
           <div className="character-stats-secondary-field character-slot-stat">
             <div className="character-stats-secondary-value"><span>JOBS</span><strong>{slots.jobsUsed}/{slots.jobsAvailable}</strong></div>
             <small>Slots used / available</small>
+            <label htmlFor="character-secondary-jobs">Temporary modifier</label>
+            <FormInput id="character-secondary-jobs" type="number" step={1} value={data.secondaryStats.jobs_temp ?? 0} onChange={(event) => updateSecondary("jobs_temp", Number(event.target.value))} />
           </div>
         </div>
       </section>
@@ -109,4 +113,3 @@ export default function CharacterStatsEditor() {
     </div>
   )
 }
-
