@@ -3,7 +3,6 @@ import CharacterSummary from "./CharacterSummary"
 import CharacterStatsEditor from "./CharacterStatsEditor"
 import CharacterLaboratory from "./CharacterLaboratory"
 import CharacterSelfCore from "./CharacterSelfCore"
-import CharacterSkills from "./CharacterSkills"
 import { useCharacterStore } from "../../../manager/CharacterStore"
 import { FormInput } from "../../ui/FormControls"
 
@@ -64,14 +63,6 @@ export default function CharacterSectionContent({ section, onPublishableChange }
     )
   }
 
-  if (section === "skills") {
-    return (
-      <section className="character-section-content">
-        <CharacterSkills />
-      </section>
-    )
-  }
-
   if (section === "self-core") {
     return (
       <section className="character-section-content">
@@ -89,7 +80,6 @@ export default function CharacterSectionContent({ section, onPublishableChange }
         <span className="character-placeholder-mark">✦</span>
         <h3>{info.title} workspace</h3>
         <p>{info.description}</p>
-        {section === "self-core" && <div className="character-placeholder-tabs"><span className="is-active">Perks</span><span>Restrictions</span></div>}
       </div>
     </section>
   )

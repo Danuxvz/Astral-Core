@@ -13,6 +13,7 @@ import {
   saveCharacterPerkModule,
   removeCharacterPerkModule,
 } from "../../../services/CharacterSelfCoreService"
+import type { LocalContent } from "../../../types/local/Sync"
 import type {
   AstralCore,
   Catalog,
@@ -56,7 +57,7 @@ interface References {
 }
 
 interface OwnedPerkEntry {
-  owned: CharacterPerk
+  owned: LocalContent<CharacterPerk>
   perk: Perk
   coreId: string | null
 }
@@ -525,8 +526,6 @@ export default function CharacterSelfCore() {
                     const slotCount = getModuleSlotCount(entry, ownedPerks)
                     const isInherentSkill = normalizeName(entry.perk.name).includes("habilidadinnata")
                     const slotRows = perkModuleRows.filter((row) => row.character_perk_id === entry.owned.id)
-                    const availableModules = availableOwnedModules
-                      .filter((module) => !isInherentSkill || moduleIsValidForInherentSkill(module))
                     const isElementalVulnerability = normalizeName(entry.perk.name).includes("vulnerabilidadelemental")
                     const elements = entry.owned.selected_elements ?? []
 
@@ -602,7 +601,7 @@ export default function CharacterSelfCore() {
       <section className="self-core-notes-section">
         <header className="self-core-section-heading"><div><h3>Character notes</h3><span>Rich text notes and module references for this character.</span></div></header>
         <RichTextEditor
-          value={character.characterNotes ?? ""}
+          value={character?.characterNotes ?? ""}
           onChange={handleNoteChange}
           placeholder="Write notes about this character…"
           minHeight={170}
