@@ -100,8 +100,6 @@
   background: rgba(77, 111, 151, 0.18);
 }
 
-
-
 .self-core-perks-heading {
   align-items: center;
 }
@@ -239,6 +237,19 @@
   font-size: 0.76rem;
 }
 
+.self-core-gimmick-restriction {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  margin-top: 0.65rem;
+  padding: 0.55rem 0.65rem 0.55rem 1.7rem;
+  border-top: 1px solid #304761;
+}
+.self-core-gimmick-restriction label { display: flex; flex-direction: column; gap: 0.25rem; min-width: 0; }
+.self-core-gimmick-restriction label > span { color: #9fb3cd; font-size: 0.67rem; font-weight: 750; }
+.self-core-gimmick-restriction select { min-width: 0; max-width: 25rem; padding: 0.4rem 0.5rem; border: 1px solid #465e7b; border-radius: 0; background: #0e1928; color: #e1eaf7; font: inherit; font-size: 0.76rem; }
+.self-core-gimmick-restriction small { color: #879bb5; font-size: 0.65rem; }
+
 .self-core-perk-slots {
   margin-top: 0.7rem;
   padding: 0.55rem 0.65rem 0.6rem 1.7rem;
@@ -258,7 +269,8 @@
   background: #102037;
 }
 .self-core-perk-slot-add { width: 100%; height: 100%; min-height: 54px; border: 0; background: transparent; color: #93afd1; font-size: 1.25rem; cursor: pointer; }
-.self-core-perk-slot-add:hover { background: #1b3551; color: #fff; }
+.self-core-perk-slot-add:hover:not(:disabled) { background: #1b3551; color: #fff; }
+.self-core-perk-slot-add:disabled { opacity: 0.35; cursor: not-allowed; }
 .self-core-perk-slot-module { display: flex; flex-direction: column; align-items: center; gap: 0.18rem; width: 100%; min-height: 54px; padding: 0.3rem 0.2rem; border: 0; background: transparent; cursor: pointer; }
 .self-core-perk-slot-module span { max-width: 100%; overflow: hidden; color: #c5d5e9; font-size: 0.58rem; text-overflow: ellipsis; white-space: nowrap; }
 .self-core-perk-slot-remove { position: absolute; top: -6px; right: -6px; display: grid; width: 17px; height: 17px; place-items: center; border: 1px solid #0b1624; border-radius: 50%; background: #7e3440; color: #fff; font-size: 0.8rem; line-height: 1; cursor: pointer; }
@@ -276,7 +288,7 @@
   .self-core-section-heading, .self-core-perks-heading { align-items: flex-start; flex-direction: column; }
   .self-core-module-tiers { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .self-core-element-choices { padding-left: 0; }
-  .self-core-perk-slots { padding-left: 0; }
+  .self-core-gimmick-restriction, .self-core-perk-slots { padding-left: 0; }
   .self-core-tab-switch { width: 100%; }
   .self-core-tab-switch button { flex: 1 1 0; }
 }

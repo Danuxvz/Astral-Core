@@ -31,6 +31,7 @@ import type {
 import CharacterSkillEditorModal, { type CharacterSkillSavePayload } from "./CharacterSkillEditorModal"
 import CharacterSkillTemplateModal from "./CharacterSkillTemplateModal"
 import SkillDetailView from "../Catalog/skills/SkillDetailView"
+import CharacterValueStrip from "./CharacterValueStrip"
 import "../../styles/CharacterSkills.scss"
 import "../../styles/CharacterManagerCompactOverrides.scss"
 
@@ -132,8 +133,6 @@ export default function CharacterSkills() {
   const [perkModuleRows, setPerkModuleRows] = useState<CharacterPerkModule[]>([])
   const [progressRows, setProgressRows] = useState<Awaited<ReturnType<typeof fetchCharacterConstellationProgress>>>([])
   const [referencesLoading, setReferencesLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
-  const [notice, setNotice] = useState<string | null>(null)
   const [editTarget, setEditTarget] = useState<EditTarget | null>(null)
   const [templatePickerOpen, setTemplatePickerOpen] = useState(false)
   const [draggingSkillIndex, setDraggingSkillIndex] = useState<number | null>(null)
@@ -212,7 +211,6 @@ export default function CharacterSkills() {
       setProgressRows(progress)
     }).catch((loadError) => {
       console.error("Could not load character skill progression", loadError)
-      if (!cancelled) setError("Some character skill data could not be loaded.")
     })
     return () => { cancelled = true }
   }, [characterId, ownedCharacterPerkRowIds])
@@ -418,7 +416,6 @@ export default function CharacterSkills() {
     if (!ownerId) return
     void runSync(ownerId).catch((syncError) => {
       console.warn("Character skill changes are saved locally and will sync later", syncError)
-      setNotice("Saved locally. Changes will sync when the connection is available.")
     })
   }, [ownerId])
 
@@ -483,10 +480,6 @@ export default function CharacterSkills() {
           await updateSecondaryStats({ sp: Number(currentData.secondaryStats.sp ?? 0) + pending!.spAdjustment })
           pending!.balanceUpdated = true
           syncAfterChange()
-          const amount = Math.abs(pending!.spAdjustment)
-          setNotice(pending!.spAdjustment > 0
-            ? `Corrected saved skill costs and refunded ${amount} SP.`
-            : `Corrected saved skill costs and deducted ${amount} SP.`)
         }
         pending!.completed = true
       } catch (reconciliationError) {
@@ -496,7 +489,6 @@ export default function CharacterSkills() {
           pending!.retryCount += 1
           setSpReconciliationRetry((value) => value + 1)
         } else {
-          setError("Existing skill SP costs could not be corrected. Please reload the character and try again.")
         }
         return
       } finally {
@@ -513,8 +505,6 @@ export default function CharacterSkills() {
   const handleAcquireAndUseTemplate = async (skill: SkillWithModules) => {
     if (!character || !ownerId) throw new Error("Select a character before copying a skill.")
     const plan = findTemplatePurchases(skill)
-    setError(null)
-    setNotice(null)
     for (const purchase of plan.modulePurchases) {
       await purchaseCharacterModule({
         characterId: character.id,
@@ -544,7 +534,6 @@ export default function CharacterSkills() {
     syncAfterChange()
     setTemplatePickerOpen(false)
     setEditTarget({ characterSkill: null, skill })
-    setNotice("Missing modules and restriction perks were acquired. Finish the skill and save it to spend SP.")
   }
 
   const handleSave = async (payload: CharacterSkillSavePayload) => {
@@ -618,7 +607,6 @@ export default function CharacterSkills() {
     await loadCharacter(characterId)
     syncAfterChange()
     setEditTarget(null)
-    setNotice(`${payload.name} saved · ${payload.spCost} SP spent.`)
   }
 
   const handleDeleteSkill = async (characterSkill: CharacterSkill, skill: SkillWithModules) => {
@@ -629,7 +617,6 @@ export default function CharacterSkills() {
     await loadCharacter(characterId)
     syncAfterChange()
     setEditTarget(null)
-    setNotice(`${skill.name} removed. ${refundedSP} SP refunded.`)
   }
 
   const moveSkill = async (from: number, to: number) => {
@@ -649,34 +636,24 @@ export default function CharacterSkills() {
 
   return (
     <div className="character-skills-page">
-      <header className="character-skills-heading">
-        <div>
-          <span className="character-section-eyebrow">Character abilities</span>
-          <h3>Skills</h3>
-          <p>Build skills using this character's Self Core modules and available restrictions.</p>
-        </div>
-        <div className="character-skills-balance"><span>Available SP</span><strong>{availableSP}</strong></div>
-      </header>
-
-      <div className="character-skills-toolbar">
-        <span className="character-skills-cost-note">Module tiers determine SP cost. Ineficiente doubles only the skill carrying that restriction.</span>
+      <div className="character-skills-toolbar character-skills-toolbar--minimal">
+        <CharacterValueStrip
+          entries={[{ label: "SP", value: availableSP }]}
+          ariaLabel="Available skill points"
+        />
         <div className="character-skills-toolbar-actions">
-          <button type="button" className="character-skill-template-button" onClick={() => setTemplatePickerOpen(true)} disabled={referencesLoading || ownedDefinitionsLoading || !skillRestrictionsLoaded || skillTemplateList.length === 0}>Copy from Compendium</button>
+          <button type="button" className="character-skill-template-button" onClick={() => setTemplatePickerOpen(true)} disabled={referencesLoading || ownedDefinitionsLoading || !skillRestrictionsLoaded || skillTemplateList.length === 0}>Import skill</button>
           <button type="button" className="character-skill-create-button" onClick={() => setEditTarget({ characterSkill: null, skill: null })} disabled={referencesLoading || ownedDefinitionsLoading || !skillRestrictionsLoaded}>＋ New skill</button>
         </div>
       </div>
 
-      {error && <p className="character-skills-message is-error" role="alert">{error}</p>}
-      {notice && <p className="character-skills-message" role="status">{notice}</p>}
-      {(referencesLoading || ownedDefinitionsLoading || !skillRestrictionsLoaded) && <p className="character-skills-empty">Loading skill catalogue and Self Core inventory…</p>}
-
       {perkGrantedSkills.length > 0 && (
         <section className="character-skills-group">
-          <header><h4>Skills from perks</h4><span>Abilities built from modules assigned to perks in the Self Core.</span></header>
+          <header><h4>Skills from perks</h4></header>
           <div className="character-skills-grid character-skills-grid--perks">
             {perkGrantedSkills.map(({ perkId, skill }) => (
               <div className="character-skill-card-wrap is-perk-skill" key={perkId}>
-                <SkillDetailView item={skill} restrictionDefinitions={restrictionDefinitions} initiallyDetailed />
+                <SkillDetailView item={skill} restrictionDefinitions={restrictionDefinitions} showTags={false} iconOnlyModuleToggle showRestrictionTitle={false} />
                 <span className="character-skill-card-origin">Granted by perk</span>
               </div>
             ))}
@@ -694,12 +671,6 @@ export default function CharacterSkills() {
               <article
                 className="character-skill-card-wrap"
                 key={characterSkill.id}
-                draggable
-                onDragStart={(event) => {
-                  event.dataTransfer.setData("text/plain", String(index))
-                  event.dataTransfer.effectAllowed = "move"
-                  setDraggingSkillIndex(index)
-                }}
                 onDragOver={(event) => event.preventDefault()}
                 onDrop={(event) => {
                   event.preventDefault()
@@ -707,10 +678,22 @@ export default function CharacterSkills() {
                   if (Number.isInteger(from)) void moveSkill(from, index)
                   setDraggingSkillIndex(null)
                 }}
-                onDragEnd={() => setDraggingSkillIndex(null)}
               >
-                <div className={draggingSkillIndex === index ? "is-dragging" : ""}>
-                  <SkillDetailView item={skill} restrictionDefinitions={restrictionDefinitions} initiallyDetailed />
+                <div
+                  className="character-skill-card-drag-surface"
+                  draggable
+                  onDragStart={(event) => {
+                    event.dataTransfer.setData("text/plain", String(index))
+                    event.dataTransfer.effectAllowed = "move"
+                    const card = event.currentTarget.closest<HTMLElement>(".character-skill-card-wrap")
+                    if (card) event.dataTransfer.setDragImage(card, card.offsetWidth / 2, Math.min(28, card.offsetHeight / 2))
+                    setDraggingSkillIndex(index)
+                  }}
+                  onDragEnd={() => setDraggingSkillIndex(null)}
+                  aria-hidden="true"
+                />
+                <div className={`character-skill-card-content${draggingSkillIndex === index ? " is-dragging" : ""}`} draggable={false}>
+                  <SkillDetailView item={skill} restrictionDefinitions={restrictionDefinitions} showTags={false} iconOnlyModuleToggle showRestrictionTitle={false} />
                 </div>
                 <div className="character-skill-card-actions">
                   <button type="button" className="character-skill-edit-button" onClick={() => setEditTarget({ characterSkill, skill })} aria-label={`Edit ${skill.name}`} title="Edit skill">

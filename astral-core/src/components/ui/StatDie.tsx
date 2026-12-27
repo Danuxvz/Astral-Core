@@ -14,13 +14,14 @@ const LABELS: Partial<Record<StatKey, string>> = {
 
 export default function StatDie({ stat, size = 24 }: StatDieProps) {
   const label = LABELS[stat] ?? stat.toUpperCase()
+  const renderedSize = Math.round(size * 1.08)
 
   return (
     <svg
       className="stat-die"
       viewBox="0 0 32 32"
-      width={size}
-      height={size}
+      width={renderedSize}
+      height={renderedSize}
       aria-label={label}
       role="img"
     >

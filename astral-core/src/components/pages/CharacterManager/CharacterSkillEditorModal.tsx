@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react"
 import { createPortal } from "react-dom"
 import type { Module, SkillWithModules, SkillRestrictionDef, StatKey } from "../../../types/Types"
-import { BASE_SLOT_COUNT, MAX_SKILL_RESTRICTIONS } from "../../../types/core/Skill"
+import { BASE_SLOT_COUNT } from "../../../types/core/Skill"
+import { getSkillSPMultiplier } from "../../../services/CharacterSelfCoreService"
 import { getSkillModuleEpCost, getSkillStatRequirements } from "../../../services/skillModuleRules"
-import { getCharacterSkillSPMultiplier } from "../../../services/CharacterSelfCoreService"
 import SlotGrid, { type GridSlot } from "../../ui/SlotGrid"
 import SlotListView from "../../ui/SlotListView"
 import ModulePickerModal from "../../ui/ModulePickerModal"
@@ -38,6 +38,8 @@ interface CharacterSkillEditorModalProps {
   ownedModules: Module[]
   allModules: Module[]
   ownedRestrictions: SkillRestrictionDef[]
+  /** Masoquista raises this character's restriction limit from one to two. */
+  maxRestrictions: number
   availableSP: number
   onSave: (payload: CharacterSkillSavePayload) => Promise<void>
   onDelete?: () => Promise<void>
@@ -52,6 +54,7 @@ export default function CharacterSkillEditorModal({
   ownedModules,
   allModules,
   ownedRestrictions,
+  maxRestrictions,
   availableSP,
   onSave,
   onDelete,
@@ -76,7 +79,6 @@ export default function CharacterSkillEditorModal({
   const ownedModuleById = useMemo(() => Object.fromEntries(ownedModules.map((module) => [module.id, module])), [ownedModules])
   const modules = useMemo<(Module | null)[]>(() => moduleIds.map((id) => id ? ownedModuleById[id] ?? allModules.find((module) => module.id === id) ?? null : null), [moduleIds, ownedModuleById, allModules])
   const restrictionById = useMemo(() => Object.fromEntries(ownedRestrictions.map((restriction) => [restriction.id, restriction])), [ownedRestrictions])
-  const spMultiplier = getCharacterSkillSPMultiplier(restrictionIds, ownedRestrictions)
   const statRequirements = useMemo(() => getSkillStatRequirements(modules), [modules])
   const effectiveStatA = statRequirements[0] ?? statA
   const effectiveStatB = statRequirements[1] ?? statB
@@ -106,7 +108,8 @@ export default function CharacterSkillEditorModal({
   }, [onClose, saving, deleting, pickerIndex])
 
   const baseSPCost = modules.reduce((sum, module) => sum + (module?.tier ?? 0), 0)
-  const totalSP = baseSPCost * spMultiplier
+  // Ineficiente affects only skills that explicitly select that restriction.
+  const totalSP = baseSPCost * getSkillSPMultiplier(restrictionIds, ownedRestrictions)
   const restrictionEP = restrictionIds.reduce((sum, id) => sum + (restrictionById[id]?.ep_cost ?? 0), 0)
   const totalEP = Math.round((restrictionEP + getSkillModuleEpCost(modules)) * 100) / 100
   const previousSP = isEditing ? previousSPCost : 0
@@ -121,7 +124,7 @@ export default function CharacterSkillEditorModal({
   }) : null), [modules, initialData?.id])
 
   const availableRestrictions = ownedRestrictions.filter((restriction) => !restrictionIds.includes(restriction.id))
-  const canAddRestriction = restrictionIds.length < MAX_SKILL_RESTRICTIONS && availableRestrictions.length > 0
+  const canAddRestriction = restrictionIds.length < maxRestrictions && availableRestrictions.length > 0
   const ownedModuleIds = ownedModules.map((module) => module.id)
 
   const setModuleAt = (index: number, module: Module) => {
@@ -156,7 +159,7 @@ export default function CharacterSkillEditorModal({
   }
 
   const addRestriction = (id: string) => {
-    if (!id || restrictionIds.includes(id) || restrictionIds.length >= MAX_SKILL_RESTRICTIONS) return
+    if (!id || restrictionIds.includes(id) || restrictionIds.length >= maxRestrictions) return
     setRestrictionIds((current) => [...current, id])
   }
 
@@ -168,6 +171,7 @@ export default function CharacterSkillEditorModal({
     if (moduleIds.every((id) => !id)) return setError("Add at least one module to the skill.")
     if (statRequirements.length > 2) return setError("This skill contains more than two different stat requirements.")
     if (moduleIds.some((id) => id && !ownedModuleById[id])) return setError("A selected module is not in this character's Self Core.")
+    if (restrictionIds.length > maxRestrictions) return setError("Masoquista is required to use two skill restrictions. Remove one restriction or acquire Masoquista.")
     if (restrictionIds.some((id) => !restrictionById[id])) return setError("A selected restriction is not in this character's Self Core.")
     if (spAfterSave < 0) return setError(`Not enough SP. This skill costs ${totalSP} SP; ${availableSP} SP is available.`)
 

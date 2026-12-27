@@ -17,10 +17,12 @@ interface SkillDetailViewProps {
   showSpCost?: boolean
   compact?: boolean
   initiallyDetailed?: boolean
+  iconOnlyModuleToggle?: boolean
+  showRestrictionTitle?: boolean
   restrictionDefinitions?: SkillRestrictionDef[]
 }
 
-export default function SkillDetailView({ item, showTags = true, showSpCost = true, compact = false, initiallyDetailed = false, restrictionDefinitions = [] }: SkillDetailViewProps) {
+export default function SkillDetailView({ item, showTags = true, showSpCost = true, compact = false, initiallyDetailed = false, iconOnlyModuleToggle = false, showRestrictionTitle = true, restrictionDefinitions = [] }: SkillDetailViewProps) {
   const [detailed, setDetailed] = useState(initiallyDetailed)
   const loaded = useSkillRestrictionStore((state) => state.loaded)
   const loadDefs = useSkillRestrictionStore((state) => state.load)
@@ -44,19 +46,44 @@ export default function SkillDetailView({ item, showTags = true, showSpCost = tr
       <header className="module-detail-header">
         <SkillTypeIcon modules={modules} />
         <h2 className="module-detail-name">{item.name}</h2>
-        <span className="skill-detail-stats"><StatDie stat={statA} size={25} /><span className="skill-detail-stat-plus">+</span><StatDie stat={statB} size={25} /></span>
+        <span className="skill-detail-stats"><StatDie stat={statA} size={26} /><span className="skill-detail-stat-plus">+</span><StatDie stat={statB} size={26} /></span>
         <div className="skill-detail-costs">
           {showSpCost && <span className="skill-detail-sp">{item.spCost} SP</span>}
           {totalEP !== 0 && <span className="skill-detail-ep"><BatteryIcon size={14} />{totalEP} EP</span>}
         </div>
       </header>
       <section className="skill-detail-slots">
-        <div className="skill-detail-slots-header"><span className="skill-detail-slots-title">Modules</span><button type="button" className="skill-detail-view-toggle" onClick={() => setDetailed((value) => !value)}>{detailed ? "Compact view" : "Detailed view"}</button></div>
-        {detailed ? <SlotListView slots={item.modules} /> : <SlotGrid slots={item.modules} mode="view" />}
+        {iconOnlyModuleToggle ? (
+          <div className="skill-detail-slot-content">
+            {detailed ? <SlotListView slots={item.modules} /> : <SlotGrid slots={item.modules} mode="view" />}
+            <button
+              type="button"
+              className={`skill-detail-view-toggle${detailed ? " is-expanded" : ""}`}
+              onClick={() => setDetailed((value) => !value)}
+              aria-label={detailed ? "Collapse module details" : "Expand module details"}
+              aria-expanded={detailed}
+              title={detailed ? "Collapse module details" : "Expand module details"}
+            >
+              <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false">
+                <path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            </button>
+          </div>
+        ) : (
+          <>
+            <div className="skill-detail-slots-header">
+              <span className="skill-detail-slots-title">Modules</span>
+              <button type="button" className="skill-detail-view-toggle skill-detail-view-toggle--text" onClick={() => setDetailed((value) => !value)}>
+                {detailed ? "Compact view" : "Detailed view"}
+              </button>
+            </div>
+            {detailed ? <SlotListView slots={item.modules} /> : <SlotGrid slots={item.modules} mode="view" />}
+          </>
+        )}
       </section>
       {restrictionIds.length > 0 && (
         <section className="skill-detail-restrictions">
-          <h3 className="skill-detail-section-title">Restrictions</h3>
+          {showRestrictionTitle && <h3 className="skill-detail-section-title">Restrictions</h3>}
           {restrictionIds.map((restrictionId) => {
             const definition = byId[restrictionId]
             return <div key={restrictionId} className="skill-detail-restriction"><div className="skill-detail-restriction-name">{definition?.name ?? restrictionId}</div>{definition?.description && <div className="skill-detail-restriction-desc">{definition.description}</div>}</div>

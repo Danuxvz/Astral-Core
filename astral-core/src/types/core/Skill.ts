@@ -4,6 +4,7 @@ import type { Module } from "./Module"
 
 export const BASE_SLOT_COUNT = 5
 export const MAX_SKILL_RESTRICTIONS = 1
+export const MASOQUISTA_MAX_SKILL_RESTRICTIONS = 2
 
 export interface Skill extends BaseContent {
   slots: number

@@ -3,6 +3,7 @@ import CatalogModuleIcon from "./CatalogModuleIcon"
 import RichText from "./RichText"
 import TierDots from "./TierDots"
 import HoverPopup from "./HoverPopup"
+import ModuleTagList from "./ModuleTagList"
 import "../styles/SlotCell.scss"
 
 export interface SlotCellProps {
@@ -31,6 +32,7 @@ function ModulePreview({ module, colorlessIcon }: { module: Module; colorlessIco
           <RichText text={module.description} />
         </div>
       )}
+      <ModuleTagList module={module} className="slot-module-preview-tags" />
     </div>
   )
 }
@@ -75,7 +77,7 @@ export default function SlotCell({
     >
       <CatalogModuleIcon module={module} alt={module.name} size={24} colorless={colorlessIcon} />
       {isEdit && onRemove && (
-        <button type="button" className="slot-cell-remove" onClick={(e) => { e.stopPropagation(); onRemove() }} aria-label={`Quitar ${module.name}`}>
+        <button type="button" className="slot-cell-remove" onClick={(event) => { event.stopPropagation(); onRemove() }} aria-label={`Quitar ${module.name}`}>
           ×
         </button>
       )}
@@ -83,7 +85,7 @@ export default function SlotCell({
   )
 
   return (
-    <HoverPopup content={<ModulePreview module={module} colorlessIcon={colorlessIcon} />} maxWidth={320}>
+    <HoverPopup content={<ModulePreview module={module} colorlessIcon={colorlessIcon} />} maxWidth={340}>
       {cell}
     </HoverPopup>
   )

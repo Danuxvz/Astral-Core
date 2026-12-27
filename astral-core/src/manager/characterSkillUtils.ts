@@ -23,6 +23,7 @@ export function normalizePerkName(value: string): string {
 
 function getModuleSlotTarget(perk: Perk): string {
   const name = normalizePerkName(perk.name)
+  if (name.includes("gimmickset")) return "gimmick-set"
   if (name.includes("gimmickdraw")) return "gimmick-draw"
   if (name.includes("transformacion")) return "transformacion"
   if (name.includes("gimmick")) return "gimmick"
@@ -33,29 +34,50 @@ function getModuleSlotTarget(perk: Perk): string {
 function targetsSamePerk(target: string, perk: Perk): boolean {
   const targetKey = normalizePerkName(target.replace(/-/g, " "))
   const perkKey = getModuleSlotTarget(perk)
+  if (targetKey === "gimmickset") return perkKey === "gimmick-set"
   if (targetKey === "gimmick") return perkKey === "gimmick"
   if (targetKey === "gimmickdraw") return perkKey === "gimmick-draw"
   return perkKey === targetKey || (targetKey.length > 0 && perkKey.includes(targetKey))
 }
 
-/** Keeps the slot rules in the Self Core and Skills tab consistent. */
-export function getPerkModuleSlotCount(target: Perk, allPerks: Perk[]): number {
+/**
+ * Keeps the slot rules in the Self Core and Skills tab consistent.
+ * Gimmick Set is a dedicated perk rule: it grants one additional effect slot
+ * only to a Gimmick whose own selected restriction has at least +2 slots.
+ */
+export function getPerkModuleSlotCount(
+  target: Perk,
+  allPerks: Perk[],
+  selectedRestriction?: Perk | null,
+): number {
   if (target.perk_type !== "Perk") return 0
-  const base = Math.max(0, Math.trunc(Number(target.slots_bonus ?? 0) || 0))
   const targetKey = getModuleSlotTarget(target)
+  if (targetKey === "gimmick-set") return 0
+
+  const isGimmick = targetKey === "gimmick" || targetKey === "gimmick-draw"
+  const base = isGimmick
+    ? 1
+    : Math.max(0, Math.trunc(Number(target.slots_bonus ?? 0) || 0))
+
   const explicitBonus = allPerks.reduce((sum, perk) => {
-    if (perk.id === target.id || !perk.module_slots_target) return sum
+    if (perk.id === target.id || getModuleSlotTarget(perk) === "gimmick-set" || !perk.module_slots_target) return sum
     if (!targetsSamePerk(perk.module_slots_target, target)) return sum
     return sum + Math.trunc(Number(perk.module_slots_bonus ?? 0) || 0)
   }, 0)
+
   const legacyBonus = allPerks.reduce((sum, perk) => {
     if (perk.id === target.id) return sum
     const bonusName = normalizePerkName(perk.name)
     if (targetKey === "transformacion" && bonusName === "bendiciondelaluna") return sum + 1
-    if (targetKey === "gimmick" && bonusName.includes("gimmick") && /(bendicion|espacio|slot|bonus)/.test(bonusName)) return sum + 1
     return sum
   }, 0)
-  return Math.max(0, base + explicitBonus + legacyBonus)
+
+  const hasGimmickSet = isGimmick && allPerks.some((perk) => getModuleSlotTarget(perk) === "gimmick-set")
+  const restrictionGrantsAdditionalSlot = selectedRestriction?.perk_type === "Restricción" &&
+    Number(selectedRestriction.slots_bonus ?? 0) >= 2
+  const gimmickSetBonus = hasGimmickSet && restrictionGrantsAdditionalSlot ? 1 : 0
+
+  return Math.max(0, base + explicitBonus + legacyBonus + gimmickSetBonus)
 }
 
 export interface PerkGrantedSkill {
@@ -72,14 +94,20 @@ export function buildPerkGrantedSkills(input: {
 }): PerkGrantedSkill[] {
   const { data, perks, perkModuleRows, modulesById } = input
   const perkById = new Map(perks.map((perk) => [perk.id, perk]))
+  const allOwnedPerkDefinitions = data.perks
+    .map((entry) => perkById.get(entry.perk_id))
+    .filter((entry): entry is Perk => Boolean(entry))
   const results: PerkGrantedSkill[] = []
 
   for (const owned of data.perks) {
     const perk = perkById.get(owned.perk_id)
     if (!perk || perk.perk_type !== "Perk") continue
-    const slotCount = getPerkModuleSlotCount(perk, data.perks
-      .map((entry) => perkById.get(entry.perk_id))
-      .filter((entry): entry is Perk => Boolean(entry)))
+    const selectedRestriction = owned.selected_restriction_id
+      ? allOwnedPerkDefinitions.find((candidate) =>
+          candidate.id === owned.selected_restriction_id && candidate.perk_type === "Restricción",
+        ) ?? null
+      : null
+    const slotCount = getPerkModuleSlotCount(perk, allOwnedPerkDefinitions, selectedRestriction)
     if (slotCount <= 0) continue
 
     const rows = perkModuleRows
@@ -118,7 +146,7 @@ export function buildPerkGrantedSkills(input: {
       spCost: 0,
       epCost: Math.round(getSkillModuleEpCost(modules) * 100) / 100,
       modules: slots as SkillWithModules["modules"],
-      restriction_ids: [],
+      restriction_ids: owned.selected_restriction_id ? [owned.selected_restriction_id] : [],
     }
     results.push({ perkId: owned.id, skill })
   }

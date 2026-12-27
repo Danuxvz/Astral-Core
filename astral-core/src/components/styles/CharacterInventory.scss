@@ -1,0 +1,544 @@
+.character-section-content-inventory {
+  min-width: 0;
+  padding: clamp(0.75rem, 1.5vw, 1.2rem);
+}
+
+.character-inventory-page {
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+  min-width: 0;
+  color: #edf2f8;
+}
+
+.character-inventory-header,
+.character-inventory-header-actions,
+.character-inventory-section-heading,
+.character-inventory-card-heading,
+.character-inventory-picker-header,
+.character-inventory-picker-item-heading,
+.character-inventory-picker-footer,
+.character-inventory-edit-actions {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.character-inventory-header,
+.character-inventory-section-heading,
+.character-inventory-picker-header,
+.character-inventory-picker-footer {
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.character-inventory-header {
+  padding-bottom: 0.6rem;
+  border-bottom: 1px solid #405873;
+}
+
+.character-inventory-header h2,
+.character-inventory-picker-header h2 {
+  margin: 0.12rem 0 0;
+  color: #edf2f8;
+  font-size: 1.05rem;
+}
+
+.character-inventory-header .character-value-strip {
+  flex: 0 0 auto;
+}
+
+.character-inventory-add-button,
+.character-inventory-action,
+.character-inventory-icon-action,
+.character-inventory-picker-item button,
+.character-inventory-picker-footer button,
+.character-inventory-owned-picker-row {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 29px;
+  padding: 0.3rem 0.58rem;
+  border: 1px solid #59799d;
+  border-radius: 5px;
+  background: #294666;
+  color: #edf4ff;
+  font: inherit;
+  font-size: 0.68rem;
+  font-weight: 750;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.character-inventory-add-button:hover,
+.character-inventory-action:not(:disabled):hover,
+.character-inventory-picker-item button:not(:disabled):hover,
+.character-inventory-picker-footer button:hover,
+.character-inventory-owned-picker-row:hover {
+  border-color: #91b9eb;
+  background: #355a82;
+}
+
+.character-inventory-action:disabled,
+.character-inventory-picker-item button:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.character-inventory-action.is-remove {
+  border-color: #79565d;
+  background: #3b2932;
+  color: #ffdfe2;
+}
+
+.character-inventory-action.is-subtle {
+  border-color: #405873;
+  background: transparent;
+  color: #aebed2;
+}
+
+.character-inventory-icon-action {
+  display: grid;
+  flex: 0 0 27px;
+  width: 27px;
+  min-height: 27px;
+  padding: 0;
+  place-items: center;
+  border-color: #405873;
+  background: transparent;
+  font-size: 0.9rem;
+}
+
+.character-inventory-message {
+  margin: 0;
+  padding: 0.4rem 0.55rem;
+  border: 1px solid #47698c;
+  background: #182b40;
+  color: #c9dbee;
+  font-size: 0.72rem;
+}
+
+.character-inventory-message.is-error {
+  border-color: #85535a;
+  color: #ffb3b3;
+}
+
+.character-inventory-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-width: 0;
+  padding-top: 0.7rem;
+  border-top: 1px solid #405873;
+}
+
+.character-inventory-section-heading h3 {
+  margin: 0;
+  color: #e2edf9;
+  font-size: 0.88rem;
+}
+
+.character-inventory-equipped-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.character-inventory-empty-slot {
+  display: grid;
+  min-width: 0;
+  min-height: 74px;
+  place-items: center;
+  border: 1px dashed #506b89;
+  border-radius: 6px;
+  background: rgba(22, 35, 56, 0.45);
+  color: #a9c4e5;
+  cursor: pointer;
+  transition: border-color 0.14s ease, background 0.14s ease, color 0.14s ease;
+}
+
+.character-inventory-empty-slot:hover {
+  border-color: #8bb8ff;
+  background: rgba(43, 79, 138, 0.22);
+  color: #edf4ff;
+}
+
+.character-inventory-empty-slot span {
+  font-size: 1.65rem;
+  font-weight: 300;
+  line-height: 1;
+}
+
+.character-inventory-item-card {
+  min-width: 0;
+  padding: 0.55rem;
+  border: 1px solid #3e5876;
+  border-radius: 6px;
+  background: #162338;
+  cursor: grab;
+  user-select: text;
+  transition: opacity 0.12s ease, border-color 0.12s ease, background 0.12s ease;
+}
+
+.character-inventory-item-card:active { cursor: grabbing; }
+.character-inventory-item-card.is-dragging { opacity: 0.42; border-color: #8bb8ff; }
+.character-inventory-item-card.is-equipped { border-color: #6685a8; background: #192b41; }
+.character-inventory-item-card.is-slot-card { min-height: 0; }
+.character-inventory-item-interactive { padding: 0.14rem; cursor: default; user-select: text; }
+.character-inventory-item-interactive button,
+.character-inventory-item-interactive input,
+.character-inventory-item-interactive textarea { cursor: auto; }
+
+.character-inventory-card-heading {
+  gap: 0.42rem;
+}
+
+.character-inventory-item-name {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 0.08rem;
+  min-width: 0;
+}
+
+.character-inventory-item-name strong {
+  overflow: hidden;
+  color: #edf4ff;
+  font-size: 0.76rem;
+  text-overflow: ellipsis;
+}
+
+.character-inventory-item-name span {
+  color: #9fb2ca;
+  font-size: 0.6rem;
+}
+
+.character-inventory-card-actions {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 0.25rem;
+  margin-left: auto;
+}
+
+.character-inventory-action {
+  min-height: 26px;
+  padding: 0.22rem 0.42rem;
+  font-size: 0.62rem;
+}
+
+.character-inventory-disclosure-toggle {
+  display: grid;
+  flex: 0 0 25px;
+  width: 25px;
+  height: 25px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: #b7cce7;
+  cursor: pointer;
+}
+
+.character-inventory-disclosure-toggle:hover { background: rgba(122, 162, 247, 0.12); color: #edf4ff; }
+.character-inventory-disclosure-toggle .persisted-disclosure-indicator {
+  display: inline-flex;
+  width: auto;
+  height: auto;
+  min-width: 1rem;
+  min-height: 1rem;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  font-size: 1.2rem;
+  line-height: 0.8;
+  transform: rotate(0deg);
+  transition: transform 0.14s ease;
+}
+.character-inventory-disclosure-toggle .persisted-disclosure-indicator.is-open { transform: rotate(180deg); }
+
+.character-inventory-quantity {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin-top: 0.35rem;
+}
+.character-inventory-quantity strong {
+  min-width: 1.1rem;
+  color: #e6eef8;
+  font-size: 0.68rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.character-inventory-quantity button {
+  display: grid;
+  width: 22px;
+  height: 22px;
+  place-items: center;
+  border: 1px solid #405873;
+  border-radius: 4px;
+  background: #203650;
+  color: #dce8f8;
+  font: inherit;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.character-inventory-component-modules {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.22rem;
+  margin-top: 0.35rem;
+}
+.character-inventory-component-module {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  min-width: 0;
+  padding: 0.1rem 0.2rem;
+  border: 1px solid rgba(64, 88, 115, 0.65);
+  border-radius: 4px;
+  background: rgba(10, 20, 34, 0.3);
+  color: #cbd9e9;
+  font-size: 0.6rem;
+}
+.character-inventory-component-module span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.character-inventory-component-module .module-icon { flex: 0 0 auto; }
+
+.character-inventory-expanded-content {
+  min-width: 0;
+  margin-top: 0.38rem;
+  padding-top: 0.38rem;
+  border-top: 1px solid rgba(64, 88, 115, 0.5);
+  color: #c0cfe0;
+  font-size: 0.66rem;
+  line-height: 1.4;
+}
+.character-inventory-expanded-content.is-component { margin-top: 0.3rem; }
+.character-inventory-description p,
+.character-inventory-effect p { margin: 0; }
+.character-inventory-no-description { margin: 0; color: #849ab5; font-size: 0.62rem; }
+.character-inventory-effects { display: flex; flex-direction: column; gap: 0.18rem; margin-top: 0.25rem; }
+.character-inventory-effect strong { display: block; margin-bottom: 0.04rem; color: #dbe8f8; font-size: 0.65rem; }
+.character-inventory-linked-skills { display: flex; flex-direction: column; gap: 0.25rem; margin-top: 0.25rem; }
+.character-inventory-linked-skills .skill-detail { padding: 0.25rem 0.35rem; border: 1px solid rgba(75, 103, 137, 0.55); background: rgba(10, 20, 34, 0.35); }
+.character-inventory-linked-modules { display: flex; flex-wrap: wrap; gap: 0.25rem; margin-top: 0.25rem; }
+.character-inventory-module { display: inline-flex; align-items: center; gap: 0.2rem; padding: 0.12rem 0.25rem; border: 1px solid #405873; border-radius: 4px; background: #1b3049; color: #dce8f8; font-size: 0.62rem; }
+
+.character-inventory-edit-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin-top: 0.4rem;
+  padding: 0.45rem;
+  border: 1px solid #405873;
+  background: rgba(9, 18, 31, 0.42);
+}
+.character-inventory-edit-form label { display: flex; flex-direction: column; gap: 0.14rem; color: #9fb2ca; font-size: 0.62rem; }
+.character-inventory-edit-form input,
+.character-inventory-edit-form textarea {
+  width: 100%;
+  min-width: 0;
+  padding: 0.35rem 0.42rem;
+  border: 1px solid #405873;
+  border-radius: 4px;
+  background: #0d1725;
+  color: #edf4ff;
+  font: inherit;
+  font-size: 0.7rem;
+  resize: vertical;
+}
+.character-inventory-edit-actions { justify-content: flex-end; gap: 0.3rem; }
+
+.character-inventory-overflow {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0.45rem 0.55rem;
+  border: 1px solid #785d50;
+  border-radius: 5px;
+  background: rgba(77, 49, 38, 0.22);
+}
+.character-inventory-overflow > strong { color: #e9c0a0; font-size: 0.7rem; }
+.character-inventory-overflow > span { color: #c7ad9e; font-size: 0.65rem; }
+
+.character-inventory-equipment-section .character-inventory-list,
+.character-inventory-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.45rem;
+  min-width: 0;
+}
+.character-inventory-list.is-consumable { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.character-inventory-list.is-component { grid-template-columns: repeat(auto-fill, minmax(min(100%, 190px), 1fr)); gap: 0.35rem; }
+.character-inventory-component-section .character-inventory-item-card { padding: 0.42rem; }
+.character-inventory-component-section .character-inventory-card-heading .module-icon { width: 25px !important; height: 25px !important; }
+.character-inventory-component-section .character-inventory-item-name strong { font-size: 0.7rem; }
+.character-inventory-component-section .character-inventory-component-module { padding: 0.06rem; }
+
+.character-inventory-empty,
+.character-inventory-unknown {
+  margin: 0;
+  padding: 0.35rem 0;
+  color: #91a7c0;
+  font-size: 0.68rem;
+}
+.character-inventory-unknown { padding: 0.35rem 0.5rem; border: 1px solid #705a55; background: #2c2328; }
+
+.character-inventory-picker-backdrop {
+  position: fixed;
+  z-index: 15000;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: rgba(3, 8, 15, 0.82);
+  backdrop-filter: blur(4px);
+}
+.character-inventory-picker {
+  display: flex;
+  flex-direction: column;
+  width: min(1180px, 97vw);
+  max-height: min(90vh, 900px);
+  min-height: 0;
+  padding: 0.85rem;
+  overflow: hidden;
+  border: 1px solid #536d8b;
+  border-radius: 8px;
+  background: #111d2d;
+  color: #edf2f8;
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.55);
+}
+.character-inventory-picker-header { padding-bottom: 0.6rem; border-bottom: 1px solid #405873; }
+.character-inventory-picker-close {
+  display: grid;
+  flex: 0 0 32px;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  padding: 0 0 2px;
+  border: 1px solid #536d8b;
+  border-radius: 5px;
+  background: transparent;
+  color: #edf2f8;
+  font: inherit;
+  font-size: 1.35rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.character-inventory-picker-close:hover { border-color: #91b9eb; color: #fff; }
+.character-inventory-search {
+  width: 100%;
+  margin: 0.6rem 0 0.45rem;
+  padding: 0.48rem 0.58rem;
+  border: 1px solid #405873;
+  border-radius: 5px;
+  background: #0d1725;
+  color: #edf2f8;
+  font: inherit;
+  font-size: 0.76rem;
+}
+.character-inventory-picker-list {
+  display: grid;
+  flex: 1 1 auto;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-content: start;
+  gap: 0.4rem;
+  min-height: 120px;
+  overflow: auto;
+  padding: 0.4rem 0.1rem;
+}
+.character-inventory-picker-item {
+  min-width: 0;
+  padding: 0.42rem 0.5rem;
+  border: 1px solid rgba(64, 88, 115, 0.72);
+  border-radius: 5px;
+  background: #162338;
+}
+.character-inventory-picker-item-heading { gap: 0.4rem; }
+.character-inventory-picker-item-heading > div { display: flex; flex: 1 1 auto; flex-direction: column; gap: 0.05rem; min-width: 0; }
+.character-inventory-picker-item strong { overflow: hidden; color: #edf4ff; font-size: 0.7rem; text-overflow: ellipsis; }
+.character-inventory-picker-item span { color: #9fb2ca; font-size: 0.58rem; }
+.character-inventory-picker-item p {
+  display: -webkit-box;
+  min-height: 2.2em;
+  margin: 0.26rem 0 0.12rem;
+  overflow: hidden;
+  color: #afc0d5;
+  font-size: 0.62rem;
+  line-height: 1.35;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.character-inventory-picker-item > small { display: inline-block; margin-right: 0.45rem; color: #89a3c1; font-size: 0.56rem; }
+.character-inventory-picker-footer { gap: 0.6rem; margin-top: 0.5rem; padding-top: 0.55rem; border-top: 1px solid #405873; }
+.character-inventory-picker-footer span { color: #9fb2ca; font-size: 0.62rem; }
+.character-inventory-owned-picker-row {
+  justify-content: flex-start;
+  width: 100%;
+  min-height: 48px;
+  gap: 0.45rem;
+  padding: 0.4rem 0.5rem;
+  border-color: #3d5878;
+  background: #162338;
+  text-align: left;
+}
+.character-inventory-owned-picker-row > span:first-of-type { display: flex; flex: 1 1 auto; flex-direction: column; min-width: 0; gap: 0.05rem; }
+.character-inventory-owned-picker-row strong { color: #edf4ff; font-size: 0.7rem; }
+.character-inventory-owned-picker-row small { color: #9fb2ca; font-size: 0.6rem; }
+.character-inventory-select-label { color: #b9d3f3; font-size: 0.62rem; }
+.character-inventory-owned-picker-list { display: flex; flex-direction: column; }
+
+@media (max-width: 960px) {
+  .character-inventory-list.is-consumable { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 700px) {
+  .character-inventory-header { align-items: flex-start; }
+  .character-inventory-equipped-grid,
+  .character-inventory-equipment-section .character-inventory-list,
+  .character-inventory-list { grid-template-columns: 1fr; }
+  .character-inventory-list.is-consumable { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 560px) {
+  .character-inventory-picker-backdrop { padding: 0.35rem; }
+  .character-inventory-picker { width: 100%; max-height: 96dvh; padding: 0.6rem; }
+  .character-inventory-picker-list { grid-template-columns: 1fr; }
+  .character-inventory-list.is-consumable { grid-template-columns: 1fr; }
+  .character-inventory-section-heading { align-items: flex-start; }
+  .character-inventory-card-heading { flex-wrap: wrap; }
+  .character-inventory-card-actions { margin-left: auto; }
+}
+
+/* A dedicated underlay is the only draggable surface. The visible card content
+   sits above it, so text selection and buttons never become native drag handles. */
+.character-inventory-item-card {
+  position: relative;
+  isolation: isolate;
+}
+.character-inventory-card-drag-surface {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  border-radius: inherit;
+  cursor: grab;
+}
+.character-inventory-card-drag-surface:active { cursor: grabbing; }
+.character-inventory-item-interactive {
+  position: relative;
+  z-index: 1;
+}
+
+/* A denser component grid keeps more component cards visible across the row. */
+.character-inventory-component-section .character-inventory-list.is-component {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr));
+}
+
+/* Keep the picker close glyph optically centered in its hit target. */
+.character-inventory-picker-close {
+  padding: 0;
+  line-height: 1;
+  place-items: center;
+}

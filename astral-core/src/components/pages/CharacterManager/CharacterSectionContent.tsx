@@ -1,21 +1,17 @@
-import type { CharacterSection, CharacterSectionContentProps } from "../../../types/Types"
+import type { CharacterSectionContentProps } from "../../../types/Types"
 import CharacterSummary from "./CharacterSummary"
 import CharacterSkills from "./CharacterSkills"
 import CharacterStatsEditor from "./CharacterStatsEditor"
 import CharacterLaboratory from "./CharacterLaboratory"
 import CharacterSelfCore from "./CharacterSelfCore"
+import CharacterInventory from "./CharacterInventory"
 import { useCharacterStore } from "../../../manager/CharacterStore"
 import { FormInput } from "../../ui/FormControls"
-
-const SECTION_INFO: Record<Exclude<CharacterSection, "summary" | "stats" | "laboratory">, { title: string; description: string }> = {
-  skills: { title: "Skills", description: "" },
-  "self-core": { title: "Self Core", description: "" },
-  inventory: { title: "Inventory", description: "" },
-}
 
 export default function CharacterSectionContent({ section, onPublishableChange }: CharacterSectionContentProps) {
   const characterData = useCharacterStore((state) => state.data)
   const updateSecondaryStats = useCharacterStore((state) => state.updateSecondaryStats)
+
   if (section === "summary") {
     return (
       <section className="character-section-content">
@@ -29,6 +25,14 @@ export default function CharacterSectionContent({ section, onPublishableChange }
     return (
       <section className="character-section-content character-section-content-skills">
         <CharacterSkills />
+      </section>
+    )
+  }
+
+  if (section === "inventory") {
+    return (
+      <section className="character-section-content character-section-content-inventory">
+        <CharacterInventory />
       </section>
     )
   }
@@ -81,15 +85,5 @@ export default function CharacterSectionContent({ section, onPublishableChange }
     )
   }
 
-  const info = SECTION_INFO[section]
-  return (
-    <section className="character-section-content">
-      <div className="character-section-heading"><div><span className="character-section-eyebrow">{""}</span><h2>{info.title}</h2></div></div>
-      <div className="character-section-placeholder">
-        <span className="character-placeholder-mark">✦</span>
-        <h3>{info.title} workspace</h3>
-        <p>{info.description}</p>
-      </div>
-    </section>
-  )
+  return null
 }

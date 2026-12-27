@@ -1,6 +1,6 @@
 .hover-popup {
   position: fixed;
-  z-index: 9999;
+  z-index: 32000;
   padding: 0.65rem 0.85rem;
   background: rgba(15, 25, 45, 0.98);
   color: #e0e8ff;
@@ -9,14 +9,14 @@
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
   font-size: 0.85rem;
   line-height: 1.45;
-  pointer-events: none;          /* tooltip, not a menu */
+  pointer-events: none;
   backdrop-filter: blur(4px);
   animation: hover-popup-fade 0.12s ease-out;
 }
 
 @keyframes hover-popup-fade {
   from { opacity: 0; transform: translateY(2px); }
-  to   { opacity: 1; transform: translateY(0); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
 .tag-tooltip-title {
@@ -26,10 +26,7 @@
   font-size: 0.9rem;
 }
 
-.tag-tooltip-body {
-  color: #c0d0f0;
-}
-
+.tag-tooltip-body { color: #c0d0f0; }
 .tag-tooltip-hint {
   margin-top: 0.45rem;
   font-size: 0.72rem;

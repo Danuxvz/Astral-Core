@@ -34,9 +34,6 @@ export async function loadCharacterPerkModules(
   const valid: CharacterPerkModule[] = []
   for (const row of rows) {
     const perkStillOwned = ownedPerkIds.has(row.character_perk_id)
-    // A slot may only refer to a copy currently present in the character's
-    // inventory. Do not silently switch to another catalog copy if the exact
-    // selected copy has been removed: let the user pick the replacement.
     const moduleStillOwned = row.character_module_id
       ? ownedModuleIds.has(row.character_module_id)
       : ownedCatalogModuleIds.has(row.module_id)
@@ -82,36 +79,51 @@ export async function removeCharacterPerkModule(id: string): Promise<void> {
   await queueDelete(id)
 }
 
-/** Only Ineficiente doubles SP, and only on the skill carrying that restriction. */
+/** A skill's SP multiplier depends only on its selected restriction set. */
+function normalizeRestrictionName(value: string): string {
+  return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "")
+}
+
+export function getSkillSPMultiplier(
+  restrictionIds: string[],
+  restrictionDefinitions: { id: string; name: string }[],
+): number {
+  const selected = new Set(restrictionIds)
+  return restrictionDefinitions.some((definition) =>
+    selected.has(definition.id) && normalizeRestrictionName(definition.name) === "ineficiente",
+  ) ? 2 : 1
+}
+
+/**
+ * Compatibility helper used by CharacterSummary. Its current call site passes
+ * the individual skill's selected restriction IDs, so unrelated restrictions
+ * owned by the character cannot increase that skill's SP cost. An overload for
+ * older character-level call sites is retained to avoid breaking old screens.
+ */
 export function getCharacterSkillSPMultiplier(
   restrictionIds: string[],
   restrictionDefinitions: { id: string; name: string }[],
 ): number
-/**
- * Compatibility overload for older callers that only know the character's
- * owned perks. Ownership alone cannot establish that a particular skill has
- * Ineficiente, so this legacy shape deliberately returns the neutral value.
- */
 export function getCharacterSkillSPMultiplier(
   ownedPerks: { perk_id: string }[],
   perkDefinitions: { id: string; perk_type: string }[],
 ): number
 export function getCharacterSkillSPMultiplier(
-  restrictionIdsOrOwnedPerks: string[] | { perk_id: string }[],
-  restrictionDefinitionsOrPerks: { id: string; name: string }[] | { id: string; perk_type: string }[],
+  selectedOrOwned: string[] | { perk_id: string }[],
+  definitions: { id: string; name?: string; perk_type?: string }[],
 ): number {
-  if (restrictionIdsOrOwnedPerks.length === 0 || typeof restrictionIdsOrOwnedPerks[0] !== "string") return 1
+  if (selectedOrOwned.length === 0 || typeof selectedOrOwned[0] === "string") {
+    return getSkillSPMultiplier(
+      selectedOrOwned as string[],
+      definitions.map((definition) => ({ id: definition.id, name: definition.name ?? "" })),
+    )
+  }
 
-  const selectedIds = new Set(restrictionIdsOrOwnedPerks as string[])
-  const definitions = restrictionDefinitionsOrPerks as { id: string; name: string }[]
-  const hasIneficiente = definitions.some((restriction) => {
-    if (!selectedIds.has(restriction.id)) return false
-    const normalizedName = restriction.name
-      .normalize("NFD")
-      .replace(/[\u0300-\u036f]/g, "")
-      .trim()
-      .toLowerCase()
-    return normalizedName === "ineficiente"
-  })
-  return hasIneficiente ? 2 : 1
+  const restrictedIds = new Set(
+    definitions
+      .filter((definition) => definition.perk_type === "Restricción")
+      .map((definition) => definition.id),
+  )
+  return (selectedOrOwned as { perk_id: string }[])
+    .some((owned) => restrictedIds.has(owned.perk_id)) ? 2 : 1
 }

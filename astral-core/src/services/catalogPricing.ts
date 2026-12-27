@@ -48,10 +48,6 @@ export function getConstellationDistance(
   const ring = sortedRingCatalogs(catalogs)
   if (ring.length < 2) return 3
 
-  // A character keeps the alignment number copied at creation. Do not silently
-  // move its alignment if the catalog's ordering changes later. The normal
-  // catalog positions are sequential around the wheel, so modulo ring length
-  // handles the wrap from the last constellation back to the first.
   const sourcePosition = typeof source.alignment_position === "number"
     ? source.alignment_position
     : Number.NaN
@@ -98,19 +94,22 @@ export function calculateCatalogItemPrice(input: {
 
   if (!Number.isFinite(tier) || tier < 0) return null
 
-  // Modules and skills have fixed base prices. Alignment affects other catalog
-  // purchases, but does not change module prices or skill/SP costs. Explicit
-  // perk/restriction modifiers still apply below.
+  // Alignment changes CG costs for module purchases and class unlocks only.
+  // Skill SP is calculated separately and is never affected by alignment.
+  // A module listing without character context shows its normal base tier cost.
   let price = tier
-  if (category !== "module" && category !== "skill") {
-    if (!characterAlignmentCatalogId) return null
-    const distance = getConstellationDistance(
-      catalogId,
-      characterAlignmentCatalogId,
-      catalogs,
-      characterAlignmentPosition,
-    )
-    price *= getAlignmentMultiplier(distance)
+  if (category === "module" || category === "class") {
+    if (!characterAlignmentCatalogId) {
+      if (category === "class") return null
+    } else {
+      const distance = getConstellationDistance(
+        catalogId,
+        characterAlignmentCatalogId,
+        catalogs,
+        characterAlignmentPosition,
+      )
+      price *= getAlignmentMultiplier(distance)
+    }
   }
 
   for (const modifier of modifiers) {
@@ -123,6 +122,5 @@ export function calculateCatalogItemPrice(input: {
     if (Number.isFinite(modifier.flatDiscount)) price -= modifier.flatDiscount as number
   }
 
-  // Prices in this system round upward unless a future rule explicitly says otherwise.
   return Math.max(0, Math.ceil(price))
 }

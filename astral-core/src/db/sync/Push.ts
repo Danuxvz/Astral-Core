@@ -2,7 +2,7 @@ import { db } from "../Dexie"
 import { supabase } from "../Supabase"
 import type { Table } from "dexie"
 import type { LocalContent } from "../../types/Types"
-import { fetchPerksByIds } from "../../services/PerkService"
+import { fetchPerksByIds, isUuid } from "../../services/PerkService"
 import { fetchModulesByIds } from "../../services/ModuleService"
 
 /** Tables that belong directly to a character (have a `character_id` column) */
@@ -160,17 +160,29 @@ async function ensurePerkDefinitionExists(perkId: string): Promise<void> {
 async function pushRows(tableName: string, table: Table<LocalContent<any>>, rows: any[]) {
   for (const record of rows) {
     try {
-      // character_perks has a real FK to perks. Make sure its definition exists
-      // remotely before attempting the character-owned link.
+      // character_modules and character_perks have catalogue foreign keys.
       if (tableName === "character_modules") {
         await ensureModuleDefinitionExists(record.module_id)
       }
       if (tableName === "character_perks") {
+        // Older local records can carry synthetic IDs such as consume_energy_3.
+        // Those cannot satisfy the UUID FK to public.perks, so retain them locally
+        // and stop retrying an impossible remote write on every sync cycle.
+        if (!isUuid(String(record.perk_id ?? ""))) {
+          console.warn("Keeping legacy non-UUID character perk locally; it cannot be synced:", record.perk_id)
+          await table.update(record.id, { sync_status: "synced" })
+          continue
+        }
         await ensurePerkDefinitionExists(record.perk_id)
       }
       if (tableName === "character_perk_modules") {
         const parentPerk = await db.character_perks.get(record.character_perk_id)
-        if (!parentPerk || parentPerk.sync_status !== "synced") {
+        if (!parentPerk || !isUuid(String(parentPerk.perk_id ?? ""))) {
+          console.warn("Keeping legacy character-perk module slots locally; their parent perk cannot sync:", record.character_perk_id)
+          await table.update(record.id, { sync_status: "synced" })
+          continue
+        }
+        if (parentPerk.sync_status !== "synced") {
           throw new Error("The owning character perk has not synced yet; its module slots will be retried after the perk exists remotely.")
         }
       }

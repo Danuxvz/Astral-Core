@@ -21,15 +21,17 @@ function mapSkillRow(row: any): Skill {
 async function fetchSkillsFull(
   userId?: string,
   status?: string,
-  ids?: string[],
+  requestedIds?: string[]
 ): Promise<SkillWithModules[]> {
-  const uniqueIds = ids ? [...new Set(ids.filter(Boolean))] : null
-  if (uniqueIds && uniqueIds.length === 0) return []
+  const uniqueRequestedIds = requestedIds
+    ? [...new Set(requestedIds.filter((id) => typeof id === "string" && id.length > 0))]
+    : null
+  if (uniqueRequestedIds && uniqueRequestedIds.length === 0) return []
 
   let q = supabase.from("skills").select("*").order("name", { ascending: true })
   if (userId) q = q.eq("created_by", userId)
   if (status) q = q.eq("status", status)
-  if (uniqueIds) q = q.in("id", uniqueIds)
+  if (uniqueRequestedIds) q = q.in("id", uniqueRequestedIds)
 
   const skillsRes = await q
   if (skillsRes.error) {
@@ -41,6 +43,7 @@ async function fetchSkillsFull(
   if (skills.length === 0) return []
 
   const skillIds = skills.map((s) => s.id)
+
   const [modulesRes, restrictionsRes] = await Promise.all([
     supabase
       .from("skill_modules")
@@ -55,10 +58,13 @@ async function fetchSkillsFull(
 
   const skillModules = modulesRes.data ?? []
   const skillRestrictions = restrictionsRes.data ?? []
+
   const moduleIds = [...new Set(skillModules.map((m: any) => m.module_id))]
-  const moduleDataRes = moduleIds.length > 0
-    ? await supabase.from("modules").select("*").in("id", moduleIds)
-    : { data: [] as any[] }
+
+  const moduleDataRes =
+    moduleIds.length > 0
+      ? await supabase.from("modules").select("*").in("id", moduleIds)
+      : { data: [] as any[] }
 
   const moduleData: Record<string, Module> = {}
   for (const row of moduleDataRes.data ?? []) {
@@ -70,7 +76,10 @@ async function fetchSkillsFull(
     } as Module & { sync_status: string; updated_at: string }
   }
 
-  const modulesBySkill: Record<string, (SkillModule & { module: Module })[]> = {}
+  const modulesBySkill: Record<
+    string,
+    (SkillModule & { module: Module })[]
+  > = {}
   for (const sm of skillModules) {
     const mod = moduleData[sm.module_id]
     if (!mod) continue
@@ -88,27 +97,31 @@ async function fetchSkillsFull(
   }
 
   const restrictionIdsBySkill: Record<string, string[]> = {}
-  for (const restriction of skillRestrictions) {
-    if (!restrictionIdsBySkill[restriction.skill_id]) restrictionIdsBySkill[restriction.skill_id] = []
-    restrictionIdsBySkill[restriction.skill_id].push(restriction.restriction_id)
+  for (const r of skillRestrictions) {
+    if (!restrictionIdsBySkill[r.skill_id]) {
+      restrictionIdsBySkill[r.skill_id] = []
+    }
+    restrictionIdsBySkill[r.skill_id].push(r.restriction_id)
   }
 
-  return skills.map((skill) => {
-    const raw = modulesBySkill[skill.id] ?? []
+  return skills.map((s) => {
+    const raw = modulesBySkill[s.id] ?? []
     const slotMap: (SkillModule & { module: Module })[] = []
-    for (const module of raw) slotMap[module.position] = module
-    for (let i = 0; i < skill.slots; i++) {
+    for (const m of raw) slotMap[m.position] = m
+    for (let i = 0; i < s.slots; i++) {
       if (!slotMap[i]) slotMap[i] = null as any
     }
     return {
-      ...skill,
+      ...s,
       modules: slotMap,
-      restriction_ids: restrictionIdsBySkill[skill.id] ?? [],
+      restriction_ids: restrictionIdsBySkill[s.id] ?? [],
     }
   })
 }
 
-export function fetchUserSkillsFull(userId: string): Promise<SkillWithModules[]> {
+export function fetchUserSkillsFull(
+  userId: string
+): Promise<SkillWithModules[]> {
   return fetchSkillsFull(userId)
 }
 
@@ -116,9 +129,14 @@ export function fetchAllSkillsFull(): Promise<SkillWithModules[]> {
   return fetchSkillsFull(undefined, "active")
 }
 
-/** Fetch only the skill definitions referenced by one character. */
+/** Fetches full skill definitions by ID, including module and restriction rows.
+ * This deliberately does not filter by status: a character may still own a
+ * skill whose catalogue definition is hidden or no longer published.
+ */
 export function fetchSkillsByIdsFull(ids: string[]): Promise<SkillWithModules[]> {
-  return fetchSkillsFull(undefined, undefined, ids)
+  const uniqueIds = [...new Set(ids.filter((id) => typeof id === "string" && id.length > 0))]
+  if (uniqueIds.length === 0) return Promise.resolve([])
+  return fetchSkillsFull(undefined, undefined, uniqueIds)
 }
 
 export async function saveSkill(payload: {
@@ -160,27 +178,38 @@ export async function saveSkill(payload: {
   })
   if (skillErr) throw skillErr
 
-  await supabase.from("skill_modules").delete().eq("skill_id", payload.id)
+  const { error: deleteModulesError } = await supabase
+    .from("skill_modules")
+    .delete()
+    .eq("skill_id", payload.id)
+  if (deleteModulesError) throw deleteModulesError
+
   if (payload.modules.length > 0) {
     const { error } = await supabase.from("skill_modules").insert(
-      payload.modules.map((module) => ({
-        id: module.id,
+      payload.modules.map((m) => ({
+        id: m.id,
         skill_id: payload.id,
-        module_id: module.module_id,
-        position: module.position,
-        sp_cost: module.sp_cost,
-        module_restriction_id: module.module_restriction_id ?? null,
+        module_id: m.module_id,
+        position: m.position,
+        sp_cost: m.sp_cost,
+        module_restriction_id: m.module_restriction_id ?? null,
       }))
     )
     if (error) throw error
   }
 
-  await supabase.from("skill_restrictions").delete().eq("skill_id", payload.id)
+  const { error: deleteRestrictionsError } = await supabase
+    .from("skill_restrictions")
+    .delete()
+    .eq("skill_id", payload.id)
+  if (deleteRestrictionsError) throw deleteRestrictionsError
+
   if (payload.restrictions.length > 0) {
+    const restrictionIds = [...new Set(payload.restrictions)]
     const { error } = await supabase.from("skill_restrictions").insert(
-      payload.restrictions.map((restrictionId) => ({
+      restrictionIds.map((rid) => ({
         skill_id: payload.id,
-        restriction_id: restrictionId,
+        restriction_id: rid,
       }))
     )
     if (error) throw error
@@ -190,8 +219,11 @@ export async function saveSkill(payload: {
 }
 
 export async function deleteSkill(id: string): Promise<void> {
-  await supabase.from("skill_modules").delete().eq("skill_id", id)
-  await supabase.from("skill_restrictions").delete().eq("skill_id", id)
-  await supabase.from("skills").delete().eq("id", id)
+  const { error: modulesError } = await supabase.from("skill_modules").delete().eq("skill_id", id)
+  if (modulesError) throw modulesError
+  const { error: restrictionsError } = await supabase.from("skill_restrictions").delete().eq("skill_id", id)
+  if (restrictionsError) throw restrictionsError
+  const { error: skillError } = await supabase.from("skills").delete().eq("id", id)
+  if (skillError) throw skillError
   localStorage.removeItem(CACHE_KEY)
 }

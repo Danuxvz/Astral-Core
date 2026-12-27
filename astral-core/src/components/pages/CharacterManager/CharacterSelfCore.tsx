@@ -4,6 +4,7 @@ import { useCatalogStore } from "../../../db/store/CatalogStore"
 import { useModuleStore } from "../../../db/store/ModuleStore"
 import { usePerkStore } from "../../../db/store/PerkStore"
 import { useCharacterStore } from "../../../manager/CharacterStore"
+import { getPerkModuleSlotCount } from "../../../manager/characterSkillUtils"
 import { ensureCharacterInitialAstralCoreRewards } from "../../../manager/initialAstralCore"
 import { fetchModules, fetchModulesByIds, fetchUserModules } from "../../../services/ModuleService"
 import { fetchPerks, fetchPerksByIds, fetchUserPerks } from "../../../services/PerkService"
@@ -90,6 +91,7 @@ function normalizeName(value: string): string {
 
 function getModuleSlotTarget(perk: Perk): string {
   const name = normalizeName(perk.name)
+  if (name.includes("gimmickset")) return "gimmick-set"
   if (name.includes("gimmickdraw")) return "gimmick-draw"
   if (name.includes("transformacion")) return "transformacion"
   if (name.includes("gimmick")) return "gimmick"
@@ -97,40 +99,20 @@ function getModuleSlotTarget(perk: Perk): string {
   return name
 }
 
-function targetsSamePerk(target: string, perk: Perk): boolean {
-  const targetKey = normalizeName(target.replace(/-/g, " "))
-  const perkKey = getModuleSlotTarget(perk)
-  if (targetKey === "gimmick") return perkKey === "gimmick"
-  if (targetKey === "gimmickdraw") return perkKey === "gimmick-draw"
-  return perkKey === targetKey || (targetKey.length > 0 && perkKey.includes(targetKey))
+function isGimmickPerk(perk: Perk): boolean {
+  const target = getModuleSlotTarget(perk)
+  return target === "gimmick" || target === "gimmick-draw"
+}
+
+function isGimmickSetPerk(perk: Perk): boolean {
+  return getModuleSlotTarget(perk) === "gimmick-set"
 }
 
 function getModuleSlotCount(target: OwnedPerkEntry, entries: OwnedPerkEntry[]): number {
-  if (target.perk.perk_type !== "Perk") return 0
-  const base = Math.max(0, Math.trunc(Number(target.perk.slots_bonus ?? 0) || 0))
-  const targetKey = getModuleSlotTarget(target.perk)
-  const explicitBonus = entries.reduce((sum, entry) => {
-    if (entry.owned.id === target.owned.id) return sum
-    const bonusTarget = entry.perk.module_slots_target
-    if (!bonusTarget || !targetsSamePerk(bonusTarget, target.perk)) return sum
-    return sum + Math.trunc(Number(entry.perk.module_slots_bonus ?? 0) || 0)
-  }, 0)
-
-  // Backwards-compatible rules for existing catalog entries that predate the
-  // structured slot-bonus fields in Studio.
-  const legacyBonus = entries.reduce((sum, entry) => {
-    if (entry.owned.id === target.owned.id) return sum
-    const bonusName = normalizeName(entry.perk.name)
-    if (targetKey === "transformacion" && bonusName === "bendiciondelaluna") return sum + 1
-    if (
-      targetKey === "gimmick" &&
-      bonusName.includes("gimmick") &&
-      /(bendicion|espacio|slot|bonus)/.test(bonusName)
-    ) return sum + 1
-    return sum
-  }, 0)
-
-  return Math.max(0, base + explicitBonus + legacyBonus)
+  const selectedRestriction = entries.find((entry) =>
+    entry.perk.perk_type === "Restricción" && entry.perk.id === target.owned.selected_restriction_id,
+  )
+  return getPerkModuleSlotCount(target.perk, entries.map((entry) => entry.perk), selectedRestriction?.perk ?? null)
 }
 
 function moduleIsValidForInherentSkill(module: Module): boolean {
@@ -160,6 +142,7 @@ export default function CharacterSelfCore() {
   const loadCharacter = useCharacterStore((state) => state.loadCharacter)
   const updateCharacter = useCharacterStore((state) => state.updateCharacter)
   const updatePerk = useCharacterStore((state) => state.updatePerk)
+  const updateSecondaryStats = useCharacterStore((state) => state.updateSecondaryStats)
   const addJob = useCharacterStore((state) => state.addJob)
   const updateJob = useCharacterStore((state) => state.updateJob)
   const removeJob = useCharacterStore((state) => state.removeJob)
@@ -412,6 +395,42 @@ export default function CharacterSelfCore() {
     }
   }
 
+  const handleGimmickRestrictionChange = async (owned: CharacterPerk, restrictionId: string) => {
+    const selectedEntry = ownedPerks.find((entry) =>
+      entry.perk.id === restrictionId && entry.perk.perk_type === "Restricción",
+    )
+    if (!selectedEntry) {
+      setError("A Gimmick must have a restriction equipped. Choose one that this character owns in the Self Core.")
+      return
+    }
+
+    const currentRestrictionId = owned.selected_restriction_id ?? null
+    if (currentRestrictionId === restrictionId) return
+
+    const wouldLoseSetSlot = ownedPerks.some((entry) => isGimmickSetPerk(entry.perk)) &&
+      perkModuleRows.some((row) => row.character_perk_id === owned.id && row.position >= 1) &&
+      Number(selectedEntry.perk.slots_bonus ?? 0) < 2
+    if (wouldLoseSetSlot) {
+      setError("Remove the additional Gimmick module before choosing a restriction with fewer than +2 slots.")
+      return
+    }
+
+    const isReplacement = Boolean(currentRestrictionId)
+    const currentSP = Number(data?.secondaryStats.sp ?? 0)
+    if (isReplacement && currentSP < 5) {
+      setError("Changing a Gimmick restriction costs 5 SP. This character does not have enough SP.")
+      return
+    }
+    setError(null)
+    try {
+      await updatePerk(owned.id, { selected_restriction_id: restrictionId })
+      if (isReplacement) await updateSecondaryStats({ sp: currentSP - 5 })
+      await syncCharacter()
+    } catch (saveError) {
+      setError(saveError instanceof Error ? saveError.message : "Could not save the Gimmick restriction.")
+    }
+  }
+
   const handleNoteChange = (value: string) => {
     notesDirty.current = true
     void updateCharacter({ characterNotes: value })
@@ -423,6 +442,27 @@ export default function CharacterSelfCore() {
     if (!ownership) {
       setError("That module is no longer in the character's inventory.")
       return
+    }
+    if (isGimmickPerk(perkEntry.perk)) {
+      const hasOwnedRestriction = Boolean(perkEntry.owned.selected_restriction_id) && ownedPerks.some((entry) =>
+        entry.perk.id === perkEntry.owned.selected_restriction_id && entry.perk.perk_type === "Restricción",
+      )
+      if (!hasOwnedRestriction) {
+        setError("Choose a Self Core restriction for this Gimmick before equipping its module.")
+        return
+      }
+      if (module.module_type !== "effect") {
+        setError("Gimmicks can only equip effect modules.")
+        return
+      }
+      if (perkModuleRows.some((row) => {
+        const owner = ownedPerks.find((entry) => entry.owned.id === row.character_perk_id)
+        return Boolean(owner && isGimmickPerk(owner.perk)) && row.module_id === module.id &&
+          !(row.character_perk_id === perkEntry.owned.id && row.position === position)
+      })) {
+        setError("Each Gimmick slot must use a different effect module.")
+        return
+      }
     }
     setError(null)
     try {
@@ -445,9 +485,17 @@ export default function CharacterSelfCore() {
   }
 
   const handleRemoveModule = async (row: CharacterPerkModule) => {
+    const owner = ownedPerks.find((entry) => entry.owned.id === row.character_perk_id)
+    const changesGimmick = Boolean(owner && isGimmickPerk(owner.perk))
+    const currentSP = Number(data?.secondaryStats.sp ?? 0)
+    if (changesGimmick && currentSP < 5) {
+      setError("Changing a Gimmick module costs 5 SP. This character does not have enough SP.")
+      return
+    }
     try {
       await removeCharacterPerkModule(row.id)
       setPerkModuleRows((current) => current.filter((entry) => entry.id !== row.id))
+      if (changesGimmick) await updateSecondaryStats({ sp: currentSP - 5 })
       await syncCharacter()
     } catch (removeError) {
       setError(removeError instanceof Error ? removeError.message : "Could not remove that module from the perk.")
@@ -541,6 +589,29 @@ export default function CharacterSelfCore() {
                           <button type="button" className="self-core-perk-detail" onClick={() => setSelectedPerk(entry.perk)} aria-label={`View ${entry.perk.name} details`} title="Details">ⓘ</button>
                         </div>
 
+                        {isGimmickPerk(entry.perk) && (
+                          <div className="self-core-gimmick-restriction">
+                            <label>
+                              <span>Equipped restriction</span>
+                              <select
+                                value={entry.owned.selected_restriction_id ?? ""}
+                                onChange={(event) => { void handleGimmickRestrictionChange(entry.owned, event.target.value) }}
+                              >
+                                <option value="">Choose a Self Core restriction</option>
+                                {ownedPerks.filter((candidate) => candidate.perk.perk_type === "Restricción").map((candidate) => (
+                                  <option key={candidate.perk.id} value={candidate.perk.id}>
+                                    {candidate.perk.name} (+{Number(candidate.perk.slots_bonus ?? 0)} slots)
+                                  </option>
+                                ))}
+                              </select>
+                            </label>
+                            <small>Initial equipment is free. Changing the restriction or removing an equipped module costs 5 SP during a Laboratory scene.</small>
+                            {ownedPerks.some((candidate) => isGimmickSetPerk(candidate.perk)) && (
+                              <small>Gimmick Set adds one effect-module slot when this restriction grants +2 slots or more.</small>
+                            )}
+                          </div>
+                        )}
+
                         {isElementalVulnerability && (
                           <div className="self-core-element-choices">
                             <label><span>Element 1</span><select value={elements[0] ?? ""} onChange={(event) => { void handleElementsChange(entry.owned, 0, event.target.value) }}>
@@ -579,7 +650,13 @@ export default function CharacterSelfCore() {
                                         <button type="button" className="self-core-perk-slot-remove" onClick={() => { if (row) void handleRemoveModule(row) }} aria-label={`Remove ${module.name}`}>×</button>
                                       </>
                                     ) : (
-                                      <button type="button" className="self-core-perk-slot-add" onClick={() => setOpenSlot({ perkId: entry.owned.id, position })}>＋</button>
+                                      <button
+                                        type="button"
+                                        className="self-core-perk-slot-add"
+                                        onClick={() => setOpenSlot({ perkId: entry.owned.id, position })}
+                                        disabled={isGimmickPerk(entry.perk) && !entry.owned.selected_restriction_id}
+                                        title={isGimmickPerk(entry.perk) && !entry.owned.selected_restriction_id ? "Choose a restriction first" : "Equip module"}
+                                      >＋</button>
                                     )}
                                   </div>
                                 )
@@ -616,8 +693,17 @@ export default function CharacterSelfCore() {
         const entry = ownedPerks.find((candidate) => candidate.owned.id === openSlot.perkId)
         if (!entry) return null
         const inherent = normalizeName(entry.perk.name).includes("habilidadinnata")
+        const gimmick = isGimmickPerk(entry.perk)
+        const modulesUsedByOtherGimmickSlots = new Set(perkModuleRows
+          .filter((row) => {
+            const owner = ownedPerks.find((candidate) => candidate.owned.id === row.character_perk_id)
+            return Boolean(owner && isGimmickPerk(owner.perk)) &&
+              !(row.character_perk_id === entry.owned.id && row.position === openSlot.position)
+          })
+          .map((row) => row.module_id))
         const availableModules = availableOwnedModules
-          .filter((module) => !inherent || moduleIsValidForInherentSkill(module))
+          .filter((module) => (!inherent || moduleIsValidForInherentSkill(module)) &&
+            (!gimmick || (module.module_type === "effect" && !modulesUsedByOtherGimmickSlots.has(module.id))))
         return (
           <ModulePickerModal
             availableModules={availableModules}

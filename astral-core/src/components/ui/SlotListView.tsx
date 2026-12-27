@@ -23,6 +23,11 @@ interface Node {
   children: Node[]
 }
 
+interface FlatNode {
+  node: Node
+  depth: number
+}
+
 function buildTree(slots: GridSlot[]): Node[] {
   const roots: Node[] = []
   const stack: Node[] = []
@@ -51,12 +56,15 @@ function buildTree(slots: GridSlot[]): Node[] {
   return roots
 }
 
-interface SlotListNodeProps {
-  node: Node
-  depth: number
+function flattenTree(nodes: Node[], depth = 0, output: FlatNode[] = []): FlatNode[] {
+  for (const node of nodes) {
+    output.push({ node, depth })
+    flattenTree(node.children, depth + 1, output)
+  }
+  return output
 }
 
-function SlotListNode({ node, depth }: SlotListNodeProps) {
+function SlotListRow({ node, depth, last }: { node: Node; depth: number; last: boolean }) {
   const module = node.slot?.module
   const moduleId = module?.id ?? ""
   const catalogs = useCatalogsForModule(moduleId)
@@ -71,42 +79,28 @@ function SlotListNode({ node, depth }: SlotListNodeProps) {
   ].join(" · ")
 
   return (
-    <div className="slot-list-node">
-      <div
-        className={`slot-list-row slot-list-row--${module.module_type}`}
-        style={{ marginLeft: depth > 0 ? depth * 16 : 0 }}
-      >
-        <div className="slot-list-icon">
-          <CatalogModuleIcon module={module} alt="" size={28} />
-        </div>
-        <div className="slot-list-body">
-          <div className="slot-list-title">{module.name}</div>
-          {module.description && (
-            <div className="slot-list-desc">
-              <RichText text={module.description} />
-            </div>
-          )}
-          <ModuleTagList module={module} className="slot-list-tags" />
-        </div>
-        {catalogNames && (
-          <span className="slot-list-constellation">{catalogNames}</span>
-        )}
+    <div
+      className={`slot-list-row slot-list-row--${module.module_type}${last ? " is-last" : ""}`}
+      style={{ paddingLeft: `${0.45 + depth * 1.1}rem` }}
+    >
+      <div className="slot-list-icon">
+        <CatalogModuleIcon module={module} alt="" size={30} />
       </div>
-      {node.children.length > 0 && (
-        <div className="slot-list-children">
-          {node.children.map((child) => (
-            <SlotListNode key={child.index} node={child} depth={depth + 1} />
-          ))}
-        </div>
-      )}
+      <div className="slot-list-body">
+        <div className="slot-list-title">{module.name}</div>
+        {module.description && (
+          <div className="slot-list-desc">
+            <RichText text={module.description} />
+          </div>
+        )}
+        <ModuleTagList module={module} className="slot-list-tags" />
+      </div>
+      {catalogNames && <span className="slot-list-constellation">{catalogNames}</span>}
     </div>
   )
 }
 
-export default function SlotListView({
-  slots,
-  className = "",
-}: SlotListViewProps) {
+export default function SlotListView({ slots, className = "" }: SlotListViewProps) {
   const catalogsLoaded = useCatalogStore((state) => state.loaded)
   const loadCatalogs = useCatalogStore((state) => state.loadCatalogs)
 
@@ -114,20 +108,16 @@ export default function SlotListView({
     if (!catalogsLoaded) void loadCatalogs()
   }, [catalogsLoaded, loadCatalogs])
 
-  const tree = useMemo(() => buildTree(slots), [slots])
+  const rows = useMemo(() => flattenTree(buildTree(slots)), [slots])
 
-  if (tree.length === 0) {
-    return (
-      <div className={`slot-list-empty ${className}`.trim()}>
-        No modules yet.
-      </div>
-    )
+  if (rows.length === 0) {
+    return <div className={`slot-list-empty ${className}`.trim()}>No modules yet.</div>
   }
 
   return (
     <div className={`slot-list-view ${className}`.trim()}>
-      {tree.map((node) => (
-        <SlotListNode key={node.index} node={node} depth={0} />
+      {rows.map(({ node, depth }, index) => (
+        <SlotListRow key={node.index} node={node} depth={depth} last={index === rows.length - 1} />
       ))}
     </div>
   )

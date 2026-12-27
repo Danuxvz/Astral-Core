@@ -84,6 +84,19 @@ export interface CharacterItem {
   item_id: string
   quantity: number
   equipped: boolean
+  /** Character-specific equipment label; does not alter the catalog definition. */
+  name_override?: string | null
+  /** Character-specific equipment description; does not alter the catalog definition. */
+  description_override?: string | null
+  /** User-controlled ordering within the item's inventory category. */
+  sort_order?: number | null
+}
+
+/** Device-local disclosure preferences for an inventory row. Never synced to Supabase. */
+export interface CharacterInventoryUiState {
+  character_id: string
+  character_item_id: string
+  details_open: boolean
 }
 
 export interface CharacterJob {
@@ -113,7 +126,7 @@ export interface CharacterPerk {
   selected_elements?: Element[] | null
 }
 
-/** A module assigned to a module-slot perk in a character's Self Core. */
+/** A module assigned to a module-slot perk in the character's Self Core. */
 export interface CharacterPerkModule {
   id: string
   character_id: string
@@ -138,7 +151,6 @@ export interface CharacterArchetype {
   character_id: string
   archetype_id: string
 }
-
 
 export type CharacterGroupFilter = "all" | string
 

@@ -5,6 +5,12 @@ import type { Perk } from "../types/Types"
 const CACHE_KEY = "astral_perks_last_fetch"
 const CACHE_TTL = import.meta.env.DEV ? 5_000 : 10 * 60 * 1000
 const RESTRICTION_CACHE_KEY = "astral_skill_restriction_defs_last_fetch"
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+/** Synthetic legacy perk keys must not be sent to UUID-backed Supabase columns. */
+export function isUuid(value: string): boolean {
+  return UUID_REGEX.test(value)
+}
 
 function mapPerkRow(
   row: any
@@ -56,7 +62,7 @@ export async function fetchPerksByIds(ids: string[]): Promise<Perk[]> {
 
   const cached = await db.perks.where("id").anyOf(uniqueIds).toArray()
   const cachedIds = new Set(cached.map((perk) => perk.id))
-  const missingIds = uniqueIds.filter((id) => !cachedIds.has(id))
+  const missingIds = uniqueIds.filter((id) => !cachedIds.has(id) && isUuid(id))
   if (missingIds.length === 0) return cached as unknown as Perk[]
 
   const { data, error } = await supabase.from("perks").select("*").in("id", missingIds)
