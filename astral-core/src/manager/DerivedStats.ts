@@ -2,6 +2,11 @@ import { useCharacterStore } from './CharacterStore'
 import { getCharacterSlotStats } from './CharacterSlotStats'
 
 export interface ComputedSecondaryStats {
+  migDice: number
+  dexDice: number
+  wlpDice: number
+  intDice: number
+  stlDice: number
   maxHp: number
   maxEp: number
   df: number
@@ -39,8 +44,6 @@ export function useComputedSecondaryStats(): ComputedSecondaryStats | null {
     .filter((modifier) => modifier.stat === stat && modifier.type === 'flat')
     .reduce((sum, modifier) => sum + modifier.value, 0)
 
-  // Permanent constellation upgrades increase the actual base die. Temporary
-  // modifiers remain separate and are applied after the permanent upgrades.
   const baseMig = clampPrimaryDie(primary.mig_dice + getMod('mig'))
   const baseDex = clampPrimaryDie(primary.dex_dice + getMod('dex'))
   const baseWlp = clampPrimaryDie(primary.wlp_dice + getMod('wlp'))
@@ -64,6 +67,11 @@ export function useComputedSecondaryStats(): ComputedSecondaryStats | null {
   const baseEquip = (secondary.equip ?? 2) + getMod('equip')
 
   return {
+    migDice: effectiveMig,
+    dexDice: effectiveDex,
+    wlpDice: clampPrimaryDie(baseWlp + primary.wlp_temp),
+    intDice: effectiveInt,
+    stlDice: effectiveStl,
     maxHp,
     maxEp,
     df: effectiveDex + getMod('df') + secondary.df_temp,
@@ -74,8 +82,8 @@ export function useComputedSecondaryStats(): ComputedSecondaryStats | null {
     dmg: baseDmg + secondary.dmg_temp,
     equip: baseEquip + secondary.equip_temp,
     jobs: getCharacterSlotStats(data).jobsAvailable,
-    cg: Number(secondary.cg ?? 0),
-    sp: Number(secondary.sp ?? 0),
+    cg: Number(secondary.cg ?? 0) + getMod('cg'),
+    sp: Number(secondary.sp ?? 0) + getMod('sp'),
     baseMaxHp,
     baseMaxEp,
     baseDf,

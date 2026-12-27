@@ -1,0 +1,12 @@
+.character-manager-picker-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.18rem;
+  min-width: 0;
+  margin: 0.12rem 0 0.18rem;
+}
+.character-manager-picker-tags .tag { flex: 0 0 auto; font-size: 0.62rem; }
+.character-manager-search-toolbar { display: flex; flex-direction: column; gap: 0.25rem; }
+.character-manager-search-toolbar .search-bar { margin: 0; }
+.character-manager-search-toolbar .filter-panel { margin-top: 0.1rem; }

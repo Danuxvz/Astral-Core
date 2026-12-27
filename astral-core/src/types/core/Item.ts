@@ -1,6 +1,7 @@
 import type { BaseContent } from "./Content"
 import type { Module } from "./Module"
 import type { SkillWithModules } from "./Skill"
+import type { StatKey } from "../character/Stats"
 
 export type ItemType = "equipment" | "consumable" | "component"
 
@@ -10,22 +11,24 @@ export interface ItemPassiveEffect {
   description: string
 }
 
+/** Catalog-level stat bonuses; applied once for each equipped character-owned copy. */
+export interface ItemStatModifier {
+  id: string
+  stat: StatKey
+  value: number
+}
+
 export interface Item extends BaseContent {
   item_type: ItemType
   icon: string
-
-  /** Hydrated passive effects. `passive_effects` is retained for legacy rows. */
   passive_effects_data?: ItemPassiveEffect[]
   passive_effects?: string
-
-  /** Hydrated relation IDs; the database stores links in item_skills/item_modules. */
   skill_ids?: string[]
   skill_id?: string
   module_ids?: string[]
-
-  /** Hydrated relations for catalog and editor display. */
   skills?: SkillWithModules[]
   modules?: Module[]
+  stat_modifiers_data?: ItemStatModifier[]
 }
 
 export interface ItemDraftPayload {
@@ -35,6 +38,7 @@ export interface ItemDraftPayload {
   itemType: ItemType
   icon: string
   passiveEffects: ItemPassiveEffect[]
+  statModifiers: ItemStatModifier[]
   skillIds: string[]
   moduleIds: string[]
   isPublished: boolean

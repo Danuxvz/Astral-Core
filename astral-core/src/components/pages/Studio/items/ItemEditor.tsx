@@ -3,9 +3,11 @@ import type {
   Item,
   ItemDraftPayload,
   ItemPassiveEffect,
+  ItemStatModifier,
   ItemType,
   Module,
   SkillWithModules,
+  StatKey,
 } from "../../../../types/Types"
 import { useSession } from "../../../../db/useSession"
 import { useAdminModeStore } from "../../../../db/store/AdminModeStore"
@@ -13,10 +15,7 @@ import { useModuleStore } from "../../../../db/store/ModuleStore"
 import { getCreatorIdentity } from "../../../../services/CreatorService"
 import { saveItem, deleteItem } from "../../../../services/ItemService"
 import { fetchAllSkillsFull } from "../../../../services/SkillService"
-import {
-  resolveDraftUserId,
-  clearDraftForOrigin,
-} from "../../../../services/DraftService"
+import { resolveDraftUserId, clearDraftForOrigin } from "../../../../services/DraftService"
 import IconUploader from "../../../ui/IconUploader"
 import RichTextEditor from "../../../ui/RichTextEditor"
 import SlotGrid, { type GridSlot } from "../../../ui/SlotGrid"
@@ -36,6 +35,24 @@ interface ItemEditorProps {
   onDraftClear: (originId: string | null) => void
 }
 
+const ITEM_STAT_OPTIONS: { value: StatKey; label: string }[] = [
+  { value: "mig", label: "MIG dice" },
+  { value: "dex", label: "DEX dice" },
+  { value: "wlp", label: "WLP dice" },
+  { value: "int", label: "INT dice" },
+  { value: "stl", label: "STL dice" },
+  { value: "hp", label: "HP" },
+  { value: "ep", label: "EP" },
+  { value: "df", label: "DF" },
+  { value: "dm", label: "DM" },
+  { value: "impr", label: "IMPR" },
+  { value: "mov", label: "MOV" },
+  { value: "atk", label: "ATK" },
+  { value: "dmg", label: "DMG" },
+  { value: "equip", label: "EQUIP" },
+  { value: "jobs", label: "JOBS" },
+]
+
 function normalizeEffects(effects: unknown): ItemPassiveEffect[] {
   if (!Array.isArray(effects)) return []
   return effects.map((effect: any, index) => ({
@@ -45,22 +62,22 @@ function normalizeEffects(effects: unknown): ItemPassiveEffect[] {
   }))
 }
 
+function normalizeStatModifiers(modifiers: unknown): ItemStatModifier[] {
+  if (!Array.isArray(modifiers)) return []
+  return modifiers.flatMap((modifier: any, index) => {
+    const stat = ITEM_STAT_OPTIONS.find((option) => option.value === modifier?.stat)?.value
+    const value = Number(modifier?.value)
+    if (!stat || !Number.isFinite(value) || value === 0) return []
+    return [{ id: String(modifier?.id ?? `stat-${index}`), stat, value }]
+  })
+}
+
 export default function ItemEditor({
-  initialData,
-  draftPayload,
-  defaultType,
-  originId,
-  onSaved,
-  onDeleted,
-  onDraftSave,
-  onDraftClear,
+  initialData, draftPayload, defaultType, originId, onSaved, onDeleted, onDraftSave, onDraftClear,
 }: ItemEditorProps) {
   const { session } = useSession()
   const adminMode = useAdminModeStore((state) => state.adminMode)
-  const identity = useMemo(
-    () => getCreatorIdentity(session, adminMode),
-    [session, adminMode]
-  )
+  const identity = useMemo(() => getCreatorIdentity(session, adminMode), [session, adminMode])
   const userId = resolveDraftUserId(session)
 
   const seeded = useMemo(() => {
@@ -72,6 +89,7 @@ export default function ItemEditor({
         itemType: draftPayload.itemType ?? defaultType,
         icon: draftPayload.icon ?? "",
         passiveEffects: normalizeEffects(draftPayload.passiveEffects),
+        statModifiers: normalizeStatModifiers(draftPayload.statModifiers),
         skillIds: Array.isArray(draftPayload.skillIds) ? draftPayload.skillIds : [],
         moduleIds: Array.isArray(draftPayload.moduleIds) ? draftPayload.moduleIds : [],
         isPublished: draftPayload.isPublished ?? true,
@@ -85,21 +103,16 @@ export default function ItemEditor({
         itemType: initialData.item_type ?? defaultType,
         icon: initialData.icon ?? "",
         passiveEffects: normalizeEffects(initialData.passive_effects_data),
+        statModifiers: normalizeStatModifiers(initialData.stat_modifiers_data),
         skillIds: initialData.skill_ids ?? (initialData.skill_id ? [initialData.skill_id] : []),
         moduleIds: initialData.module_ids ?? [],
         isPublished: initialData.status !== "hidden",
       }
     }
     return {
-      itemId: crypto.randomUUID(),
-      name: "",
-      description: "",
-      itemType: defaultType,
-      icon: "",
-      passiveEffects: [] as ItemPassiveEffect[],
-      skillIds: [] as string[],
-      moduleIds: [] as string[],
-      isPublished: true,
+      itemId: crypto.randomUUID(), name: "", description: "", itemType: defaultType, icon: "",
+      passiveEffects: [] as ItemPassiveEffect[], statModifiers: [] as ItemStatModifier[],
+      skillIds: [] as string[], moduleIds: [] as string[], isPublished: true,
     }
   }, [initialData, draftPayload, defaultType])
 
@@ -110,6 +123,7 @@ export default function ItemEditor({
   const draftOriginId = originId ?? `new:${itemType}`
   const [icon, setIcon] = useState(seeded.icon)
   const [passiveEffects, setPassiveEffects] = useState<ItemPassiveEffect[]>(seeded.passiveEffects)
+  const [statModifiers, setStatModifiers] = useState<ItemStatModifier[]>(seeded.statModifiers)
   const [skillIds, setSkillIds] = useState<string[]>(seeded.skillIds)
   const [moduleIds, setModuleIds] = useState<string[]>(seeded.moduleIds)
   const [isPublished, setIsPublished] = useState(seeded.isPublished)
@@ -125,128 +139,63 @@ export default function ItemEditor({
   const loadModules = useModuleStore((state) => state.load)
   const modulesById = useModuleStore((state) => state.byId)
 
-  useEffect(() => {
-    if (!modulesLoaded) void loadModules()
-  }, [modulesLoaded, loadModules])
-
+  useEffect(() => { if (!modulesLoaded) void loadModules() }, [modulesLoaded, loadModules])
   useEffect(() => {
     let cancelled = false
-    fetchAllSkillsFull()
-      .then((skills) => {
-        if (cancelled) return
-        const map: Record<string, SkillWithModules> = {}
-        for (const skill of skills) map[skill.id] = skill
-        setSkillsById(map)
-      })
-      .catch((err) => console.error("Failed to load item skills", err))
-    return () => {
-      cancelled = true
-    }
+    fetchAllSkillsFull().then((skills) => {
+      if (cancelled) return
+      setSkillsById(Object.fromEntries(skills.map((skill) => [skill.id, skill])))
+    }).catch((err) => console.error("Failed to load item skills", err))
+    return () => { cancelled = true }
   }, [])
 
   const gridSlots: GridSlot[] = useMemo(() => {
     const slots: GridSlot[] = moduleIds.map((id, index) => {
       const module = modulesById[id]
-      if (!module) return null
-      return {
-        id: `item-${itemId}-${index}`,
-        skill_id: itemId,
-        module_id: id,
-        position: index,
-        sp_cost: module.tier,
-        module,
-      }
+      return module ? { id: `item-${itemId}-${index}`, skill_id: itemId, module_id: id, position: index, sp_cost: module.tier, module } : null
     })
     slots.push(null)
     return slots
   }, [itemId, moduleIds, modulesById])
 
-  const stateSnapshot = useMemo(
-    () => JSON.stringify({
-      name,
-      description,
-      itemType,
-      icon,
-      passiveEffects,
-      skillIds,
-      moduleIds,
-      isPublished,
-    }),
-    [name, description, itemType, icon, passiveEffects, skillIds, moduleIds, isPublished]
-  )
+  const stateSnapshot = useMemo(() => JSON.stringify({
+    name, description, itemType, icon, passiveEffects, statModifiers, skillIds, moduleIds, isPublished,
+  }), [name, description, itemType, icon, passiveEffects, statModifiers, skillIds, moduleIds, isPublished])
 
   const lastPersistedRef = useRef(stateSnapshot)
-  const latestStateRef = useRef<ItemDraftPayload>({
-    itemId,
-    name,
-    description,
-    itemType,
-    icon,
-    passiveEffects,
-    skillIds,
-    moduleIds,
-    isPublished,
-  })
-
+  const latestStateRef = useRef<ItemDraftPayload>({ itemId, name, description, itemType, icon, passiveEffects, statModifiers, skillIds, moduleIds, isPublished })
   useEffect(() => {
-    latestStateRef.current = {
-      itemId,
-      name,
-      description,
-      itemType,
-      icon,
-      passiveEffects,
-      skillIds,
-      moduleIds,
-      isPublished,
-    }
-  }, [itemId, name, description, itemType, icon, passiveEffects, skillIds, moduleIds, isPublished])
-
-  useEffect(() => {
-    return () => {
-      const payload = latestStateRef.current
-      const currentSnapshot = JSON.stringify({
-        name: payload.name,
-        description: payload.description,
-        itemType: payload.itemType,
-        icon: payload.icon,
-        passiveEffects: payload.passiveEffects,
-        skillIds: payload.skillIds,
-        moduleIds: payload.moduleIds,
-        isPublished: payload.isPublished,
-      })
-      if (currentSnapshot === lastPersistedRef.current) return
-      const hasContent =
-        payload.name.trim() !== "" ||
-        payload.description.trim() !== "" ||
-        payload.passiveEffects.length > 0 ||
-        payload.skillIds.length > 0 ||
-        payload.moduleIds.length > 0 ||
-        payload.icon !== ""
-      if (hasContent) onDraftSave(payload, draftOriginId)
-    }
+    latestStateRef.current = { itemId, name, description, itemType, icon, passiveEffects, statModifiers, skillIds, moduleIds, isPublished }
+  }, [itemId, name, description, itemType, icon, passiveEffects, statModifiers, skillIds, moduleIds, isPublished])
+  useEffect(() => () => {
+    const payload = latestStateRef.current
+    const currentSnapshot = JSON.stringify({
+      name: payload.name, description: payload.description, itemType: payload.itemType, icon: payload.icon,
+      passiveEffects: payload.passiveEffects, statModifiers: payload.statModifiers, skillIds: payload.skillIds,
+      moduleIds: payload.moduleIds, isPublished: payload.isPublished,
+    })
+    if (currentSnapshot === lastPersistedRef.current) return
+    const hasContent = payload.name.trim() !== "" || payload.description.trim() !== "" || payload.icon !== "" ||
+      payload.passiveEffects.length > 0 || payload.statModifiers.length > 0 || payload.skillIds.length > 0 || payload.moduleIds.length > 0
+    if (hasContent) onDraftSave(payload, draftOriginId)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  const addPassiveEffect = () => {
-    setPassiveEffects((current) => [
-      ...current,
-      { id: crypto.randomUUID(), title: "", description: "" },
-    ])
+  const addPassiveEffect = () => setPassiveEffects((current) => [...current, { id: crypto.randomUUID(), title: "", description: "" }])
+  const updatePassiveEffect = (id: string, patch: Partial<Pick<ItemPassiveEffect, "title" | "description">>) => {
+    setPassiveEffects((current) => current.map((effect) => effect.id === id ? { ...effect, ...patch } : effect))
   }
+  const removePassiveEffect = (id: string) => setPassiveEffects((current) => current.filter((effect) => effect.id !== id))
 
-  const updatePassiveEffect = (
-    id: string,
-    patch: Partial<Pick<ItemPassiveEffect, "title" | "description">>
-  ) => {
-    setPassiveEffects((current) =>
-      current.map((effect) => effect.id === id ? { ...effect, ...patch } : effect)
-    )
+  const addStatModifier = () => {
+    const available = ITEM_STAT_OPTIONS.find((option) => !statModifiers.some((entry) => entry.stat === option.value))
+    if (!available) return
+    setStatModifiers((current) => [...current, { id: crypto.randomUUID(), stat: available.value, value: 1 }])
   }
-
-  const removePassiveEffect = (id: string) => {
-    setPassiveEffects((current) => current.filter((effect) => effect.id !== id))
+  const updateStatModifier = (id: string, patch: Partial<Pick<ItemStatModifier, "stat" | "value">>) => {
+    setStatModifiers((current) => current.map((entry) => entry.id === id ? { ...entry, ...patch } : entry))
   }
+  const removeStatModifier = (id: string) => setStatModifiers((current) => current.filter((entry) => entry.id !== id))
 
   const addModuleAt = (index: number, module: Module) => {
     setModuleIds((current) => {
@@ -257,17 +206,10 @@ export default function ItemEditor({
     })
     setModulePickerIndex(null)
   }
-
-  const removeModuleAt = (index: number) => {
-    setModuleIds((current) => current.filter((_, currentIndex) => currentIndex !== index))
-  }
+  const removeModuleAt = (index: number) => setModuleIds((current) => current.filter((_, currentIndex) => currentIndex !== index))
 
   const handleSave = async () => {
-    if (!name.trim()) {
-      setError("El nombre es obligatorio.")
-      return
-    }
-
+    if (!name.trim()) { setError("El nombre es obligatorio."); return }
     setSaving(true)
     setError(null)
     try {
@@ -280,31 +222,24 @@ export default function ItemEditor({
         item_type: itemType,
         icon,
         passive_effects_data: itemType === "equipment" ? passiveEffects : [],
+        stat_modifiers_data: itemType === "equipment" ? statModifiers.filter((entry) => Number.isFinite(entry.value) && entry.value !== 0) : [],
         skill_ids: itemType === "equipment" || itemType === "consumable" ? skillIds : [],
         module_ids: itemType === "component" ? moduleIds : [],
         status: isPublished ? "active" : "hidden",
       })
-
       await clearDraftForOrigin("item", userId, draftOriginId)
       lastPersistedRef.current = stateSnapshot
       onDraftClear(draftOriginId)
       onSaved(itemId)
     } catch (err) {
       console.error("Item save failed", err)
-      setError("Error al guardar. Comprueba la configuración de la tabla items.")
-    } finally {
-      setSaving(false)
-    }
+      setError(err instanceof Error ? err.message : "Item save failed. Check the item relation tables.")
+    } finally { setSaving(false) }
   }
 
   const handleDelete = async () => {
-    try {
-      await deleteItem(itemId)
-      onDeleted(itemId)
-    } catch (err) {
-      console.error("Item delete failed", err)
-      setError("Error al eliminar el item.")
-    }
+    try { await deleteItem(itemId); onDeleted(itemId) }
+    catch (err) { console.error("Item delete failed", err); setError("Error al eliminar el item.") }
   }
 
   return (
@@ -312,102 +247,74 @@ export default function ItemEditor({
       <header className="item-editor-header">
         <IconUploader value={icon} onChange={setIcon} size={64} />
         <div className="item-editor-title-fields">
-          <span className="item-editor-type-label">
-            {itemType === "equipment" ? "Equipment" : itemType === "consumable" ? "Consumable" : "Component"}
-          </span>
-          <input
-            type="text"
-            className="item-editor-name"
-            placeholder="Item name"
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-          />
+          <span className="item-editor-type-label">{itemType === "equipment" ? "Equipment" : itemType === "consumable" ? "Consumable" : "Component"}</span>
+          <input type="text" className="item-editor-name" placeholder="Item name" value={name} onChange={(event) => setName(event.target.value)} />
         </div>
       </header>
 
       {error && <div className="item-editor-error">{error}</div>}
 
       {itemType === "equipment" && (
-        <section className="item-editor-section">
-          <div className="item-editor-section-header">
-            <span className="item-editor-label">Passive effects</span>
-            <button type="button" className="item-editor-add-btn" onClick={addPassiveEffect}>
-              + Add passive effect
-            </button>
-          </div>
-
-          {passiveEffects.length === 0 ? (
-            <div className="item-editor-empty">No passive effects added.</div>
-          ) : (
-            <div className="item-editor-passive-list">
-              {passiveEffects.map((effect) => (
-                <div className="item-editor-passive-row" key={effect.id}>
-                  <input
-                    type="text"
-                    className="item-editor-passive-title"
-                    placeholder="Effect title"
-                    value={effect.title}
-                    onChange={(event) => updatePassiveEffect(effect.id, { title: event.target.value })}
-                  />
-                  <div className="item-editor-passive-description">
-                    <RichTextEditor
-                      value={effect.description}
-                      onChange={(value) => updatePassiveEffect(effect.id, { description: value })}
-                      placeholder="Describe this passive effect…"
-                      minHeight={56}
-                    />
-                  </div>
-                  <button
-                    type="button"
-                    className="item-editor-remove-btn"
-                    onClick={() => removePassiveEffect(effect.id)}
-                    aria-label="Remove passive effect"
-                    title="Remove passive effect"
-                  >
-                    ×
-                  </button>
-                </div>
-              ))}
+        <>
+          <section className="item-editor-section">
+            <div className="item-editor-section-header">
+              <span className="item-editor-label">Passive effects</span>
+              <button type="button" className="item-editor-add-btn" onClick={addPassiveEffect}>+ Add passive effect</button>
             </div>
-          )}
-        </section>
+            {passiveEffects.length === 0 ? <div className="item-editor-empty">No passive effects added.</div> : (
+              <div className="item-editor-passive-list">
+                {passiveEffects.map((effect) => (
+                  <div className="item-editor-passive-row" key={effect.id}>
+                    <input type="text" className="item-editor-passive-title" placeholder="Effect title" value={effect.title} onChange={(event) => updatePassiveEffect(effect.id, { title: event.target.value })} />
+                    <div className="item-editor-passive-description">
+                      <RichTextEditor value={effect.description} onChange={(value) => updatePassiveEffect(effect.id, { description: value })} placeholder="Describe this passive effect…" minHeight={56} />
+                    </div>
+                    <button type="button" className="item-editor-remove-btn" onClick={() => removePassiveEffect(effect.id)} aria-label="Remove passive effect" title="Remove passive effect">×</button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+
+          <section className="item-editor-section">
+            <div className="item-editor-section-header">
+              <span className="item-editor-label">Stat bonuses</span>
+              <button type="button" className="item-editor-add-btn" onClick={addStatModifier} disabled={statModifiers.length >= ITEM_STAT_OPTIONS.length}>+ Add stat bonus</button>
+            </div>
+            {statModifiers.length === 0 ? <div className="item-editor-empty">No stat bonuses added.</div> : (
+              <div className="item-editor-stat-modifier-list">
+                {statModifiers.map((modifier) => (
+                  <div className="item-editor-stat-modifier-row" key={modifier.id}>
+                    <select aria-label="Equipment stat" value={modifier.stat} onChange={(event) => updateStatModifier(modifier.id, { stat: event.target.value as StatKey })}>
+                      {ITEM_STAT_OPTIONS.map((option) => <option key={option.value} value={option.value} disabled={statModifiers.some((entry) => entry.id !== modifier.id && entry.stat === option.value)}>{option.label}</option>)}
+                    </select>
+                    <input aria-label={`${modifier.stat.toUpperCase()} bonus`} type="number" step="1" value={modifier.value} onChange={(event) => updateStatModifier(modifier.id, { value: Number(event.target.value) })} />
+                    <button type="button" className="item-editor-remove-btn" onClick={() => removeStatModifier(modifier.id)} aria-label={`Remove ${modifier.stat.toUpperCase()} bonus`}>×</button>
+                  </div>
+                ))}
+              </div>
+            )}
+            <p className="item-editor-stat-hint">Bonuses are applied only while a character-owned copy of this equipment is equipped. Negative values are allowed.</p>
+          </section>
+        </>
       )}
 
       {(itemType === "equipment" || itemType === "consumable") && (
         <section className="item-editor-section">
           <div className="item-editor-section-header">
             <span className="item-editor-label">Active effects</span>
-            <button type="button" className="item-editor-add-btn" onClick={() => setShowSkillPicker(true)}>
-              + Add skills
-            </button>
+            <button type="button" className="item-editor-add-btn" onClick={() => setShowSkillPicker(true)}>+ Add skills</button>
           </div>
-          {skillIds.length === 0 ? (
-            <div className="item-editor-empty">No active skills linked.</div>
-          ) : (
+          {skillIds.length === 0 ? <div className="item-editor-empty">No active skills linked.</div> : (
             <div className="item-editor-linked-list">
               {skillIds.map((id) => {
                 const skill = skillsById[id]
                 return (
                   <div key={id} className="item-editor-linked-skill">
                     <div className="item-editor-linked-skill-actions">
-                      <button
-                        type="button"
-                        className="item-editor-remove-btn"
-                        onClick={() => setSkillIds((current) => current.filter((skillId) => skillId !== id))}
-                        aria-label={`Remove ${skill?.name ?? "skill"}`}
-                        title={`Remove ${skill?.name ?? "skill"}`}
-                      >
-                        ×
-                      </button>
+                      <button type="button" className="item-editor-remove-btn" onClick={() => setSkillIds((current) => current.filter((skillId) => skillId !== id))} aria-label={`Remove ${skill?.name ?? "skill"}`} title={`Remove ${skill?.name ?? "skill"}`}>×</button>
                     </div>
-                    {skill ? (
-                      <SkillCompactDetailView item={skill} />
-                    ) : (
-                      <div className="item-editor-missing-skill">
-                        <strong>Unavailable skill</strong>
-                        <span>This linked skill is no longer published or could not be loaded.</span>
-                      </div>
-                    )}
+                    {skill ? <SkillCompactDetailView item={skill} /> : <div className="item-editor-missing-skill"><strong>Unavailable skill</strong><span>This linked skill is no longer published or could not be loaded.</span></div>}
                   </div>
                 )
               })}
@@ -420,80 +327,36 @@ export default function ItemEditor({
         <section className="item-editor-section">
           <div className="item-editor-section-header">
             <span className="item-editor-label">Modules</span>
-            <button type="button" className="item-editor-add-btn" onClick={() => setModulePickerIndex(moduleIds.length)}>
-              + Add module
-            </button>
+            <button type="button" className="item-editor-add-btn" onClick={() => setModulePickerIndex(moduleIds.length)}>+ Add module</button>
           </div>
           <div className="item-editor-component-slots">
-            <SlotGrid
-              slots={gridSlots}
-              mode="edit"
-              flat
-              onSlotClick={(index) => setModulePickerIndex(index)}
-              onSlotRemove={removeModuleAt}
-            />
+            <SlotGrid slots={gridSlots} mode="edit" flat colorlessIcons onSlotClick={(index) => setModulePickerIndex(index)} onSlotRemove={removeModuleAt} />
           </div>
         </section>
       )}
 
       <section className="item-editor-description-section">
         <span className="item-editor-label">Description</span>
-        <RichTextEditor
-          value={description}
-          onChange={setDescription}
-          placeholder="Describe the item…"
-          minHeight={110}
-        />
+        <RichTextEditor value={description} onChange={setDescription} placeholder="Describe the item…" minHeight={110} />
       </section>
 
       <footer className="item-editor-footer">
-        <label className="item-editor-publish">
-          <input
-            type="checkbox"
-            checked={isPublished}
-            onChange={(event) => setIsPublished(event.target.checked)}
-          />
-          <span>Publish in catalog</span>
-        </label>
-
-        {initialData && (
-          <button type="button" className="item-editor-delete" onClick={() => setConfirmDelete(true)}>
-            Delete
-          </button>
-        )}
-
-        <button type="button" className="item-editor-save" onClick={handleSave} disabled={saving}>
-          {saving ? "Saving…" : "Save"}
-        </button>
+        <label className="item-editor-publish"><input type="checkbox" checked={isPublished} onChange={(event) => setIsPublished(event.target.checked)} /><span>Publish in catalog</span></label>
+        {initialData && <button type="button" className="item-editor-delete" onClick={() => setConfirmDelete(true)}>Delete</button>}
+        <button type="button" className="item-editor-save" onClick={handleSave} disabled={saving}>{saving ? "Saving…" : "Save"}</button>
       </footer>
 
       {modulePickerIndex !== null && (
-        <ModulePickerModal
-          selectedIds={moduleIds}
-          onPick={(module) => addModuleAt(modulePickerIndex, module)}
-          onClose={() => setModulePickerIndex(null)}
-          sortMode="catalog"
-        />
+        <ModulePickerModal selectedIds={moduleIds} onPick={(module) => addModuleAt(modulePickerIndex, module)} onClose={() => setModulePickerIndex(null)} sortMode="catalog" colorlessIcons />
       )}
-
       {showSkillPicker && (
-        <ItemSkillPickerModal
-          selectedIds={skillIds}
-          userId={userId}
-          onChange={setSkillIds}
-          onSkillCreated={(skill) => setSkillsById((current) => ({ ...current, [skill.id]: skill }))}
-          onClose={() => setShowSkillPicker(false)}
-        />
+        <ItemSkillPickerModal selectedIds={skillIds} userId={userId} onChange={setSkillIds} onSkillCreated={(skill) => setSkillsById((current) => ({ ...current, [skill.id]: skill }))} onClose={() => setShowSkillPicker(false)} />
       )}
-
       {confirmDelete && (
         <div className="item-editor-confirm-backdrop">
           <div className="item-editor-confirm">
             <p>Delete “{name}”?</p>
-            <div className="item-editor-confirm-actions">
-              <button type="button" onClick={() => setConfirmDelete(false)}>Cancel</button>
-              <button type="button" className="is-danger" onClick={handleDelete}>Delete</button>
-            </div>
+            <div className="item-editor-confirm-actions"><button type="button" onClick={() => setConfirmDelete(false)}>Cancel</button><button type="button" className="is-danger" onClick={handleDelete}>Delete</button></div>
           </div>
         </div>
       )}

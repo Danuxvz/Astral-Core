@@ -3,6 +3,7 @@ import { db } from "../db/Dexie"
 import type {
   Item,
   ItemPassiveEffect,
+  ItemStatModifier,
   ItemType,
   Module,
   SkillWithModules,
@@ -10,33 +11,18 @@ import type {
 import { fetchModules } from "./ModuleService"
 import { fetchAllSkillsFull } from "./SkillService"
 
-const CACHE_KEY = "astral_items_last_fetch"
+// Bump the key when a new item relation is introduced so stale local catalogs refresh.
+const CACHE_KEY = "astral_items_last_fetch_v2"
 const CACHE_TTL = import.meta.env.DEV ? 5_000 : 10 * 60 * 1000
 
-interface ItemPassiveEffectRow extends ItemPassiveEffect {
-  item_id: string
-  position: number
-}
-
-interface ItemSkillRow {
-  item_id: string
-  skill_id: string
-  position: number
-}
-
-interface ItemModuleRow {
-  item_id: string
-  module_id: string
-  position: number
-}
+interface ItemPassiveEffectRow extends ItemPassiveEffect { item_id: string; position: number }
+interface ItemSkillRow { item_id: string; skill_id: string; position: number }
+interface ItemModuleRow { item_id: string; module_id: string; position: number }
+interface ItemStatModifierRow extends ItemStatModifier { item_id: string; position: number }
 
 function parseLegacyPassiveEffect(row: any): ItemPassiveEffect[] {
   if (typeof row.passive_effects === "string" && row.passive_effects.trim()) {
-    return [{
-      id: "legacy-passive-effect",
-      title: "Efecto pasivo",
-      description: row.passive_effects,
-    }]
+    return [{ id: "legacy-passive-effect", title: "Passive effect", description: row.passive_effects }]
   }
   return []
 }
@@ -46,18 +32,12 @@ function mapItemRow(
   passiveEffects: ItemPassiveEffect[],
   skillIds: string[],
   moduleIds: string[],
+  statModifiers: ItemStatModifier[],
   skillById: Record<string, SkillWithModules>,
-  moduleById: Record<string, Module>
+  moduleById: Record<string, Module>,
 ): Item {
-  const resolvedPassiveEffects = passiveEffects.length > 0
-    ? passiveEffects
-    : parseLegacyPassiveEffect(row)
-  const resolvedSkillIds = skillIds.length > 0
-    ? skillIds
-    : row.skill_id
-      ? [String(row.skill_id)]
-      : []
-
+  const resolvedPassiveEffects = passiveEffects.length > 0 ? passiveEffects : parseLegacyPassiveEffect(row)
+  const resolvedSkillIds = skillIds.length > 0 ? skillIds : row.skill_id ? [String(row.skill_id)] : []
   return {
     ...row,
     contentType: row.content_type ?? "item",
@@ -66,77 +46,56 @@ function mapItemRow(
     passive_effects_data: resolvedPassiveEffects,
     skill_ids: resolvedSkillIds,
     module_ids: moduleIds,
-    skills: resolvedSkillIds
-      .map((id) => skillById[id])
-      .filter((skill): skill is SkillWithModules => Boolean(skill)),
-    modules: moduleIds
-      .map((id) => moduleById[id])
-      .filter((module): module is Module => Boolean(module)),
+    stat_modifiers_data: statModifiers,
+    skills: resolvedSkillIds.map((id) => skillById[id]).filter((skill): skill is SkillWithModules => Boolean(skill)),
+    modules: moduleIds.map((id) => moduleById[id]).filter((module): module is Module => Boolean(module)),
   } as Item
 }
 
 async function hydrateItems(rows: any[]): Promise<Item[]> {
-  if (rows.length === 0) return []
-
-  const itemIds = rows.map((row) => String(row.id))
-  const [passiveEffectsRes, itemSkillsRes, itemModulesRes, skills, modules] = await Promise.all([
-    supabase
-      .from("item_passive_effects")
-      .select("id, item_id, title, description, position")
-      .in("item_id", itemIds)
-      .order("position", { ascending: true }),
-    supabase
-      .from("item_skills")
-      .select("item_id, skill_id, position")
-      .in("item_id", itemIds)
-      .order("position", { ascending: true }),
-    supabase
-      .from("item_modules")
-      .select("item_id, module_id, position")
-      .in("item_id", itemIds)
-      .order("position", { ascending: true }),
+  if (!rows.length) return []
+  const ids = rows.map((row) => String(row.id))
+  const [effectsRes, skillsRes, modulesRes, statModifiersRes, skills, modules] = await Promise.all([
+    supabase.from("item_passive_effects").select("id, item_id, title, description, position").in("item_id", ids).order("position", { ascending: true }),
+    supabase.from("item_skills").select("item_id, skill_id, position").in("item_id", ids).order("position", { ascending: true }),
+    supabase.from("item_modules").select("item_id, module_id, position").in("item_id", ids).order("position", { ascending: true }),
+    supabase.from("item_stat_modifiers").select("id, item_id, stat, value, position").in("item_id", ids).order("position", { ascending: true }),
     fetchAllSkillsFull(),
     fetchModules(),
   ])
-
-  if (passiveEffectsRes.error) throw passiveEffectsRes.error
-  if (itemSkillsRes.error) throw itemSkillsRes.error
-  if (itemModulesRes.error) throw itemModulesRes.error
-
-  const passiveByItem: Record<string, ItemPassiveEffect[]> = {}
-  for (const effect of (passiveEffectsRes.data ?? []) as ItemPassiveEffectRow[]) {
-    if (!passiveByItem[effect.item_id]) passiveByItem[effect.item_id] = []
-    passiveByItem[effect.item_id].push({
-      id: effect.id,
-      title: effect.title,
-      description: effect.description,
-    })
+  for (const result of [effectsRes, skillsRes, modulesRes, statModifiersRes]) {
+    if (result.error) throw result.error
   }
 
-  const skillsByItem: Record<string, string[]> = {}
-  for (const link of (itemSkillsRes.data ?? []) as ItemSkillRow[]) {
-    if (!skillsByItem[link.item_id]) skillsByItem[link.item_id] = []
-    skillsByItem[link.item_id].push(link.skill_id)
+  const effectsByItem: Record<string, ItemPassiveEffect[]> = {}
+  for (const row of (effectsRes.data ?? []) as ItemPassiveEffectRow[]) {
+    ;(effectsByItem[row.item_id] ??= []).push({ id: row.id, title: row.title, description: row.description })
   }
-
-  const modulesByItem: Record<string, string[]> = {}
-  for (const link of (itemModulesRes.data ?? []) as ItemModuleRow[]) {
-    if (!modulesByItem[link.item_id]) modulesByItem[link.item_id] = []
-    modulesByItem[link.item_id].push(link.module_id)
+  const skillIdsByItem: Record<string, string[]> = {}
+  for (const row of (skillsRes.data ?? []) as ItemSkillRow[]) {
+    ;(skillIdsByItem[row.item_id] ??= []).push(row.skill_id)
   }
-
+  const moduleIdsByItem: Record<string, string[]> = {}
+  for (const row of (modulesRes.data ?? []) as ItemModuleRow[]) {
+    ;(moduleIdsByItem[row.item_id] ??= []).push(row.module_id)
+  }
+  const statModifiersByItem: Record<string, ItemStatModifier[]> = {}
+  for (const row of (statModifiersRes.data ?? []) as ItemStatModifierRow[]) {
+    ;(statModifiersByItem[row.item_id] ??= []).push({ id: row.id, stat: row.stat, value: Number(row.value) })
+  }
   const skillById: Record<string, SkillWithModules> = {}
   const moduleById: Record<string, Module> = {}
-  for (const skill of skills) skillById[skill.id] = skill
-  for (const module of modules) moduleById[module.id] = module
+  skills.forEach((skill) => { skillById[skill.id] = skill })
+  modules.forEach((module) => { moduleById[module.id] = module })
 
   return rows.map((row) => mapItemRow(
     row,
-    passiveByItem[row.id] ?? [],
-    skillsByItem[row.id] ?? [],
-    modulesByItem[row.id] ?? [],
+    effectsByItem[row.id] ?? [],
+    skillIdsByItem[row.id] ?? [],
+    moduleIdsByItem[row.id] ?? [],
+    statModifiersByItem[row.id] ?? [],
     skillById,
-    moduleById
+    moduleById,
   ))
 }
 
@@ -147,79 +106,45 @@ export async function fetchItems(): Promise<Item[]> {
     const cached = await db.items.toArray()
     if (cached.length > 0) return cached as unknown as Item[]
   }
-
-  const { data, error } = await supabase
-    .from("items")
-    .select("*")
-    .eq("status", "active")
-    .order("name", { ascending: true })
-
+  const { data, error } = await supabase.from("items").select("*").eq("status", "active").order("name", { ascending: true })
   if (error) {
     console.error("Failed to fetch items", error)
-    const cached = await db.items.toArray()
-    return cached as unknown as Item[]
+    return await db.items.toArray() as unknown as Item[]
   }
-
   const items = await hydrateItems(data ?? [])
   await db.items.clear()
-  if (items.length > 0) await db.items.bulkPut(items as any[])
+  if (items.length) await db.items.bulkPut(items as any[])
   localStorage.setItem(CACHE_KEY, String(now))
   return items
 }
 
-/** Fetches only the requested items and their passive effects, avoiding the item catalogue. */
+/** Loads current item relations as well as the base rows; this avoids stale cached stat bonuses. */
 export async function fetchItemsByIds(ids: string[]): Promise<Item[]> {
   const uniqueIds = [...new Set(ids.filter(Boolean))]
-  if (uniqueIds.length === 0) return []
-
-  const cached = await db.items.where("id").anyOf(uniqueIds).toArray()
-  const cachedIds = new Set(cached.map((item) => item.id))
-  const missingIds = uniqueIds.filter((id) => !cachedIds.has(id))
-  if (missingIds.length === 0) return cached as unknown as Item[]
-
-  const [{ data, error }, effectsResult] = await Promise.all([
-    supabase.from("items").select("*").in("id", missingIds),
-    supabase
-      .from("item_passive_effects")
-      .select("id, item_id, title, description, position")
-      .in("item_id", missingIds)
-      .order("position", { ascending: true }),
-  ])
-  if (error) throw error
-  if (effectsResult.error) throw effectsResult.error
-
-  const effectsByItem: Record<string, ItemPassiveEffect[]> = {}
-  for (const effect of (effectsResult.data ?? []) as ItemPassiveEffectRow[]) {
-    if (!effectsByItem[effect.item_id]) effectsByItem[effect.item_id] = []
-    effectsByItem[effect.item_id].push({ id: effect.id, title: effect.title, description: effect.description })
+  if (!uniqueIds.length) return []
+  const cached = await db.items.where("id").anyOf(uniqueIds).toArray() as unknown as Item[]
+  const { data, error } = await supabase.from("items").select("*").in("id", uniqueIds)
+  if (error) {
+    if (cached.length === uniqueIds.length) return cached
+    throw error
   }
-
-  const resolved = (data ?? []).map((row) => mapItemRow(
-    row,
-    effectsByItem[row.id] ?? [],
-    [],
-    [],
-    {},
-    {},
-  ))
-  if (resolved.length > 0) await db.items.bulkPut(resolved as any[])
-  return [...cached as unknown as Item[], ...resolved]
+  const resolved = await hydrateItems(data ?? [])
+  if (resolved.length) await db.items.bulkPut(resolved as any[])
+  const byId = new Map(cached.map((item) => [item.id, item]))
+  resolved.forEach((item) => byId.set(item.id, item))
+  return uniqueIds.map((id) => byId.get(id)).filter((item): item is Item => Boolean(item))
 }
 
 /** User's own items — includes hidden rows and bypasses the public catalog cache. */
 export async function fetchUserItems(userId: string): Promise<Item[]> {
-  const { data, error } = await supabase
-    .from("items")
-    .select("*")
-    .eq("created_by", userId)
-    .order("name", { ascending: true })
-
+  const { data, error } = await supabase.from("items").select("*").eq("created_by", userId).order("name", { ascending: true })
   if (error) {
     console.error("Failed to fetch user items", error)
     throw error
   }
-
-  return hydrateItems(data ?? [])
+  const items = await hydrateItems(data ?? [])
+  if (items.length) await db.items.bulkPut(items as any[])
+  return items
 }
 
 async function replaceItemRelations(payload: {
@@ -227,44 +152,29 @@ async function replaceItemRelations(payload: {
   passive_effects_data: ItemPassiveEffect[]
   skill_ids: string[]
   module_ids: string[]
+  stat_modifiers_data: ItemStatModifier[]
 }): Promise<void> {
   const deletes = await Promise.all([
     supabase.from("item_passive_effects").delete().eq("item_id", payload.id),
     supabase.from("item_skills").delete().eq("item_id", payload.id),
     supabase.from("item_modules").delete().eq("item_id", payload.id),
+    supabase.from("item_stat_modifiers").delete().eq("item_id", payload.id),
   ])
   const deleteError = deletes.find((result) => result.error)?.error
   if (deleteError) throw deleteError
 
   const inserts = await Promise.all([
-    payload.passive_effects_data.length > 0
-      ? supabase.from("item_passive_effects").insert(
-          payload.passive_effects_data.map((effect, position) => ({
-            id: effect.id,
-            item_id: payload.id,
-            title: effect.title,
-            description: effect.description,
-            position,
-          }))
-        )
+    payload.passive_effects_data.length
+      ? supabase.from("item_passive_effects").insert(payload.passive_effects_data.map((effect, position) => ({ id: effect.id, item_id: payload.id, title: effect.title, description: effect.description, position })))
       : Promise.resolve({ error: null }),
-    payload.skill_ids.length > 0
-      ? supabase.from("item_skills").insert(
-          payload.skill_ids.map((skillId, position) => ({
-            item_id: payload.id,
-            skill_id: skillId,
-            position,
-          }))
-        )
+    payload.skill_ids.length
+      ? supabase.from("item_skills").insert(payload.skill_ids.map((skill_id, position) => ({ item_id: payload.id, skill_id, position })))
       : Promise.resolve({ error: null }),
-    payload.module_ids.length > 0
-      ? supabase.from("item_modules").insert(
-          payload.module_ids.map((moduleId, position) => ({
-            item_id: payload.id,
-            module_id: moduleId,
-            position,
-          }))
-        )
+    payload.module_ids.length
+      ? supabase.from("item_modules").insert(payload.module_ids.map((module_id, position) => ({ item_id: payload.id, module_id, position })))
+      : Promise.resolve({ error: null }),
+    payload.stat_modifiers_data.length
+      ? supabase.from("item_stat_modifiers").insert(payload.stat_modifiers_data.map((modifier, position) => ({ id: modifier.id, item_id: payload.id, stat: modifier.stat, value: modifier.value, position })))
       : Promise.resolve({ error: null }),
   ])
   const insertError = inserts.find((result) => result.error)?.error
@@ -280,6 +190,7 @@ export async function saveItem(payload: {
   item_type: ItemType
   icon: string
   passive_effects_data: ItemPassiveEffect[]
+  stat_modifiers_data: ItemStatModifier[]
   skill_ids: string[]
   module_ids: string[]
   status?: "active" | "hidden"
@@ -298,15 +209,22 @@ export async function saveItem(payload: {
     status: payload.status ?? "active",
     updated_at: new Date().toISOString(),
   })
-
   if (error) throw error
 
-  await replaceItemRelations(payload)
+  await replaceItemRelations({
+    ...payload,
+    passive_effects_data: payload.item_type === "equipment" ? payload.passive_effects_data : [],
+    stat_modifiers_data: payload.item_type === "equipment" ? payload.stat_modifiers_data : [],
+    skill_ids: payload.item_type === "equipment" || payload.item_type === "consumable" ? payload.skill_ids : [],
+    module_ids: payload.item_type === "component" ? payload.module_ids : [],
+  })
+  await db.items.delete(payload.id)
   localStorage.removeItem(CACHE_KEY)
 }
 
 export async function deleteItem(id: string): Promise<void> {
   const { error } = await supabase.from("items").delete().eq("id", id)
   if (error) throw error
+  await db.items.delete(id)
   localStorage.removeItem(CACHE_KEY)
 }

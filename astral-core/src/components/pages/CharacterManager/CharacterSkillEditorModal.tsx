@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react"
 import { createPortal } from "react-dom"
 import type { Module, SkillWithModules, SkillRestrictionDef, StatKey } from "../../../types/Types"
-import { BASE_SLOT_COUNT } from "../../../types/core/Skill"
+import { BASE_SLOT_COUNT, MAX_SKILL_RESTRICTIONS, MASOQUISTA_MAX_SKILL_RESTRICTIONS } from "../../../types/core/Skill"
 import { getSkillSPMultiplier } from "../../../services/CharacterSelfCoreService"
 import { getSkillModuleEpCost, getSkillStatRequirements } from "../../../services/skillModuleRules"
+import { useCharacterStore } from "../../../manager/CharacterStore"
+import { usePerkStore } from "../../../db/store/PerkStore"
 import SlotGrid, { type GridSlot } from "../../ui/SlotGrid"
 import SlotListView from "../../ui/SlotListView"
 import ModulePickerModal from "../../ui/ModulePickerModal"
@@ -39,11 +41,15 @@ interface CharacterSkillEditorModalProps {
   allModules: Module[]
   ownedRestrictions: SkillRestrictionDef[]
   /** Masoquista raises this character's restriction limit from one to two. */
-  maxRestrictions: number
+  maxRestrictions?: number
   availableSP: number
   onSave: (payload: CharacterSkillSavePayload) => Promise<void>
   onDelete?: () => Promise<void>
   onClose: () => void
+}
+
+function normalizePerkName(value: string): string {
+  return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "")
 }
 
 export default function CharacterSkillEditorModal({
@@ -54,12 +60,23 @@ export default function CharacterSkillEditorModal({
   ownedModules,
   allModules,
   ownedRestrictions,
-  maxRestrictions,
+  maxRestrictions = MAX_SKILL_RESTRICTIONS,
   availableSP,
   onSave,
   onDelete,
   onClose,
 }: CharacterSkillEditorModalProps) {
+  const ownedCharacterPerks = useCharacterStore((state) => state.data?.perks ?? [])
+  const perkDefinitions = usePerkStore((state) => state.perks)
+  const perkStoreLoaded = usePerkStore((state) => state.loaded)
+  const loadPerks = usePerkStore((state) => state.load)
+  useEffect(() => { if (!perkStoreLoaded) void loadPerks() }, [perkStoreLoaded, loadPerks])
+  const hasMasoquista = useMemo(() => {
+    const acquiredIds = new Set(ownedCharacterPerks.map((entry) => entry.perk_id))
+    return perkDefinitions.some((perk) => acquiredIds.has(perk.id) && normalizePerkName(perk.name) === "masoquista")
+  }, [ownedCharacterPerks, perkDefinitions])
+  const restrictionLimit = Math.max(maxRestrictions, hasMasoquista ? MASOQUISTA_MAX_SKILL_RESTRICTIONS : MAX_SKILL_RESTRICTIONS)
+
   const initialModuleIds = initialData
     ? initialData.modules.map((slot) => slot?.module_id ?? null)
     : Array(BASE_SLOT_COUNT).fill(null)
@@ -124,7 +141,7 @@ export default function CharacterSkillEditorModal({
   }) : null), [modules, initialData?.id])
 
   const availableRestrictions = ownedRestrictions.filter((restriction) => !restrictionIds.includes(restriction.id))
-  const canAddRestriction = restrictionIds.length < maxRestrictions && availableRestrictions.length > 0
+  const canAddRestriction = restrictionIds.length < restrictionLimit && availableRestrictions.length > 0
   const ownedModuleIds = ownedModules.map((module) => module.id)
 
   const setModuleAt = (index: number, module: Module) => {
@@ -159,7 +176,7 @@ export default function CharacterSkillEditorModal({
   }
 
   const addRestriction = (id: string) => {
-    if (!id || restrictionIds.includes(id) || restrictionIds.length >= maxRestrictions) return
+    if (!id || restrictionIds.includes(id) || restrictionIds.length >= restrictionLimit) return
     setRestrictionIds((current) => [...current, id])
   }
 
@@ -171,7 +188,7 @@ export default function CharacterSkillEditorModal({
     if (moduleIds.every((id) => !id)) return setError("Add at least one module to the skill.")
     if (statRequirements.length > 2) return setError("This skill contains more than two different stat requirements.")
     if (moduleIds.some((id) => id && !ownedModuleById[id])) return setError("A selected module is not in this character's Self Core.")
-    if (restrictionIds.length > maxRestrictions) return setError("Masoquista is required to use two skill restrictions. Remove one restriction or acquire Masoquista.")
+    if (restrictionIds.length > restrictionLimit) return setError("Masoquista is required to use two skill restrictions. Remove one restriction or acquire Masoquista.")
     if (restrictionIds.some((id) => !restrictionById[id])) return setError("A selected restriction is not in this character's Self Core.")
     if (spAfterSave < 0) return setError(`Not enough SP. This skill costs ${totalSP} SP; ${availableSP} SP is available.`)
 
@@ -273,14 +290,7 @@ export default function CharacterSkillEditorModal({
                 <button type="button" className="skill-editor-view-toggle" onClick={() => setDetailed((value) => !value)}>{detailed ? "Compact view" : "Detailed view"}</button>
               </div>
               {detailed ? <SlotListView slots={gridSlots} /> : (
-                <SlotGrid
-                  slots={gridSlots}
-                  mode="edit"
-                  colorlessIcons={false}
-                  onSlotClick={(index) => setPickerIndex(index)}
-                  onSlotRemove={removeModule}
-                  onSlotDrop={moveModule}
-                />
+                <SlotGrid slots={gridSlots} mode="edit" colorlessIcons={false} onSlotClick={(index) => setPickerIndex(index)} onSlotRemove={removeModule} onSlotDrop={moveModule} />
               )}
             </section>
 
