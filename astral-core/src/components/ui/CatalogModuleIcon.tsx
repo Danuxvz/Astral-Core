@@ -34,6 +34,6 @@ export default function CatalogModuleIcon({ module, size = 40, alt, catalogConte
     data-colorless={colorless ? "true" : "false"}
     style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", color: colorless ? "#ffffff" : undefined }}
   >
-    <ModuleIcon icon={module.icon} alt={alt ?? module.name} size={size} tintColor={tintColor} />
+    <ModuleIcon icon={module.icon} alt={alt ?? module.name} size={size} tintColor={tintColor ?? undefined} />
   </span>
 }
