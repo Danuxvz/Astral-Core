@@ -8,28 +8,23 @@ import FilterPanel from "./FilterPanel"
 import CatalogModuleIcon from "./CatalogModuleIcon"
 import HoverPopup from "./HoverPopup"
 import RichText from "./RichText"
+import ModuleTagList from "./ModuleTagList"
 import TierDots from "./TierDots"
 import { modulesConfig } from "../pages/Catalog/modules/modulesConfig"
 import "../styles/ModulePickerModal.scss"
+import "../styles/ModulePickerModalOverrides.scss"
 
 export type ModulePickerSortMode = "type" | "catalog" | "alpha"
 
 interface ModulePickerModalProps {
   onPick: (module: Module) => void
   onClose: () => void
-  /** Existing selections are highlighted without changing the normal Skill Studio picker. */
   selectedIds?: string[]
-  /** Optional tier-preserving sort override. The default matches Skill Studio. */
   sortMode?: ModulePickerSortMode
-  /** Explicit source catalog; omitted in general pickers to prefer normal constellations. */
   catalogContext?: Catalog | null
-  /** Optional restricted module list, used by character-owned perk slots or rich-text editors. */
   availableModules?: Module[]
-  /** Extra catalogue modules that can be revealed as locked, dimmed choices. */
   additionalModules?: Module[]
-  /** Identifies which modules in the merged list are actually owned. */
   ownedModuleIds?: string[]
-  /** Adds an opt-in toggle for showing unowned modules. Off by default. */
   showUnownedToggle?: boolean
 }
 
@@ -46,15 +41,13 @@ function ModulePreview({ module, catalogContext }: { module: Module; catalogCont
           <RichText text={module.description} />
         </div>
       )}
+      <ModuleTagList module={module} className="module-picker-preview-tags" />
     </div>
   )
 }
 
-function moduleSearchMatch(m: Module, q: string): boolean {
-  return (
-    m.name.toLowerCase().includes(q) ||
-    m.description.toLowerCase().includes(q)
-  )
+function moduleSearchMatch(module: Module, query: string): boolean {
+  return module.name.toLowerCase().includes(query) || module.description.toLowerCase().includes(query)
 }
 
 export default function ModulePickerModal({
@@ -68,15 +61,12 @@ export default function ModulePickerModal({
   ownedModuleIds,
   showUnownedToggle = false,
 }: ModulePickerModalProps) {
-  const modules = useModuleStore((s) => s.modules)
-  const loadModules = useModuleStore((s) => s.load)
-  const moduleToCatalogs = useCatalogStore((s) => s.moduleToCatalogs)
-  const loadCatalogs = useCatalogStore((s) => s.loadCatalogs)
-
+  const modules = useModuleStore((state) => state.modules)
+  const loadModules = useModuleStore((state) => state.load)
+  const moduleToCatalogs = useCatalogStore((state) => state.moduleToCatalogs)
+  const loadCatalogs = useCatalogStore((state) => state.loadCatalogs)
   const [search, setSearch] = useState("")
-  const [activeFilters, setActiveFilters] = useState<
-    Record<string, FilterValue[]>
-  >({})
+  const [activeFilters, setActiveFilters] = useState<Record<string, FilterValue[]>>({})
   const [showUnowned, setShowUnowned] = useState(false)
   const ownedSet = useMemo(() => new Set(ownedModuleIds ?? []), [ownedModuleIds])
   const ownedOnlyModules = availableModules ?? modules
@@ -86,57 +76,49 @@ export default function ModulePickerModal({
   }, [showUnownedToggle, showUnowned, ownedOnlyModules, additionalModules])
 
   useEffect(() => {
-    loadModules()
-    loadCatalogs()
+    void loadModules()
+    void loadCatalogs()
   }, [loadModules, loadCatalogs])
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose()
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose()
     }
     window.addEventListener("keydown", onKey)
     return () => window.removeEventListener("keydown", onKey)
   }, [onClose])
 
   const handleToggleFilter = (key: string, value: FilterValue) => {
-    setActiveFilters((prev) => {
-      const current = prev[key] ?? []
-      const exists = current.includes(value)
-      const next = exists
-        ? current.filter((v) => v !== value)
+    setActiveFilters((previous) => {
+      const current = previous[key] ?? []
+      const next = current.includes(value)
+        ? current.filter((entry) => entry !== value)
         : [...current, value]
-      return { ...prev, [key]: next }
+      return { ...previous, [key]: next }
     })
   }
 
   const groupedByTier = useMemo(() => {
-    const q = search.trim().toLowerCase()
-    const filtered = pickerModules.filter((m) => {
-      if (q && !moduleSearchMatch(m, q)) return false
+    const query = search.trim().toLowerCase()
+    const filtered = pickerModules.filter((module) => {
+      if (query && !moduleSearchMatch(module, query)) return false
       for (const filter of modulesConfig.filters) {
         const values = activeFilters[filter.key]
-        if (values && values.length > 0) {
-          if (!filter.match(m, values, moduleToCatalogs as Record<string, Catalog[]>))
-            return false
-        }
+        if (values?.length && !filter.match(module, values, moduleToCatalogs as Record<string, Catalog[]>)) return false
       }
       return true
     })
 
     const byTier = new Map<number, Module[]>()
-    for (const m of filtered) {
-      if (!byTier.has(m.tier)) byTier.set(m.tier, [])
-      byTier.get(m.tier)!.push(m)
+    for (const module of filtered) {
+      const tierList = byTier.get(module.tier) ?? []
+      tierList.push(module)
+      byTier.set(module.tier, tierList)
     }
 
     const typeOrder: Record<string, number> = { effect: 0, range: 1, special: 2 }
-    const catalogName = (module: Module) =>
-      moduleToCatalogs[module.id]?.[0]?.name ?? "\uffff"
-
-    // Tiers are always the primary grouping. The default catalog ordering
-    // intentionally matches Skill Studio's existing picker behavior.
-    const sorted: [number, Module[]][] = []
-    for (const [tier, list] of [...byTier.entries()].sort((a, b) => a[0] - b[0])) {
+    const catalogName = (module: Module) => moduleToCatalogs[module.id]?.[0]?.name ?? "\uffff"
+    return [...byTier.entries()].sort((a, b) => a[0] - b[0]).map(([tier, list]) => {
       const sortedList = [...list].sort((a, b) => {
         if (sortMode === "alpha") return a.name.localeCompare(b.name)
         const byType = (typeOrder[a.module_type] ?? 9) - (typeOrder[b.module_type] ?? 9)
@@ -144,34 +126,19 @@ export default function ModulePickerModal({
         if (sortMode === "type") return byType || byCatalog || a.name.localeCompare(b.name)
         return byCatalog || a.name.localeCompare(b.name)
       })
-      sorted.push([tier, sortedList])
-    }
-    return sorted
+      return [tier, sortedList] as [number, Module[]]
+    })
   }, [pickerModules, search, activeFilters, moduleToCatalogs, sortMode])
 
   return createPortal(
     <div className="module-picker-backdrop" onClick={onClose}>
-      <div
-        className="module-picker-modal"
-        onClick={(e) => e.stopPropagation()}
-      >
+      <div className="module-picker-modal" onClick={(event) => event.stopPropagation()}>
         <header className="module-picker-header">
           <h3>Seleccionar módulo</h3>
-          <button
-            type="button"
-            className="module-picker-close"
-            onClick={onClose}
-            aria-label="Cerrar"
-          >
-            ×
-          </button>
+          <button type="button" className="module-picker-close" onClick={onClose} aria-label="Cerrar">×</button>
         </header>
 
-        <SearchBar
-          value={search}
-          onChange={setSearch}
-          placeholder="Buscar módulos…"
-        />
+        <SearchBar value={search} onChange={setSearch} placeholder="Buscar módulos…" />
 
         {showUnownedToggle && (
           <label className="module-picker-unowned-toggle">
@@ -192,42 +159,39 @@ export default function ModulePickerModal({
         <div className="module-picker-list">
           {groupedByTier.length === 0 ? (
             <div className="module-picker-empty">Sin resultados.</div>
-          ) : (
-            groupedByTier.map(([tier, list]) => (
-              <section key={tier} className="module-picker-tier">
-                <div className="module-picker-tier-label">Tier {tier}</div>
-                <div className="module-picker-grid">
-                  {list.map((m) => {
-                    const selected = selectedIds.includes(m.id)
-                    const isOwned = ownedModuleIds ? ownedSet.has(m.id) : true
-                    return (
-                      <HoverPopup
-                        key={m.id}
-                        content={<ModulePreview module={m} catalogContext={catalogContext} />}
-                        maxWidth={320}
+          ) : groupedByTier.map(([tier, list]) => (
+            <section key={tier} className="module-picker-tier">
+              <div className="module-picker-tier-label" aria-label={`Tier ${tier}`}><TierDots tier={tier} size={7} /></div>
+              <div className="module-picker-grid">
+                {list.map((module) => {
+                  const selected = selectedIds.includes(module.id)
+                  const isOwned = ownedModuleIds ? ownedSet.has(module.id) : true
+                  return (
+                    <HoverPopup
+                      key={module.id}
+                      content={<ModulePreview module={module} catalogContext={catalogContext} />}
+                      maxWidth={320}
+                    >
+                      <button
+                        type="button"
+                        className={`module-picker-cell${selected ? " is-selected" : ""}${!isOwned ? " is-unowned" : ""}`}
+                        onClick={() => { if (isOwned) { onPick(module); onClose() } }}
+                        disabled={!isOwned}
+                        aria-label={isOwned ? module.name : `${module.name}, not owned`}
+                        aria-pressed={selected}
+                        title={!isOwned ? `${module.name} · Not in Self Core` : selected ? `${module.name} · Ya seleccionado` : module.name}
                       >
-                        <button
-                          type="button"
-                          className={`module-picker-cell${selected ? " is-selected" : ""}${!isOwned ? " is-unowned" : ""}`}
-                          onClick={() => { if (isOwned) onPick(m) }}
-                          disabled={!isOwned}
-                          aria-label={isOwned ? m.name : `${m.name}, not owned`}
-                          aria-pressed={selected}
-                          title={!isOwned ? `${m.name} · Not in Self Core` : selected ? `${m.name} · Ya seleccionado` : m.name}
-                        >
-                          <CatalogModuleIcon module={m} alt="" size={28} catalogContext={catalogContext} />
-                          {selected && <span className="module-picker-selected-mark" aria-hidden="true">✓</span>}
-                        </button>
-                      </HoverPopup>
-                    )
-                  })}
-                </div>
-              </section>
-            ))
-          )}
+                        <CatalogModuleIcon module={module} alt="" size={28} catalogContext={catalogContext} />
+                      </button>
+                    </HoverPopup>
+                  )
+                })}
+              </div>
+            </section>
+          ))}
         </div>
       </div>
     </div>,
-    document.body
+    document.body,
   )
 }

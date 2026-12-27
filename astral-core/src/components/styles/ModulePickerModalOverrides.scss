@@ -1,0 +1,22 @@
+/* Keep the tier marker compact and avoid repeating the selected state with a checkmark. */
+.module-picker-tier-label {
+  display: flex;
+  align-items: center;
+  width: fit-content;
+  margin-bottom: 0.35rem;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.module-picker-selected-mark {
+  display: none !important;
+}
+
+.module-picker-preview-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.22rem;
+  margin-top: 0.1rem;
+}

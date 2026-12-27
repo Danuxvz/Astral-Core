@@ -16,11 +16,12 @@ interface SkillDetailViewProps {
   showTags?: boolean
   showSpCost?: boolean
   compact?: boolean
+  initiallyDetailed?: boolean
   restrictionDefinitions?: SkillRestrictionDef[]
 }
 
-export default function SkillDetailView({ item, showTags = true, showSpCost = true, compact = false, restrictionDefinitions = [] }: SkillDetailViewProps) {
-  const [detailed, setDetailed] = useState(false)
+export default function SkillDetailView({ item, showTags = true, showSpCost = true, compact = false, initiallyDetailed = false, restrictionDefinitions = [] }: SkillDetailViewProps) {
+  const [detailed, setDetailed] = useState(initiallyDetailed)
   const loaded = useSkillRestrictionStore((state) => state.loaded)
   const loadDefs = useSkillRestrictionStore((state) => state.load)
   const storeById = useSkillRestrictionStore((state) => state.byId)
@@ -43,7 +44,7 @@ export default function SkillDetailView({ item, showTags = true, showSpCost = tr
       <header className="module-detail-header">
         <SkillTypeIcon modules={modules} />
         <h2 className="module-detail-name">{item.name}</h2>
-        <span className="skill-detail-stats"><StatDie stat={statA} size={22} /><span className="skill-detail-stat-plus">+</span><StatDie stat={statB} size={22} /></span>
+        <span className="skill-detail-stats"><StatDie stat={statA} size={25} /><span className="skill-detail-stat-plus">+</span><StatDie stat={statB} size={25} /></span>
         <div className="skill-detail-costs">
           {showSpCost && <span className="skill-detail-sp">{item.spCost} SP</span>}
           {totalEP !== 0 && <span className="skill-detail-ep"><BatteryIcon size={14} />{totalEP} EP</span>}

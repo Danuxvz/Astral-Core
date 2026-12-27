@@ -82,13 +82,36 @@ export async function removeCharacterPerkModule(id: string): Promise<void> {
   await queueDelete(id)
 }
 
-/** The Skills section can use this helper to apply Restrictions to new skills. */
+/** Only Ineficiente doubles SP, and only on the skill carrying that restriction. */
+export function getCharacterSkillSPMultiplier(
+  restrictionIds: string[],
+  restrictionDefinitions: { id: string; name: string }[],
+): number
+/**
+ * Compatibility overload for older callers that only know the character's
+ * owned perks. Ownership alone cannot establish that a particular skill has
+ * Ineficiente, so this legacy shape deliberately returns the neutral value.
+ */
 export function getCharacterSkillSPMultiplier(
   ownedPerks: { perk_id: string }[],
   perkDefinitions: { id: string; perk_type: string }[],
+): number
+export function getCharacterSkillSPMultiplier(
+  restrictionIdsOrOwnedPerks: string[] | { perk_id: string }[],
+  restrictionDefinitionsOrPerks: { id: string; name: string }[] | { id: string; perk_type: string }[],
 ): number {
-  const restrictedIds = new Set(perkDefinitions
-    .filter((perk) => perk.perk_type === "Restricción")
-    .map((perk) => perk.id))
-  return ownedPerks.some((owned) => restrictedIds.has(owned.perk_id)) ? 2 : 1
+  if (restrictionIdsOrOwnedPerks.length === 0 || typeof restrictionIdsOrOwnedPerks[0] !== "string") return 1
+
+  const selectedIds = new Set(restrictionIdsOrOwnedPerks as string[])
+  const definitions = restrictionDefinitionsOrPerks as { id: string; name: string }[]
+  const hasIneficiente = definitions.some((restriction) => {
+    if (!selectedIds.has(restriction.id)) return false
+    const normalizedName = restriction.name
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .trim()
+      .toLowerCase()
+    return normalizedName === "ineficiente"
+  })
+  return hasIneficiente ? 2 : 1
 }

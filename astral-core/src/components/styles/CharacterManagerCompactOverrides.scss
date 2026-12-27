@@ -1,0 +1,231 @@
+/* Character Summary: compact sheet layout with section dividers instead of panels. */
+.character-section-content:has(.character-summary-sheet) {
+  padding: 0 clamp(0.75rem, 1.5vw, 1.2rem);
+  border: 0;
+  background: transparent;
+}
+
+.character-summary-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  min-width: 0;
+}
+
+.character-summary-block {
+  min-width: 0;
+  padding: 0.55rem 0;
+  border: 0;
+  background: transparent;
+}
+
+.character-summary-block + .character-summary-block {
+  border-top: 1px solid #405873;
+}
+
+.character-summary-block-heading {
+  margin: 0 0 0.4rem;
+  padding: 0;
+  border: 0;
+}
+
+.character-summary-block-heading h3 {
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.character-summary-resource-grid {
+  gap: 0.65rem;
+  margin-bottom: 0.35rem;
+}
+
+.character-summary-resource-heading {
+  margin-bottom: 0.18rem;
+  font-size: 0.72rem;
+}
+
+.character-summary-resource-track {
+  height: 7px;
+  border: 0;
+}
+
+.character-summary-primary-grid {
+  gap: 0.22rem;
+  margin-bottom: 0.25rem;
+}
+
+.character-summary-primary-stat,
+.character-summary-secondary-stat {
+  min-height: 0;
+  padding: 0.08rem;
+  border: 0;
+  background: transparent;
+}
+
+.character-summary-primary-stat strong {
+  width: auto;
+  height: auto;
+  margin-bottom: 0.04rem;
+  border: 0;
+  background: transparent;
+  font-size: 1.05rem;
+}
+
+.character-summary-primary-stat > span,
+.character-summary-secondary-stat > span {
+  font-size: 0.6rem;
+}
+
+.character-summary-primary-stat small {
+  font-size: 0.56rem;
+}
+
+.character-summary-secondary-grid {
+  gap: 0.15rem;
+}
+
+.character-summary-secondary-stat strong {
+  font-size: 0.9rem;
+}
+
+.character-summary-perk-groups {
+  gap: 0.28rem;
+}
+
+.character-summary-perk-group {
+  padding: 0.12rem 0;
+  border: 0;
+  background: transparent;
+}
+
+.character-summary-perk-group h4 {
+  margin: 0 0 0.25rem;
+  font-size: 0.7rem;
+}
+
+.character-summary-perk-list {
+  gap: 0.2rem;
+}
+
+/* Perk names are intentionally one of the only bordered elements in Summary. */
+.character-summary-perk {
+  padding: 0.16rem 0.38rem;
+  border: 1px solid #405873;
+  background: transparent;
+  font-size: 0.68rem;
+}
+
+.character-summary-equipment-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.character-summary-equipment-card {
+  padding: 0.12rem 0;
+  border: 0;
+  background: transparent;
+}
+
+.character-summary-equipment-card strong {
+  margin-bottom: 0.08rem;
+  font-size: 0.74rem;
+}
+
+.character-summary-equipment-card p,
+.character-summary-equipment-effects {
+  font-size: 0.66rem;
+}
+
+.character-summary-skill-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.35rem;
+}
+
+.skill-card--compact {
+  gap: 0.18rem;
+  padding: 0.34rem 0.42rem;
+  border-radius: 4px;
+}
+
+.skill-card--compact .module-card-name {
+  font-size: 0.76rem;
+}
+
+.skill-card--compact .skill-card-slots {
+  margin: 0;
+}
+
+.skill-card--static {
+  cursor: default;
+}
+
+.skill-card--static:hover {
+  background: #1f3a5f;
+  border-color: #2b4f8a;
+}
+
+.character-summary-publishable {
+  margin-top: 0.3rem;
+  padding-top: 0.45rem;
+  border-top: 1px solid #405873;
+}
+
+/* Character Skills: expanded details, with drag-and-drop as the only ordering control. */
+.character-skills-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 0.55rem;
+}
+
+.character-skill-card-wrap {
+  gap: 0.25rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.character-skill-card-wrap.is-perk-skill {
+  border: 0;
+  background: transparent;
+}
+
+.character-skill-card-wrap .skill-detail {
+  width: 100%;
+  height: 100%;
+}
+
+.character-skill-card-actions {
+  justify-content: flex-end;
+  padding-top: 0;
+  border-top: 0;
+}
+
+.character-skill-card-actions .character-skill-edit-button {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  min-height: 28px;
+  margin: 0;
+  padding: 0;
+  border: 1px solid #526986;
+  border-radius: 4px;
+  background: #1e344e;
+  color: #e5edf8;
+}
+
+.character-skill-card-actions .character-skill-edit-button:hover {
+  border-color: #8bb8ff;
+  background: #2a4767;
+}
+
+.character-skill-card-actions .character-skill-edit-button svg {
+  display: block;
+}
+
+@media (max-width: 760px) {
+  .character-summary-skill-grid,
+  .character-skills-grid {
+    grid-template-columns: 1fr;
+  }
+}

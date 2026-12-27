@@ -1,16 +1,18 @@
 import { useEffect, useMemo, useState } from "react"
-import { fetchItems, fetchUserItems } from "../../../services/ItemService"
-import { fetchAstralCores } from "../../../services/AstralCoreService"
-import { fetchModules, fetchUserModules, fetchModulesByIds } from "../../../services/ModuleService"
-import { fetchPerks, fetchUserPerks, fetchPerksByIds } from "../../../services/PerkService"
-import { fetchAllSkillsFull, fetchUserSkillsFull } from "../../../services/SkillService"
-import { loadCharacterPerkModules } from "../../../services/CharacterSelfCoreService"
+import { fetchItemsByIds } from "../../../services/ItemService"
+import { fetchAstralCoresByIds } from "../../../services/AstralCoreService"
+import { fetchModulesByIds } from "../../../services/ModuleService"
+import { fetchPerksByIds } from "../../../services/PerkService"
+import { fetchSkillsByIdsFull } from "../../../services/SkillService"
+import { loadCharacterPerkModules, getCharacterSkillSPMultiplier } from "../../../services/CharacterSelfCoreService"
+import { useSkillRestrictionStore } from "../../../db/store/SkillRestrictionStore"
 import { useCharacterStore } from "../../../manager/CharacterStore"
 import { useComputedSecondaryStats } from "../../../manager/DerivedStats"
 import { buildCharacterSkillView, buildPerkGrantedSkills } from "../../../manager/characterSkillUtils"
 import SkillCard from "../Catalog/skills/SkillCard"
 import SkillDetailView from "../Catalog/skills/SkillDetailView"
 import ContentDetailModal from "../../ui/ContentDetailModal"
+import "../../styles/CharacterManagerCompactOverrides.scss"
 import type { AstralCore, Item, Module, Perk, SkillWithModules, SkillRestrictionDef, CharacterPerkModule } from "../../../types/Types"
 
 const PRIMARY_STATS = [
@@ -39,6 +41,19 @@ function mergeById<T extends { id: string }>(...lists: T[][]): T[] {
   return [...new Map(lists.flat().map((item) => [item.id, item])).values()]
 }
 
+function toRestrictionDef(perk: Perk): SkillRestrictionDef {
+  return {
+    id: perk.id,
+    created_by: perk.created_by,
+    creator_tag: perk.creator_tag,
+    name: perk.name,
+    description: perk.description,
+    slots_bonus: perk.slots_bonus ?? 0,
+    ep_cost: 0,
+    no_passive: false,
+  }
+}
+
 function ResourceBar({ label, current, maximum, kind }: { label: string; current: number; maximum: number; kind: "hp" | "ep" }) {
   const safeMaximum = Math.max(0, maximum)
   const percentage = safeMaximum > 0 ? Math.max(0, Math.min(100, (current / safeMaximum) * 100)) : 0
@@ -65,67 +80,78 @@ export default function CharacterSummary({ onPublishableChange }: CharacterSumma
   const [perkModuleRows, setPerkModuleRows] = useState<CharacterPerkModule[]>([])
   const [referencesLoaded, setReferencesLoaded] = useState(false)
   const [selectedSkill, setSelectedSkill] = useState<SkillWithModules | null>(null)
+  const restrictionDefs = useSkillRestrictionStore((state) => state.defs)
+  const restrictionsLoaded = useSkillRestrictionStore((state) => state.loaded)
+  const loadRestrictionDefs = useSkillRestrictionStore((state) => state.load)
 
   const characterId = data?.character.id ?? null
-  const ownerId = data?.character.user_id ?? data?.character.created_by ?? null
+  const perkRowIds = useMemo(() => new Set((data?.perks ?? []).map((entry) => entry.id)), [data?.perks])
+  const skillIdsKey = [...new Set((data?.skills ?? []).map((entry) => entry.base_skill_id))].sort().join("|")
   const moduleIdsKey = [...new Set([
     ...(data?.modules ?? []).map((entry) => entry.module_id),
     ...(data?.skillModules ?? []).map((entry) => entry.module_id),
   ])].sort().join("|")
-  const perkIdsKey = [...new Set((data?.perks ?? []).map((entry) => entry.perk_id))].sort().join("|")
-  const characterSkillDefinitionIds = new Set((data?.skills ?? []).map((skill) => skill.base_skill_id))
-  const referencedRestrictionIdsKey = [...new Set(
-    skills.filter((skill) => characterSkillDefinitionIds.has(skill.id)).flatMap((skill) => skill.restriction_ids ?? []),
-  )].sort().join("|")
-  const perkRowIds = useMemo(() => new Set((data?.perks ?? []).map((entry) => entry.id)), [data?.perks])
+  const perkIdsKey = [...new Set([
+    ...(data?.perks ?? []).map((entry) => entry.perk_id),
+    ...(data?.skillRestrictions ?? []).map((entry) => entry.restriction_id),
+  ])].sort().join("|")
+  const itemIdsKey = [...new Set((data?.items ?? []).filter((entry) => entry.equipped).map((entry) => entry.item_id))].sort().join("|")
 
   useEffect(() => {
-    if (!characterId) return
+    if (!restrictionsLoaded) void loadRestrictionDefs()
+  }, [restrictionsLoaded, loadRestrictionDefs])
+
+  useEffect(() => {
+    if (!characterId) {
+      setSkills([])
+      setModules([])
+      setPerks([])
+      setCores([])
+      setItems([])
+      setPerkModuleRows([])
+      setReferencesLoaded(false)
+      return
+    }
+
     let cancelled = false
     setReferencesLoaded(false)
     void (async () => {
-      const [publicSkills, userSkills, publicModules, userModules, publicPerks, userPerks, coreRows, publicItems, userItems, moduleRows] = await Promise.all([
-        fetchAllSkillsFull(),
-        ownerId ? fetchUserSkillsFull(ownerId) : Promise.resolve([]),
-        fetchModules(),
-        ownerId ? fetchUserModules(ownerId) : Promise.resolve([]),
-        fetchPerks(),
-        ownerId ? fetchUserPerks(ownerId) : Promise.resolve([]),
-        fetchAstralCores(),
-        fetchItems(),
-        ownerId ? fetchUserItems(ownerId) : Promise.resolve([]),
+      // Load only character-referenced skills and their own module links.
+      const [skillDefinitions, perkDefinitions, equippedItems, characterPerkModules] = await Promise.all([
+        skillIdsKey ? fetchSkillsByIdsFull(skillIdsKey.split("|")) : Promise.resolve([]),
+        perkIdsKey ? fetchPerksByIds(perkIdsKey.split("|")) : Promise.resolve([]),
+        itemIdsKey ? fetchItemsByIds(itemIdsKey.split("|")) : Promise.resolve([]),
         loadCharacterPerkModules(characterId, perkRowIds),
       ])
-      const allReferencedModuleIds = [...new Set([
+
+      const skillDefinitionModuleIds = skillDefinitions.flatMap((skill) => skill.modules.map((slot) => slot?.module_id).filter((id): id is string => Boolean(id)))
+      const referencedModuleIds = [...new Set([
         ...(moduleIdsKey ? moduleIdsKey.split("|") : []),
-        ...moduleRows.map((row) => row.module_id),
+        ...characterPerkModules.map((row) => row.module_id),
+        ...skillDefinitionModuleIds,
       ])]
-      const ownedModules = allReferencedModuleIds.length ? await fetchModulesByIds(allReferencedModuleIds) : []
-      const ownedPerks = perkIdsKey ? await fetchPerksByIds(perkIdsKey.split("|")) : []
+      const [referencedModules, referencedCores] = await Promise.all([
+        referencedModuleIds.length ? fetchModulesByIds(referencedModuleIds) : Promise.resolve([]),
+        [...new Set(perkDefinitions.map((perk) => perk.astral_core_id).filter((id): id is string => Boolean(id)))].length
+          ? fetchAstralCoresByIds([...new Set(perkDefinitions.map((perk) => perk.astral_core_id).filter((id): id is string => Boolean(id)))])
+          : Promise.resolve([]),
+      ])
+
       if (cancelled) return
-      setSkills(mergeById(publicSkills, userSkills))
-      setModules(mergeById(publicModules, userModules, ownedModules))
-      setPerks(mergeById(publicPerks, userPerks, ownedPerks))
-      setCores(coreRows)
-      setItems(mergeById(publicItems, userItems))
-      setPerkModuleRows(moduleRows)
+      setSkills(skillDefinitions)
+      setModules(referencedModules)
+      setPerks(perkDefinitions)
+      setCores(referencedCores)
+      setItems(equippedItems)
+      setPerkModuleRows(characterPerkModules)
       setReferencesLoaded(true)
     })().catch((error) => {
       console.error("Failed to load character summary references", error)
       if (!cancelled) setReferencesLoaded(true)
     })
-    return () => { cancelled = true }
-  }, [characterId, ownerId, moduleIdsKey, perkIdsKey, perkRowIds])
 
-  useEffect(() => {
-    if (!referencedRestrictionIdsKey) return
-    let cancelled = false
-    void fetchPerksByIds(referencedRestrictionIdsKey.split("|")).then((definitions) => {
-      if (cancelled || definitions.length === 0) return
-      setPerks((current) => mergeById(current, definitions))
-    }).catch((error) => console.warn("Could not resolve restrictions referenced by character skills", error))
     return () => { cancelled = true }
-  }, [referencedRestrictionIdsKey])
+  }, [characterId, skillIdsKey, moduleIdsKey, perkIdsKey, itemIdsKey, perkRowIds])
 
   const lookups = useMemo(() => {
     const skillById = new Map(skills.map((skill) => [skill.id, skill]))
@@ -135,6 +161,14 @@ export default function CharacterSummary({ onPublishableChange }: CharacterSumma
     const itemById = new Map(items.map((item) => [item.id, item]))
     return { skillById, moduleById, perkById, coreById, itemById }
   }, [skills, modules, perks, cores, items])
+
+  const restrictionDefinitions: SkillRestrictionDef[] = useMemo(() => mergeById(
+    restrictionDefs,
+    perks.filter((perk) => perk.perk_type === "Restricción").map(toRestrictionDef),
+  ), [restrictionDefs, perks])
+  const SummarySkillDetail = useMemo(() => function SummarySkillDetailView({ item }: { item: SkillWithModules }) {
+    return <SkillDetailView item={item} restrictionDefinitions={restrictionDefinitions} />
+  }, [restrictionDefinitions])
 
   const perkGroups = useMemo(() => {
     const groups = new Map<string, { coreId: string; coreName: string; perks: Perk[] }>()
@@ -159,23 +193,6 @@ export default function CharacterSummary({ onPublishableChange }: CharacterSumma
     ? buildPerkGrantedSkills({ data, perks, perkModuleRows, modulesById: lookups.moduleById })
     : [], [data, perks, perkModuleRows, lookups.moduleById])
 
-  const restrictionDefinitions: SkillRestrictionDef[] = useMemo(() => {
-    return perks.filter((perk) => perk.perk_type === "Restricción").map((perk) => ({
-      id: perk.id,
-      created_by: perk.created_by,
-      creator_tag: perk.creator_tag,
-      name: perk.name,
-      description: perk.description,
-      slots_bonus: perk.slots_bonus ?? 0,
-      ep_cost: 0,
-      no_passive: false,
-    }))
-  }, [perks])
-
-  const SummarySkillDetail = useMemo(() => function SummarySkillDetailView({ item }: { item: SkillWithModules }) {
-    return <SkillDetailView item={item} restrictionDefinitions={restrictionDefinitions} />
-  }, [restrictionDefinitions])
-
   const characterSkillCards = useMemo(() => {
     if (!data) return []
     return [...data.skills]
@@ -183,9 +200,11 @@ export default function CharacterSummary({ onPublishableChange }: CharacterSumma
       .flatMap((characterSkill) => {
         const definition = lookups.skillById.get(characterSkill.base_skill_id)
         if (!definition) return []
-        return [buildCharacterSkillView({ characterSkillId: characterSkill.id, definition, data, modulesById: lookups.moduleById })]
+        const skill = buildCharacterSkillView({ characterSkillId: characterSkill.id, definition, data, modulesById: lookups.moduleById })
+        const baseCost = skill.modules.reduce((sum, slot) => sum + (slot?.module?.tier ?? 0), 0)
+        return [{ ...skill, spCost: baseCost * getCharacterSkillSPMultiplier(skill.restriction_ids ?? [], restrictionDefinitions) }]
       })
-  }, [data, lookups.skillById, lookups.moduleById])
+  }, [data, lookups.skillById, lookups.moduleById, restrictionDefinitions])
 
   if (!data || !computed) return <p className="character-section-empty">Select a character to see its summary.</p>
 
@@ -208,7 +227,7 @@ export default function CharacterSummary({ onPublishableChange }: CharacterSumma
         </div>
       </section>
 
-      {perkGroups.length > 0 && (
+      {referencesLoaded && perkGroups.length > 0 && (
         <section className="character-summary-block">
           <div className="character-summary-block-heading"><h3>Perks by Astral Core</h3></div>
           <div className="character-summary-perk-groups">
@@ -217,7 +236,7 @@ export default function CharacterSummary({ onPublishableChange }: CharacterSumma
         </section>
       )}
 
-      {equippedItems.length > 0 && (
+      {referencesLoaded && equippedItems.length > 0 && (
         <section className="character-summary-block">
           <div className="character-summary-block-heading"><h3>Equipment</h3></div>
           <div className="character-summary-equipment-grid">
@@ -230,8 +249,8 @@ export default function CharacterSummary({ onPublishableChange }: CharacterSumma
         <section className="character-summary-block">
           <div className="character-summary-block-heading"><h3>Skills</h3></div>
           <div className="character-summary-skill-grid">
-            {perkGrantedSkills.map(({ perkId, skill }) => <SkillCard key={"perk-" + perkId} item={skill} selected={false} onClick={() => setSelectedSkill(skill)} />)}
-            {characterSkillCards.map((skill) => <SkillCard key={"character-" + skill.id} item={skill} selected={false} onClick={() => setSelectedSkill(skill)} />)}
+            {perkGrantedSkills.map(({ perkId, skill }) => <SkillCard key={`perk-${perkId}`} item={skill} selected={false} compact onClick={() => setSelectedSkill(skill)} />)}
+            {characterSkillCards.map((skill) => <SkillCard key={`character-${skill.id}`} item={skill} selected={false} compact onClick={() => setSelectedSkill(skill)} />)}
           </div>
         </section>
       )}

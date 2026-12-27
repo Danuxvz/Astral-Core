@@ -79,13 +79,7 @@ async function hydrateItems(rows: any[]): Promise<Item[]> {
   if (rows.length === 0) return []
 
   const itemIds = rows.map((row) => String(row.id))
-  const [
-    passiveEffectsRes,
-    itemSkillsRes,
-    itemModulesRes,
-    skills,
-    modules,
-  ] = await Promise.all([
+  const [passiveEffectsRes, itemSkillsRes, itemModulesRes, skills, modules] = await Promise.all([
     supabase
       .from("item_passive_effects")
       .select("id, item_id, title, description, position")
@@ -149,7 +143,6 @@ async function hydrateItems(rows: any[]): Promise<Item[]> {
 export async function fetchItems(): Promise<Item[]> {
   const last = Number(localStorage.getItem(CACHE_KEY) || 0)
   const now = Date.now()
-
   if (now - last < CACHE_TTL) {
     const cached = await db.items.toArray()
     if (cached.length > 0) return cached as unknown as Item[]
@@ -172,6 +165,45 @@ export async function fetchItems(): Promise<Item[]> {
   if (items.length > 0) await db.items.bulkPut(items as any[])
   localStorage.setItem(CACHE_KEY, String(now))
   return items
+}
+
+/** Fetches only the requested items and their passive effects, avoiding the item catalogue. */
+export async function fetchItemsByIds(ids: string[]): Promise<Item[]> {
+  const uniqueIds = [...new Set(ids.filter(Boolean))]
+  if (uniqueIds.length === 0) return []
+
+  const cached = await db.items.where("id").anyOf(uniqueIds).toArray()
+  const cachedIds = new Set(cached.map((item) => item.id))
+  const missingIds = uniqueIds.filter((id) => !cachedIds.has(id))
+  if (missingIds.length === 0) return cached as unknown as Item[]
+
+  const [{ data, error }, effectsResult] = await Promise.all([
+    supabase.from("items").select("*").in("id", missingIds),
+    supabase
+      .from("item_passive_effects")
+      .select("id, item_id, title, description, position")
+      .in("item_id", missingIds)
+      .order("position", { ascending: true }),
+  ])
+  if (error) throw error
+  if (effectsResult.error) throw effectsResult.error
+
+  const effectsByItem: Record<string, ItemPassiveEffect[]> = {}
+  for (const effect of (effectsResult.data ?? []) as ItemPassiveEffectRow[]) {
+    if (!effectsByItem[effect.item_id]) effectsByItem[effect.item_id] = []
+    effectsByItem[effect.item_id].push({ id: effect.id, title: effect.title, description: effect.description })
+  }
+
+  const resolved = (data ?? []).map((row) => mapItemRow(
+    row,
+    effectsByItem[row.id] ?? [],
+    [],
+    [],
+    {},
+    {},
+  ))
+  if (resolved.length > 0) await db.items.bulkPut(resolved as any[])
+  return [...cached as unknown as Item[], ...resolved]
 }
 
 /** User's own items — includes hidden rows and bypasses the public catalog cache. */

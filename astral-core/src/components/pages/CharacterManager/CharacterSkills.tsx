@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useCharacterStore } from "../../../manager/CharacterStore"
 import { useSession } from "../../../db/useSession"
 import { useSkillStore } from "../../../db/store/SkillStore"
@@ -30,10 +30,9 @@ import type {
 } from "../../../types/Types"
 import CharacterSkillEditorModal, { type CharacterSkillSavePayload } from "./CharacterSkillEditorModal"
 import CharacterSkillTemplateModal from "./CharacterSkillTemplateModal"
-import SkillCard from "../Catalog/skills/SkillCard"
 import SkillDetailView from "../Catalog/skills/SkillDetailView"
-import ContentDetailModal from "../../ui/ContentDetailModal"
 import "../../styles/CharacterSkills.scss"
+import "../../styles/CharacterManagerCompactOverrides.scss"
 
 const EMPTY_SKILLS: SkillWithModules[] = []
 const NO_PRICING_MODIFIERS: import("../../../services/catalogPricing").CatalogPricingModifier[] = []
@@ -65,6 +64,16 @@ interface RestrictionPurchase {
   levelCost: number
 }
 
+interface SkillSpReconciliation {
+  corrections: { characterSkillId: string; expectedCost: number }[]
+  spAdjustment: number
+  updatedSkillIds: Set<string>
+  balanceUpdated: boolean
+  running: boolean
+  completed: boolean
+  retryCount: number
+}
+
 function mergeById<T extends { id: string }>(...lists: T[][]): T[] {
   return [...new Map(lists.flat().map((item) => [item.id, item])).values()]
 }
@@ -80,6 +89,11 @@ function toRestrictionDef(perk: Perk): SkillRestrictionDef {
     ep_cost: 0,
     no_passive: false,
   }
+}
+
+function calculateSkillSPCost(skill: SkillWithModules, restrictions: SkillRestrictionDef[]): number {
+  const moduleTierCost = skill.modules.reduce((sum, slot) => sum + (slot?.module?.tier ?? 0), 0)
+  return moduleTierCost * getCharacterSkillSPMultiplier(skill.restriction_ids ?? [], restrictions)
 }
 
 export default function CharacterSkills() {
@@ -122,8 +136,9 @@ export default function CharacterSkills() {
   const [notice, setNotice] = useState<string | null>(null)
   const [editTarget, setEditTarget] = useState<EditTarget | null>(null)
   const [templatePickerOpen, setTemplatePickerOpen] = useState(false)
-  const [selectedDetail, setSelectedDetail] = useState<SkillWithModules | null>(null)
   const [draggingSkillIndex, setDraggingSkillIndex] = useState<number | null>(null)
+  const [spReconciliationRetry, setSpReconciliationRetry] = useState(0)
+  const spReconciliationRef = useRef<Map<string, SkillSpReconciliation>>(new Map())
 
   const character = data?.character
   const characterId = character?.id ?? null
@@ -138,9 +153,6 @@ export default function CharacterSkills() {
   ])].filter((id) => !catalogModuleIds.has(id)).sort().join("|")
   const ownedPerkIdsKey = [...new Set((data?.perks ?? []).map((entry) => entry.perk_id))]
     .filter((id) => !catalogPerkIds.has(id)).sort().join("|")
-  // A Compendium skill can reference a hidden Restriction perk. Resolve those
-  // definitions too, otherwise the template preview can only show a raw ID
-  // and the automatic acquisition planner cannot identify the required perk.
   const referencedRestrictionIdsKey = [...new Set(
     [...catalogSkills, ...userSkills].flatMap((skill) => skill.restriction_ids ?? []),
   )].sort().join("|")
@@ -227,9 +239,6 @@ export default function CharacterSkills() {
     const ownedIds = new Set((data?.perks ?? []).map((entry) => entry.perk_id))
     return perks.filter((perk) => ownedIds.has(perk.id) && perk.perk_type === "Restricción")
   }, [data?.perks, perks])
-  // The built-in skill restrictions (including Acción Doble and +PE) are
-  // definitions in skill_restriction_defs, not character-owned Perk rows.
-  // They are always selectable; custom Restriction perks still require ownership.
   const baseRestrictionDefinitions = useMemo(
     () => skillRestrictionDefs.filter((definition) => !perksById[definition.id]),
     [skillRestrictionDefs, perksById],
@@ -238,9 +247,6 @@ export default function CharacterSkills() {
     () => mergeById(baseRestrictionDefinitions, ownedRestrictionPerks.map(toRestrictionDef)),
     [baseRestrictionDefinitions, ownedRestrictionPerks],
   )
-  const spMultiplier = data
-    ? getCharacterSkillSPMultiplier(data.perks, perks)
-    : 1
   const availableSP = Number(data?.secondaryStats.sp ?? 0)
 
   const characterSkillViews = useMemo(() => {
@@ -266,9 +272,10 @@ export default function CharacterSkills() {
     perks.filter((perk) => perk.perk_type === "Restricción").map(toRestrictionDef),
   ), [skillRestrictionDefs, perks])
 
-  const CharacterSkillDetail = useMemo(() => function CharacterSkillDetailView({ item }: { item: SkillWithModules }) {
-    return <SkillDetailView item={item} restrictionDefinitions={restrictionDefinitions} />
-  }, [restrictionDefinitions])
+  const orderedSkills = useMemo(() => characterSkillViews.map(({ characterSkill, skill }) => ({
+    characterSkill,
+    skill: { ...skill, spCost: calculateSkillSPCost(skill, restrictionDefinitions) },
+  })), [characterSkillViews, restrictionDefinitions])
 
   const getTemplateRequirements = useCallback((skill: SkillWithModules): CharacterSkillTemplateRequirements => {
     const blockingReasons: string[] = []
@@ -332,8 +339,7 @@ export default function CharacterSkills() {
       blockingReasons.push(`Not enough CG. The missing modules cost ${totalCGCost} CG.`)
     }
 
-    const hasRestrictionAfterCopy = ownedRestrictionPerks.length > 0 || restrictionPurchases.length > 0
-    const skillSPCost = skill.modules.reduce((sum, slot) => sum + (slot?.module?.tier ?? 0), 0) * (hasRestrictionAfterCopy ? 2 : 1)
+    const skillSPCost = calculateSkillSPCost(skill, restrictionDefinitions)
     if (skillSPCost > Number(data?.secondaryStats.sp ?? 0)) {
       blockingReasons.push(`Not enough SP. Copying this skill costs ${skillSPCost} SP.`)
     }
@@ -376,7 +382,7 @@ export default function CharacterSkills() {
       canAcquire: blockingReasons.length === 0,
       blockingReasons: [...new Set(blockingReasons)],
     }
-  }, [data, ownedRestrictionPerks, ownedRestrictions, moduleToCatalogs, catalogs, perks, perksById, astralCores, progressRows, characterId])
+  }, [data, ownedRestrictions, moduleToCatalogs, catalogs, perks, perksById, astralCores, progressRows, characterId, restrictionDefinitions])
 
   const findTemplatePurchases = useCallback((skill: SkillWithModules) => {
     const requirements = getTemplateRequirements(skill)
@@ -410,13 +416,94 @@ export default function CharacterSkills() {
 
   const syncAfterChange = useCallback(() => {
     if (!ownerId) return
-    // Character skill rows are committed to IndexedDB first. Do not keep the
-    // editor open or block the rest of the manager while the cloud sync runs.
     void runSync(ownerId).catch((syncError) => {
       console.warn("Character skill changes are saved locally and will sync later", syncError)
       setNotice("Saved locally. Changes will sync when the connection is available.")
     })
   }, [ownerId])
+
+  // Existing skills may have been saved while the old global Restriction rule
+  // doubled every skill. Correct only each skill's own Ineficiente multiplier,
+  // and apply the exact difference back to the character's SP balance once.
+  // Keep a per-character pending record so a partial local write can resume
+  // without applying the same SP adjustment twice.
+  useEffect(() => {
+    if (!data || !characterId || referencesLoading || ownedDefinitionsLoading || !skillRestrictionsLoaded) return
+
+    const characterSkillIds = new Set(orderedSkills.map(({ characterSkill }) => characterSkill.id))
+    const hasUnresolvedModule = data.skillModules.some(
+      (link) => characterSkillIds.has(link.character_skill_id) && !modulesById[link.module_id],
+    )
+    const hasUnresolvedRestriction = orderedSkills.some(({ skill }) =>
+      (skill.restriction_ids ?? []).some((id) => !restrictionDefinitions.some((restriction) => restriction.id === id)),
+    )
+    if (hasUnresolvedModule || hasUnresolvedRestriction) return
+
+    let pending = spReconciliationRef.current.get(characterId)
+    if (!pending) {
+      const corrections = orderedSkills.flatMap(({ characterSkill, skill }) => {
+        if (characterSkill.sp_cost == null) return []
+        const storedCost = Number(characterSkill.sp_cost)
+        const expectedCost = calculateSkillSPCost(skill, restrictionDefinitions)
+        return storedCost === expectedCost ? [] : [{ characterSkillId: characterSkill.id, expectedCost, storedCost }]
+      })
+      pending = {
+        corrections: corrections.map(({ characterSkillId, expectedCost }) => ({ characterSkillId, expectedCost })),
+        spAdjustment: corrections.reduce((sum, correction) => sum + correction.storedCost - correction.expectedCost, 0),
+        updatedSkillIds: new Set<string>(),
+        balanceUpdated: false,
+        running: false,
+        completed: corrections.length === 0,
+        retryCount: 0,
+      }
+      spReconciliationRef.current.set(characterId, pending)
+    }
+    if (pending.completed || pending.running) return
+
+    pending.running = true
+    void (async () => {
+      try {
+        for (const correction of pending!.corrections) {
+          if (pending!.updatedSkillIds.has(correction.characterSkillId)) continue
+          const currentData = useCharacterStore.getState().data
+          if (currentData?.character.id !== characterId) {
+            pending!.running = false
+            return
+          }
+          await updateSkill(correction.characterSkillId, { sp_cost: correction.expectedCost })
+          pending!.updatedSkillIds.add(correction.characterSkillId)
+        }
+
+        if (!pending!.balanceUpdated && pending!.spAdjustment !== 0) {
+          const currentData = useCharacterStore.getState().data
+          if (currentData?.character.id !== characterId) {
+            pending!.running = false
+            return
+          }
+          await updateSecondaryStats({ sp: Number(currentData.secondaryStats.sp ?? 0) + pending!.spAdjustment })
+          pending!.balanceUpdated = true
+          syncAfterChange()
+          const amount = Math.abs(pending!.spAdjustment)
+          setNotice(pending!.spAdjustment > 0
+            ? `Corrected saved skill costs and refunded ${amount} SP.`
+            : `Corrected saved skill costs and deducted ${amount} SP.`)
+        }
+        pending!.completed = true
+      } catch (reconciliationError) {
+        pending!.running = false
+        console.error("Could not reconcile existing character skill SP costs", reconciliationError)
+        if (pending!.retryCount < 1) {
+          pending!.retryCount += 1
+          setSpReconciliationRetry((value) => value + 1)
+        } else {
+          setError("Existing skill SP costs could not be corrected. Please reload the character and try again.")
+        }
+        return
+      } finally {
+        if (pending) pending.running = false
+      }
+    })()
+  }, [data, characterId, referencesLoading, ownedDefinitionsLoading, skillRestrictionsLoaded, orderedSkills, modulesById, restrictionDefinitions, updateSkill, updateSecondaryStats, syncAfterChange, spReconciliationRetry])
 
   const handleUseTemplate = (skill: SkillWithModules) => {
     setTemplatePickerOpen(false)
@@ -464,7 +551,7 @@ export default function CharacterSkills() {
     if (!data || !characterId || !ownerId) throw new Error("Character data is unavailable.")
     const existingCharacterSkill = editTarget?.characterSkill ?? null
     const oldSPCost = existingCharacterSkill
-      ? Number(existingCharacterSkill.sp_cost ?? ((editTarget?.skill?.spCost ?? 0) * spMultiplier))
+      ? Number(existingCharacterSkill.sp_cost ?? (editTarget?.skill ? calculateSkillSPCost(editTarget.skill, restrictionDefinitions) : 0))
       : 0
     const nextSP = availableSP - (payload.spCost - oldSPCost)
     if (nextSP < 0) throw new Error(`Not enough SP. ${payload.spCost} SP is required and ${availableSP} SP is available.`)
@@ -511,8 +598,6 @@ export default function CharacterSkills() {
       })
     }
 
-    // Replace the character-specific module/restriction links, queuing deletes
-    // for the old rows so remote slots cannot linger after an edit.
     const oldModules = data.skillModules.filter((row) => row.character_skill_id === characterSkillId)
     const oldRestrictions = data.skillRestrictions.filter((row) => row.character_skill_id === characterSkillId)
     for (const row of oldModules) await removeSkillModule(row.id)
@@ -539,7 +624,7 @@ export default function CharacterSkills() {
   const handleDeleteSkill = async (characterSkill: CharacterSkill, skill: SkillWithModules) => {
     if (!data || !characterId) return
     await removeSkill(characterSkill.id)
-    const refundedSP = Number(characterSkill.sp_cost ?? skill.spCost)
+    const refundedSP = Number(characterSkill.sp_cost ?? calculateSkillSPCost(skill, restrictionDefinitions))
     await updateSecondaryStats({ sp: availableSP + refundedSP })
     await loadCharacter(characterId)
     syncAfterChange()
@@ -547,7 +632,6 @@ export default function CharacterSkills() {
     setNotice(`${skill.name} removed. ${refundedSP} SP refunded.`)
   }
 
-  const orderedSkills = characterSkillViews
   const moveSkill = async (from: number, to: number) => {
     if (to < 0 || to >= orderedSkills.length) return
     const next = [...orderedSkills]
@@ -575,7 +659,7 @@ export default function CharacterSkills() {
       </header>
 
       <div className="character-skills-toolbar">
-        <span className="character-skills-cost-note">Module tiers determine SP cost{spMultiplier > 1 ? " · Restrictions double skill SP costs" : ""}.</span>
+        <span className="character-skills-cost-note">Module tiers determine SP cost. Ineficiente doubles only the skill carrying that restriction.</span>
         <div className="character-skills-toolbar-actions">
           <button type="button" className="character-skill-template-button" onClick={() => setTemplatePickerOpen(true)} disabled={referencesLoading || ownedDefinitionsLoading || !skillRestrictionsLoaded || skillTemplateList.length === 0}>Copy from Compendium</button>
           <button type="button" className="character-skill-create-button" onClick={() => setEditTarget({ characterSkill: null, skill: null })} disabled={referencesLoading || ownedDefinitionsLoading || !skillRestrictionsLoaded}>＋ New skill</button>
@@ -592,7 +676,7 @@ export default function CharacterSkills() {
           <div className="character-skills-grid character-skills-grid--perks">
             {perkGrantedSkills.map(({ perkId, skill }) => (
               <div className="character-skill-card-wrap is-perk-skill" key={perkId}>
-                <SkillCard item={skill} selected={false} onClick={() => setSelectedDetail(skill)} />
+                <SkillDetailView item={skill} restrictionDefinitions={restrictionDefinitions} initiallyDetailed />
                 <span className="character-skill-card-origin">Granted by perk</span>
               </div>
             ))}
@@ -626,12 +710,12 @@ export default function CharacterSkills() {
                 onDragEnd={() => setDraggingSkillIndex(null)}
               >
                 <div className={draggingSkillIndex === index ? "is-dragging" : ""}>
-                  <SkillCard item={skill} selected={false} onClick={() => setSelectedDetail(skill)} />
+                  <SkillDetailView item={skill} restrictionDefinitions={restrictionDefinitions} initiallyDetailed />
                 </div>
                 <div className="character-skill-card-actions">
-                  <button type="button" onClick={() => void moveSkill(index, index - 1)} disabled={index === 0} aria-label="Move skill up" title="Move up">↑</button>
-                  <button type="button" onClick={() => void moveSkill(index, index + 1)} disabled={index === orderedSkills.length - 1} aria-label="Move skill down" title="Move down">↓</button>
-                  <button type="button" className="character-skill-edit-button" onClick={() => setEditTarget({ characterSkill, skill })}>Edit</button>
+                  <button type="button" className="character-skill-edit-button" onClick={() => setEditTarget({ characterSkill, skill })} aria-label={`Edit ${skill.name}`} title="Edit skill">
+                    <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" focusable="false"><path d="M12 20h9" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L8 18l-4 1 1-4Z" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg>
+                  </button>
                 </div>
               </article>
             ))}
@@ -646,12 +730,11 @@ export default function CharacterSkills() {
           isEditing={Boolean(editTarget.characterSkill)}
           ownerId={ownerId}
           previousSPCost={editTarget.characterSkill
-            ? Number(editTarget.characterSkill.sp_cost ?? ((editTarget.skill?.spCost ?? 0) * spMultiplier))
+            ? Number(editTarget.characterSkill.sp_cost ?? (editTarget.skill ? calculateSkillSPCost(editTarget.skill, restrictionDefinitions) : 0))
             : 0}
           ownedModules={ownedModules}
           allModules={allModules}
           ownedRestrictions={ownedRestrictions}
-          spMultiplier={spMultiplier}
           availableSP={availableSP}
           onSave={handleSave}
           onDelete={editTarget.characterSkill && editTarget.skill
@@ -671,8 +754,6 @@ export default function CharacterSkills() {
           onClose={() => setTemplatePickerOpen(false)}
         />
       )}
-
-      <ContentDetailModal item={selectedDetail} DetailView={CharacterSkillDetail} onClose={() => setSelectedDetail(null)} />
     </div>
   )
 }

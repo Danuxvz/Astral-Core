@@ -3,6 +3,7 @@ import { createPortal } from "react-dom"
 import type { Module, SkillWithModules, SkillRestrictionDef, StatKey } from "../../../types/Types"
 import { BASE_SLOT_COUNT, MAX_SKILL_RESTRICTIONS } from "../../../types/core/Skill"
 import { getSkillModuleEpCost, getSkillStatRequirements } from "../../../services/skillModuleRules"
+import { getCharacterSkillSPMultiplier } from "../../../services/CharacterSelfCoreService"
 import SlotGrid, { type GridSlot } from "../../ui/SlotGrid"
 import SlotListView from "../../ui/SlotListView"
 import ModulePickerModal from "../../ui/ModulePickerModal"
@@ -37,7 +38,6 @@ interface CharacterSkillEditorModalProps {
   ownedModules: Module[]
   allModules: Module[]
   ownedRestrictions: SkillRestrictionDef[]
-  spMultiplier: number
   availableSP: number
   onSave: (payload: CharacterSkillSavePayload) => Promise<void>
   onDelete?: () => Promise<void>
@@ -52,7 +52,6 @@ export default function CharacterSkillEditorModal({
   ownedModules,
   allModules,
   ownedRestrictions,
-  spMultiplier,
   availableSP,
   onSave,
   onDelete,
@@ -77,6 +76,7 @@ export default function CharacterSkillEditorModal({
   const ownedModuleById = useMemo(() => Object.fromEntries(ownedModules.map((module) => [module.id, module])), [ownedModules])
   const modules = useMemo<(Module | null)[]>(() => moduleIds.map((id) => id ? ownedModuleById[id] ?? allModules.find((module) => module.id === id) ?? null : null), [moduleIds, ownedModuleById, allModules])
   const restrictionById = useMemo(() => Object.fromEntries(ownedRestrictions.map((restriction) => [restriction.id, restriction])), [ownedRestrictions])
+  const spMultiplier = getCharacterSkillSPMultiplier(restrictionIds, ownedRestrictions)
   const statRequirements = useMemo(() => getSkillStatRequirements(modules), [modules])
   const effectiveStatA = statRequirements[0] ?? statA
   const effectiveStatB = statRequirements[1] ?? statB
