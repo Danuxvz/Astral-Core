@@ -241,3 +241,9 @@
   .character-stats-page-heading { flex-wrap: wrap; gap: 0.55rem; }
   .character-stats-currency-boxes { width: 100%; justify-content: flex-start; margin-left: 0; }
 }
+
+/* Place the catalog and Expert effects beneath the job description in the picker. */
+.character-job-picker-row .character-job-picker-effects {
+  grid-column: 1 / -1;
+  min-width: 0;
+}

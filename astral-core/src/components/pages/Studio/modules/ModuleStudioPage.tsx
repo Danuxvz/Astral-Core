@@ -245,8 +245,7 @@ export default function ModuleStudioPage() {
   return (
     <main className="catalog-browser module-studio">
       <header className="catalog-browser-header">
-        <h1>Mis Módulos</h1>
-        <p>Módulos que has creado.</p>
+        <h1>Module Studio</h1>
       </header>
 
       <div className="catalog-browser-layout">

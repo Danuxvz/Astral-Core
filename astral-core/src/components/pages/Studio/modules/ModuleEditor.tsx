@@ -235,7 +235,7 @@ export default function ModuleEditor({ initialData, draftPayload, originId, onSa
           {catalogs.filter((catalog) => !catalog.is_central).map((catalog) => <option key={catalog.id} value={catalog.id}>{catalog.name}</option>)}
           {catalogs.filter((catalog) => catalog.is_central).map((catalog) => <option key={catalog.id} value={catalog.id}>Abyssal · {catalog.name}</option>)}
         </select></label>
-        <label className="module-editor-checkbox"><input type="checkbox" checked={iconTint} disabled={!selectedCatalog?.color} onChange={(event) => setIconTint(event.target.checked)} /><span>Tintar icono con color de constelación</span></label>
+        <label className="module-editor-checkbox"><input type="checkbox" checked={iconTint} disabled={!selectedCatalog?.color} onChange={(event) => setIconTint(event.target.checked)} /></label>
       </div>
 
       <div className="module-editor-desc"><span className="module-editor-label">Descripción</span><RichTextEditor value={description} onChange={setDescription} placeholder="Describe el módulo…" minHeight={120} /></div>

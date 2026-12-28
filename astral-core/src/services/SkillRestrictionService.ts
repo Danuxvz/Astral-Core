@@ -60,13 +60,25 @@ async function fetchBaseRestrictions(): Promise<SkillRestrictionDef[]> {
   return (data ?? []) as SkillRestrictionDef[]
 }
 
-export async function fetchSkillRestrictionDefs(): Promise<
-  SkillRestrictionDef[]
-> {
+export interface SkillRestrictionDefinitions {
+  /** Built-in defaults from skill_restriction_defs. */
+  baseDefs: SkillRestrictionDef[]
+  /** Defaults plus restriction-type perks available in the catalog. */
+  defs: SkillRestrictionDef[]
+}
+
+export async function fetchSkillRestrictionDefinitions(): Promise<SkillRestrictionDefinitions> {
   const [baseDefs, restrictionPerks] = await Promise.all([
     fetchBaseRestrictions(),
     fetchRestrictionPerks(),
   ])
 
-  return [...baseDefs, ...restrictionPerks.map(perkToRestrictionDef)]
+  return {
+    baseDefs,
+    defs: [...baseDefs, ...restrictionPerks.map(perkToRestrictionDef)],
+  }
+}
+
+export async function fetchSkillRestrictionDefs(): Promise<SkillRestrictionDef[]> {
+  return (await fetchSkillRestrictionDefinitions()).defs
 }

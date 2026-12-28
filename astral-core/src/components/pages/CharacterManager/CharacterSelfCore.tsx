@@ -3,6 +3,7 @@ import { runSync } from "../../../db/sync/SyncManager"
 import { useCatalogStore } from "../../../db/store/CatalogStore"
 import { useModuleStore } from "../../../db/store/ModuleStore"
 import { usePerkStore } from "../../../db/store/PerkStore"
+import { useSkillRestrictionStore } from "../../../db/store/SkillRestrictionStore"
 import { useCharacterStore } from "../../../manager/CharacterStore"
 import { getPerkModuleSlotCount } from "../../../manager/characterSkillUtils"
 import { ensureCharacterInitialAstralCoreRewards } from "../../../manager/initialAstralCore"
@@ -12,7 +13,7 @@ import { fetchPerks, fetchPerksByIds, fetchUserPerks } from "../../../services/P
 import { fetchJobById, fetchJobs, fetchUserJobs } from "../../../services/JobService"
 import { loadCharacterPerkModules, saveCharacterPerkModule, removeCharacterPerkModule } from "../../../services/CharacterSelfCoreService"
 import type { LocalContent } from "../../../types/local/Sync"
-import type { AstralCore, Catalog, CharacterModule, CharacterPerk, CharacterPerkModule, Element, Job, Module, Perk } from "../../../types/Types"
+import type { AstralCore, Catalog, CharacterModule, CharacterPerk, CharacterPerkModule, Element, Job, Module, Perk, SkillRestrictionDef } from "../../../types/Types"
 import CatalogModuleIcon from "../../ui/CatalogModuleIcon"
 import ContentDetailModal from "../../ui/ContentDetailModal"
 import ModulePickerModal from "../../ui/ModulePickerModal"
@@ -34,6 +35,7 @@ const EMPTY_JOBS: Job[] = []
 
 interface References { modules: Module[]; perks: Perk[]; jobs: Job[]; loaded: boolean; error: string | null }
 interface OwnedPerkEntry { owned: LocalContent<CharacterPerk>; perk: Perk; coreId: string | null }
+interface GimmickRestrictionOption { id: string; name: string; slots_bonus?: number | null }
 interface PerkGroup { id: string; name: string; entries: OwnedPerkEntry[] }
 const EMPTY_REFERENCES: References = { modules: EMPTY_MODULES, perks: EMPTY_PERKS, jobs: EMPTY_JOBS, loaded: false, error: null }
 
@@ -57,9 +59,11 @@ function isGimmickPerk(perk: Perk): boolean {
   return target === "gimmick" || target === "gimmick-draw"
 }
 function isGimmickSetPerk(perk: Perk): boolean { return getModuleSlotTarget(perk) === "gimmick-set" }
-function getModuleSlotCount(target: OwnedPerkEntry, entries: OwnedPerkEntry[]): number {
-  const selectedRestriction = entries.find((entry) => entry.perk.perk_type === "Restricción" && entry.perk.id === target.owned.selected_restriction_id)
-  return getPerkModuleSlotCount(target.perk, entries.map((entry) => entry.perk), selectedRestriction?.perk ?? null)
+function getModuleSlotCount(target: OwnedPerkEntry, entries: OwnedPerkEntry[], defaultRestrictions: SkillRestrictionDef[] = []): number {
+  const restrictionId = target.owned.selected_restriction_id
+  const selectedRestriction = entries.find((entry) => entry.perk.perk_type === "Restricción" && entry.perk.id === restrictionId)?.perk
+    ?? defaultRestrictions.find((restriction) => restriction.id === restrictionId)
+  return getPerkModuleSlotCount(target.perk, entries.map((entry) => entry.perk), selectedRestriction ?? null)
 }
 function moduleIsValidForInherentSkill(module: Module): boolean {
   return module.tier <= 2 && !String(module.duration ?? "").toLowerCase().includes("instant")
@@ -101,12 +105,15 @@ export default function CharacterSelfCore() {
   const catalogPerksById = usePerkStore((state) => state.byId)
   const perkStoreLoaded = usePerkStore((state) => state.loaded)
   const loadPerkStore = usePerkStore((state) => state.load)
+  const defaultRestrictionDefs = useSkillRestrictionStore((state) => state.baseDefs)
+  const restrictionsLoaded = useSkillRestrictionStore((state) => state.loaded)
+  const loadRestrictionDefs = useSkillRestrictionStore((state) => state.load)
 
   const [references, setReferences] = useState<References>(EMPTY_REFERENCES)
   const [perkModuleRows, setPerkModuleRows] = useState<CharacterPerkModule[]>([])
   const [activeTab, setActiveTab] = useState<"perks" | "restrictions">("perks")
   const [openSlot, setOpenSlot] = useState<{ perkId: string; position: number } | null>(null)
-  const [selectedModule, setSelectedModule] = useState<{ module: Module; catalog: Catalog | null } | null>(null)
+  const [selectedModule, setSelectedModule] = useState<{ module: Module; catalog: Catalog | null; catalogId: string | null } | null>(null)
   const [selectedPerk, setSelectedPerk] = useState<Perk | null>(null)
   const [message, setMessage] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -123,7 +130,8 @@ export default function CharacterSelfCore() {
     if (!catalogLoaded) void loadCatalogs()
     if (!moduleStoreLoaded) void loadModuleStore()
     if (!perkStoreLoaded) void loadPerkStore()
-  }, [catalogLoaded, loadCatalogs, moduleStoreLoaded, loadModuleStore, perkStoreLoaded, loadPerkStore])
+    if (!restrictionsLoaded) void loadRestrictionDefs()
+  }, [catalogLoaded, loadCatalogs, moduleStoreLoaded, loadModuleStore, perkStoreLoaded, loadPerkStore, restrictionsLoaded, loadRestrictionDefs])
 
   useEffect(() => {
     if (!ownerId) { setReferences({ ...EMPTY_REFERENCES, loaded: true }); return }
@@ -158,6 +166,14 @@ export default function CharacterSelfCore() {
     const perk = perkById[owned.perk_id]
     return perk ? { owned, perk, coreId: owned.astral_core_id ?? perk.astral_core_id ?? null } : null
   }).filter((entry): entry is OwnedPerkEntry => entry !== null), [data?.perks, perkById])
+  const gimmickRestrictionOptions = useMemo(() => {
+    const options: GimmickRestrictionOption[] = [
+      ...defaultRestrictionDefs.map(({ id, name, slots_bonus }) => ({ id, name, slots_bonus })),
+      ...ownedPerks.filter((entry) => entry.perk.perk_type === "Restricción").map(({ perk }) => ({ id: perk.id, name: perk.name, slots_bonus: perk.slots_bonus ?? 0 })),
+    ]
+    return [...new Map(options.map((option) => [option.id, option])).values()]
+  }, [defaultRestrictionDefs, ownedPerks])
+  const gimmickRestrictionById = useMemo(() => new Map(gimmickRestrictionOptions.map((option) => [option.id, option] as const)), [gimmickRestrictionOptions])
   const ownedPerkIds = useMemo(() => new Set((data?.perks ?? []).map((perk) => perk.id)), [data?.perks])
 
   useEffect(() => {
@@ -271,11 +287,11 @@ export default function CharacterSelfCore() {
   }
 
   const handleGimmickRestrictionChange = async (owned: CharacterPerk, restrictionId: string) => {
-    const selectedEntry = ownedPerks.find((entry) => entry.perk.id === restrictionId && entry.perk.perk_type === "Restricción")
-    if (!selectedEntry) { setError("A Gimmick must have a restriction equipped. Choose one that this character owns in the Self Core."); return }
+    const selectedRestriction = gimmickRestrictionById.get(restrictionId)
+    if (!selectedRestriction) { setError("A Gimmick must have a restriction equipped. Choose a default restriction or one this character owns in the Self Core."); return }
     const currentRestrictionId = owned.selected_restriction_id ?? null
     if (currentRestrictionId === restrictionId) return
-    const wouldLoseSetSlot = ownedPerks.some((entry) => isGimmickSetPerk(entry.perk)) && perkModuleRows.some((row) => row.character_perk_id === owned.id && row.position >= 1) && Number(selectedEntry.perk.slots_bonus ?? 0) < 2
+    const wouldLoseSetSlot = ownedPerks.some((entry) => isGimmickSetPerk(entry.perk)) && perkModuleRows.some((row) => row.character_perk_id === owned.id && row.position >= 1) && Number(selectedRestriction.slots_bonus ?? 0) < 2
     if (wouldLoseSetSlot) { setError("Remove the additional Gimmick module before choosing a restriction with fewer than +2 slots."); return }
     const isReplacement = Boolean(currentRestrictionId)
     const currentSP = Number(data?.secondaryStats.sp ?? 0)
@@ -302,8 +318,8 @@ export default function CharacterSelfCore() {
       return
     }
     if (isGimmickPerk(perkEntry.perk)) {
-      const hasOwnedRestriction = Boolean(perkEntry.owned.selected_restriction_id) && ownedPerks.some((entry) => entry.perk.id === perkEntry.owned.selected_restriction_id && entry.perk.perk_type === "Restricción")
-      if (!hasOwnedRestriction) { setError("Choose a Self Core restriction for this Gimmick before equipping its module."); return }
+      const hasValidRestriction = Boolean(perkEntry.owned.selected_restriction_id) && gimmickRestrictionById.has(perkEntry.owned.selected_restriction_id as string)
+      if (!hasValidRestriction) { setError("Choose a default restriction or a restriction owned in the Self Core before equipping this Gimmick module."); return }
       if (module.module_type !== "effect") { setError("Gimmicks can only equip effect modules."); return }
       if (perkModuleRows.some((row) => {
         const owner = ownedPerks.find((entry) => entry.owned.id === row.character_perk_id)
@@ -340,8 +356,12 @@ export default function CharacterSelfCore() {
   }
 
   if (!data) return <p className="character-self-core-empty">Select a character to view their Self Core.</p>
-  const openModuleDetail = (module: Module, ownershipId: string | null | undefined) => setSelectedModule({ module, catalog: moduleCatalogForOwnership(ownershipId) })
-  const ModuleDetailWithCatalog = ({ item }: { item: Module }) => <ModuleDetail item={item} catalogContext={selectedModule?.catalog ?? null} />
+  const openModuleDetail = (module: Module, ownershipId: string | null | undefined) => {
+    const ownership = ownershipId ? data.modules.find((entry) => entry.id === ownershipId) : undefined
+    const catalogId = ownership ? getCharacterModuleCatalogId(ownership) : null
+    setSelectedModule({ module, catalog: moduleCatalogForOwnership(ownershipId), catalogId })
+  }
+  const ModuleDetailWithCatalog = ({ item }: { item: Module }) => <ModuleDetail item={item} catalogContext={selectedModule?.catalog ?? null} fixedCatalogId={selectedModule?.catalogId ?? null} fixedCatalogContext />
 
   return (
     <div className="character-self-core">
@@ -374,7 +394,7 @@ export default function CharacterSelfCore() {
           <div className="self-core-perk-groups">{perkGroups.map((group) => <details className="self-core-perk-group" key={group.id} open>
             <summary><span>{group.name}</span><small>{group.entries.length}</small></summary>
             <div className="self-core-perk-list">{group.entries.map((entry) => {
-              const slotCount = getModuleSlotCount(entry, ownedPerks)
+              const slotCount = getModuleSlotCount(entry, ownedPerks, defaultRestrictionDefs)
               const isInherentSkill = normalizeName(entry.perk.name).includes("habilidadinnata")
               const slotRows = perkModuleRows.filter((row) => row.character_perk_id === entry.owned.id)
               const isElementalVulnerability = normalizeName(entry.perk.name).includes("vulnerabilidadelemental")
@@ -389,7 +409,7 @@ export default function CharacterSelfCore() {
                   </div>
                 </div>
 
-                {isGimmickPerk(entry.perk) && <div className="self-core-gimmick-restriction"><label><span>Equipped restriction</span><select value={entry.owned.selected_restriction_id ?? ""} onChange={(event) => { void handleGimmickRestrictionChange(entry.owned, event.target.value) }}><option value="">Choose a Self Core restriction</option>{ownedPerks.filter((candidate) => candidate.perk.perk_type === "Restricción").map((candidate) => <option key={candidate.perk.id} value={candidate.perk.id}>{candidate.perk.name} (+{Number(candidate.perk.slots_bonus ?? 0)} slots)</option>)}</select></label>{ownedPerks.some((candidate) => isGimmickSetPerk(candidate.perk))}</div>}
+                {isGimmickPerk(entry.perk) && <div className="self-core-gimmick-restriction"><label><span>Equipped restriction</span><select value={entry.owned.selected_restriction_id ?? ""} onChange={(event) => { void handleGimmickRestrictionChange(entry.owned, event.target.value) }} disabled={!restrictionsLoaded}><option value="">{restrictionsLoaded ? "Choose a restriction" : "Loading restrictions…"}</option>{defaultRestrictionDefs.length > 0 && <optgroup label="Default restrictions">{defaultRestrictionDefs.map((restriction) => <option key={restriction.id} value={restriction.id}>{restriction.name} (+{Number(restriction.slots_bonus ?? 0)} slots)</option>)}</optgroup>}{ownedPerks.some((candidate) => candidate.perk.perk_type === "Restricción" && !defaultRestrictionDefs.some((restriction) => restriction.id === candidate.perk.id)) && <optgroup label="Owned restrictions">{ownedPerks.filter((candidate) => candidate.perk.perk_type === "Restricción" && !defaultRestrictionDefs.some((restriction) => restriction.id === candidate.perk.id)).map((candidate) => <option key={candidate.perk.id} value={candidate.perk.id}>{candidate.perk.name} (+{Number(candidate.perk.slots_bonus ?? 0)} slots)</option>)}</optgroup>}</select></label>{ownedPerks.some((candidate) => isGimmickSetPerk(candidate.perk))}</div>}
 
                 {isElementalVulnerability && <div className="self-core-element-choices">
                   <label><span>Element 1</span><select value={elements[0] ?? ""} onChange={(event) => { void handleElementsChange(entry.owned, 0, event.target.value) }}><option value="">Choose element</option>{ELEMENT_OPTIONS.map((element) => <option key={element.value} value={element.value} disabled={elements[1] === element.value}>{element.label}</option>)}</select></label>

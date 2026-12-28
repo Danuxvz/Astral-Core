@@ -21,7 +21,7 @@ import {
 import { loadCharacterPerkModules, getCharacterSkillSPMultiplier } from "../../../services/CharacterSelfCoreService"
 import { buildCharacterSkillView, buildPerkGrantedSkills, type PerkGrantedSkill } from "../../../manager/characterSkillUtils"
 import { runSync } from "../../../db/sync/SyncManager"
-import { clearDraftForOrigin, listDraftsOfType, resolveDraftUserId, saveDraft } from "../../../services/DraftService"
+import { clearDraftById, clearDraftForOrigin, listDraftsOfType, resolveDraftUserId, saveDraft } from "../../../services/DraftService"
 import type {
   CharacterPerkModule,
   CharacterSkill,
@@ -174,6 +174,7 @@ export default function CharacterSkills() {
   const [draggingSkillIndex, setDraggingSkillIndex] = useState<number | null>(null)
   const [spReconciliationRetry, setSpReconciliationRetry] = useState(0)
   const [characterSkillDrafts, setCharacterSkillDrafts] = useState<DraftRecord[]>([])
+  const [draftActionError, setDraftActionError] = useState<string | null>(null)
   const spReconciliationRef = useRef<Map<string, SkillSpReconciliation>>(new Map())
 
   const character = data?.character
@@ -269,8 +270,8 @@ export default function CharacterSkills() {
     })
   }, [data, skillsById, modulesById])
 
-  const perkGrantedSkills: PerkGrantedSkill[] = useMemo(() => data ? buildPerkGrantedSkills({ data, perks, perkModuleRows, modulesById }) : [], [data, perks, perkModuleRows, modulesById])
   const restrictionDefinitions = useMemo(() => mergeById(skillRestrictionDefs, perks.filter((perk) => perk.perk_type === "Restricción").map(toRestrictionDef)), [skillRestrictionDefs, perks])
+  const perkGrantedSkills: PerkGrantedSkill[] = useMemo(() => data ? buildPerkGrantedSkills({ data, perks, perkModuleRows, modulesById, restrictionDefinitions }) : [], [data, perks, perkModuleRows, modulesById, restrictionDefinitions])
   const orderedSkills = useMemo(() => characterSkillViews.map(({ characterSkill, skill }) => ({ characterSkill, skill: { ...skill, spCost: calculateSkillSPCost(skill, restrictionDefinitions) } })), [characterSkillViews, restrictionDefinitions])
 
   const getTemplateRequirements = useCallback((skill: SkillWithModules): CharacterSkillTemplateRequirements => {
@@ -445,6 +446,18 @@ export default function CharacterSkills() {
     await refreshCharacterDrafts()
   }, [characterId, draftUserId, refreshCharacterDrafts])
 
+  const handleDiscardDraft = useCallback(async (draftId: string) => {
+    if (!window.confirm("Discard this unsaved skill draft? This cannot be undone.")) return
+    try {
+      setDraftActionError(null)
+      await clearDraftById(draftId)
+      await refreshCharacterDrafts()
+    } catch (discardError) {
+      console.error("Could not discard character skill draft", discardError)
+      setDraftActionError("Could not discard this draft. Please try again.")
+    }
+  }, [refreshCharacterDrafts])
+
   const handleUseTemplate = (skill: SkillWithModules) => {
     setTemplatePickerOpen(false)
     setEditTarget({ characterSkill: null, skill, draftPayload: null })
@@ -585,11 +598,12 @@ export default function CharacterSkills() {
 
       {draftPreviews.length > 0 && <section className="character-skills-group character-skills-draft-group">
         <header><h4>Drafts</h4><span>{draftPreviews.length} unsaved draft{draftPreviews.length === 1 ? "" : "s"}</span></header>
+        {draftActionError && <p className="character-skills-message is-error" role="alert">{draftActionError}</p>}
         <div className="character-skills-grid">
           {draftPreviews.map(({ record, skill }) => <article className="character-skill-card-wrap is-draft" key={record.id}>
             <div className="character-skill-card-content" draggable={false}><SkillDetailView item={skill} restrictionDefinitions={restrictionDefinitions} showTags={false} iconOnlyModuleToggle showRestrictionTitle={false} /></div>
             <span className="character-skill-card-origin">Draft · not saved to character</span>
-            <div className="character-skill-card-actions"><button type="button" className="character-skill-edit-button" onClick={() => openDraftRecord(record)} aria-label={`Continue editing ${skill.name}`} title="Continue editing draft">Continue editing</button></div>
+            <div className="character-skill-card-actions"><button type="button" className="character-skill-edit-button" onClick={() => openDraftRecord(record)} aria-label={`Continue editing ${skill.name}`} title="Continue editing draft">Continue editing</button><button type="button" className="character-skill-delete-button character-skill-draft-discard" onClick={() => { void handleDiscardDraft(record.id) }} aria-label={`Discard ${skill.name} draft`} title="Discard draft">Discard</button></div>
           </article>)}
         </div>
       </section>}

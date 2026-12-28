@@ -27,10 +27,10 @@ export default function CreatorHub() {
     <main className="catalog-page">
       <header className="catalog-header">
         <h1 className="catalog-title">Creator Studio</h1>
-        <p className="catalog-subtitle">Design and publish your own content for Astral Core.</p>
+        <p className="catalog-subtitle"></p>
         {!sessionLoading && isAdmin && (
           <button type="button" className={`admin-mode-toggle${adminMode ? " is-on" : ""}`} onClick={toggleAdminMode} title={adminMode ? "Creando como sistema (admin)" : "Creando como usuario normal"}>
-            {adminMode ? "🛡️ Admin Mode: ON" : "👤 Admin Mode: OFF"}
+            {adminMode ? "Admin Mode: ON" : "Admin Mode: OFF"}
           </button>
         )}
       </header>
@@ -45,8 +45,8 @@ export default function CreatorHub() {
           })}
           {isAdmin && (
             <>
-              <NavCard key="astral-core-admin" title="Astral Core Studio" description="Manage constellation catalogs, Astral Cores, progression, and content links." color="#8b78d6" href="/studio/astral-core" variant="featured" badge="ADMIN" />
-              <NavCard key="stat-tree-admin" title="Stat Tree Studio" description="Draw connected stat constellations, place class roots, and configure stat rewards." color="#6f9fe8" href="/studio/stat-tree" variant="featured" badge="ADMIN" />
+              <NavCard key="astral-core-admin" title="Astral Core Studio" description="" variant="featured" badge="ADMIN" />
+              <NavCard key="stat-tree-admin" title="Stat Tree Studio" description="" color="#6f9fe8" href="/studio/stat-tree" variant="featured" badge="ADMIN" />
             </>
           )}
         </NavGrid>

@@ -11,7 +11,7 @@ import { resolveModuleVariant } from "../../../../services/moduleVariants"
 import "../../../styles/DetailPanel.scss"
 import "../../../styles/CatalogVariantControls.scss"
 
-interface ModuleDetailProps { item: Module; catalogContext?: Catalog | null }
+interface ModuleDetailProps { item: Module; catalogContext?: Catalog | null; fixedCatalogId?: string | null; fixedCatalogContext?: boolean }
 interface DerivedTag { slug: string; value?: ReactNode; category?: string }
 
 function deriveSubheaderTags(module: Module, tagsBySlug: Record<string, TagModel>): DerivedTag[] {
@@ -29,7 +29,7 @@ function deriveSubheaderTags(module: Module, tagsBySlug: Record<string, TagModel
   return out
 }
 
-export default function ModuleDetail({ item, catalogContext }: ModuleDetailProps) {
+export default function ModuleDetail({ item, catalogContext, fixedCatalogId, fixedCatalogContext = false }: ModuleDetailProps) {
   const catalogs = useCatalogStore((state) => state.catalogs)
   const catalogLoaded = useCatalogStore((state) => state.loaded)
   const loadCatalogs = useCatalogStore((state) => state.loadCatalogs)
@@ -45,20 +45,25 @@ export default function ModuleDetail({ item, catalogContext }: ModuleDetailProps
       return (a.alignment_position ?? Number.MAX_SAFE_INTEGER) - (b.alignment_position ?? Number.MAX_SAFE_INTEGER)
         || a.name.localeCompare(b.name)
     }), [catalogs, item.id, item.origin_catalog_id])
-  const initialCatalogId = catalogContext?.id
-    ?? item.source_catalog_id
-    ?? item.origin_catalog_id
-    ?? memberships.find((catalog) => !catalog.is_central)?.id
-    ?? memberships[0]?.id
-    ?? null
+  const effectiveFixedCatalogId = fixedCatalogId ?? catalogContext?.id ?? null
+  const initialCatalogId = fixedCatalogContext
+    ? effectiveFixedCatalogId
+    : catalogContext?.id
+      ?? item.source_catalog_id
+      ?? item.origin_catalog_id
+      ?? memberships.find((catalog) => !catalog.is_central)?.id
+      ?? memberships[0]?.id
+      ?? null
   const [selectedCatalogId, setSelectedCatalogId] = useState<string | null>(initialCatalogId)
 
   useEffect(() => { if (!catalogLoaded) void loadCatalogs() }, [catalogLoaded, loadCatalogs])
   useEffect(() => { if (!tagLoaded) void loadTags() }, [tagLoaded, loadTags])
-  useEffect(() => { setSelectedCatalogId(catalogContext?.id ?? initialCatalogId) }, [item.id, catalogContext?.id, initialCatalogId])
+  useEffect(() => { setSelectedCatalogId(effectiveFixedCatalogId ?? initialCatalogId) }, [item.id, effectiveFixedCatalogId, initialCatalogId])
 
-  const selectedCatalog = memberships.find((catalog) => catalog.id === selectedCatalogId) ?? null
-  const activeModule = resolveModuleVariant(item, selectedCatalog?.id ?? null)
+  const selectedCatalog = fixedCatalogContext
+    ? catalogContext ?? catalogs.find((catalog) => catalog.id === effectiveFixedCatalogId) ?? null
+    : memberships.find((catalog) => catalog.id === selectedCatalogId) ?? null
+  const activeModule = resolveModuleVariant(item, fixedCatalogContext ? effectiveFixedCatalogId : selectedCatalog?.id ?? null)
   const subheaderTags = useMemo(() => deriveSubheaderTags(activeModule, tagsBySlug), [activeModule, tagsBySlug])
 
   return (
@@ -69,7 +74,7 @@ export default function ModuleDetail({ item, catalogContext }: ModuleDetailProps
         <TierDots tier={activeModule.tier} size={8} />
       </header>
 
-      {memberships.length > 0 && <nav className="module-detail-variant-tabs" aria-label="Module constellation version">
+      {!fixedCatalogContext && memberships.length > 0 && <nav className="module-detail-variant-tabs" aria-label="Module constellation version">
         {memberships.map((catalog) => <button
           key={catalog.id}
           type="button"

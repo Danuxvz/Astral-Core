@@ -86,11 +86,12 @@ export default function InitialAstralCoreSelector({ value, onChange }: InitialAs
     return () => { cancelled = true }
   }, [moduleLookupKey, unlockPerkId])
 
-  const allModulesById = useMemo(() => {
-    const merged: Record<string, Module> = { ...modulesById }
-    for (const module of resolvedRewardModules) merged[module.id] = module
-    return merged
-  }, [modulesById, resolvedRewardModules])
+  // Use the targeted lookup as the source of truth. Falling back to the broad
+  // module store here could display a stale module whose UUID was deleted remotely.
+  const allModulesById = useMemo(
+    () => Object.fromEntries(resolvedRewardModules.map((module) => [module.id, module])) as Record<string, Module>,
+    [resolvedRewardModules],
+  )
 
   const creationModules = creationModuleIds
     .map((id) => allModulesById[id])
@@ -191,7 +192,7 @@ export default function InitialAstralCoreSelector({ value, onChange }: InitialAs
                     <p>No creation modules are assigned.</p>
                   )}
                   {creationModules.length < creationModuleIds.length && !rewardsLoading && (
-                    <p className="initial-core-error">One or more configured creation modules could not be loaded.</p>
+                    <p className="initial-core-error">One or more configured creation rewards no longer exist and will be skipped. Update this core’s rewards in Studio.</p>
                   )}
                 </div>
 
@@ -225,7 +226,7 @@ export default function InitialAstralCoreSelector({ value, onChange }: InitialAs
                     <p>No unlock rewards are assigned.</p>
                   )}
                   {unlockModules.length < unlockModuleIds.length && !rewardsLoading && (
-                    <p className="initial-core-error">One or more configured unlock modules could not be loaded.</p>
+                    <p className="initial-core-error">One or more configured unlock rewards no longer exist and will be skipped. Update this core’s rewards in Studio.</p>
                   )}
                   {!unlockPerk && unlockPerkId && !rewardsLoading && (
                     <p className="initial-core-error">The configured unlock perk could not be loaded.</p>

@@ -54,14 +54,30 @@ export async function resolveInitialAstralCore(coreId: string): Promise<InitialA
 /** Resolve and cache all configured starting rewards before creating inventory links. */
 export async function ensureInitialAstralCoreRewardDefinitions(
   assignment: InitialAstralCoreAssignment,
-): Promise<void> {
+): Promise<InitialAstralCoreAssignment> {
   const moduleIds = [...new Set([...assignment.creationModuleIds, ...assignment.unlockModuleIds])]
+  let availableModuleIds = new Set<string>(moduleIds)
+
   if (moduleIds.length > 0) {
-    const modules = await fetchModulesByIds(moduleIds)
-    const found = new Set(modules.map((module) => module.id))
-    const missing = moduleIds.filter((id) => !found.has(id))
-    if (missing.length > 0) {
-      throw new Error(`The starting Astral Core references ${missing.length} module reward(s) that could not be found. Check its reward configuration.`)
+    const modules = await fetchModulesByIds(moduleIds, true)
+    availableModuleIds = new Set(modules.map((module) => module.id))
+
+    const missingCreationIds = assignment.creationModuleIds.filter((id) => !availableModuleIds.has(id))
+    const missingUnlockIds = assignment.unlockModuleIds.filter((id) => !availableModuleIds.has(id))
+    const missingIds = [...new Set([...missingCreationIds, ...missingUnlockIds])]
+
+    if (missingIds.length > 0) {
+      // Reward configurations store module UUIDs only. If a module was deleted or
+      // recreated with a new UUID, there is no safe way to infer its replacement.
+      // Keep valid rewards and skip stale references rather than blocking character creation.
+      console.warn(
+        `[Starting Astral Core] ${assignment.core.name} has ${missingIds.length} unavailable module reward(s). ` +
+        `They will be skipped until the reward configuration is updated.`,
+        {
+          creationModuleIds: missingCreationIds,
+          unlockModuleIds: missingUnlockIds,
+        },
+      )
     }
   }
 
@@ -70,6 +86,12 @@ export async function ensureInitialAstralCoreRewardDefinitions(
     if (!perks.some((perk) => perk.id === assignment.unlockPerkId)) {
       throw new Error("The starting Astral Core's unlock perk could not be found in the Perks catalog. Check its reward configuration.")
     }
+  }
+
+  return {
+    ...assignment,
+    creationModuleIds: assignment.creationModuleIds.filter((id) => availableModuleIds.has(id)),
+    unlockModuleIds: assignment.unlockModuleIds.filter((id) => availableModuleIds.has(id)),
   }
 }
 
@@ -155,8 +177,9 @@ export async function ensureCharacterInitialAstralCoreRewards(
   const coreId = character?.initial_astral_core_id
   if (!character || !coreId) return { modulesAdded: 0, perksAdded: 0 }
 
-  const assignment = (await getInitialAstralCoreFields(coreId)).assignment
-  await ensureInitialAstralCoreRewardDefinitions(assignment)
+  const assignment = await ensureInitialAstralCoreRewardDefinitions(
+    (await getInitialAstralCoreFields(coreId)).assignment,
+  )
 
   return db.transaction(
     "rw",
@@ -186,7 +209,7 @@ export async function assignInitialAstralCoreToCharacter(
 ): Promise<void> {
   const { initial_astral_core_id, alignment_catalog_id, alignment_position, assignment } =
     await getInitialAstralCoreFields(coreId)
-  await ensureInitialAstralCoreRewardDefinitions(assignment)
+  const resolvedAssignment = await ensureInitialAstralCoreRewardDefinitions(assignment)
 
   await db.transaction(
     "rw",
@@ -210,8 +233,8 @@ export async function assignInitialAstralCoreToCharacter(
         db.character_modules.where({ character_id: characterId }).toArray(),
         db.character_perks.where({ character_id: characterId }).toArray(),
       ])
-      const moduleRows = makeInitialCoreModuleRows(characterId, assignment, existingModules)
-      const perkRows = makeInitialCorePerkRows(characterId, assignment, existingPerks)
+      const moduleRows = makeInitialCoreModuleRows(characterId, resolvedAssignment, existingModules)
+      const perkRows = makeInitialCorePerkRows(characterId, resolvedAssignment, existingPerks)
       if (moduleRows.length) await db.character_modules.bulkPut(moduleRows)
       if (perkRows.length) await db.character_perks.bulkPut(perkRows)
     },

@@ -8,3 +8,12 @@
 .character-skill-card-wrap.is-draft .character-skill-card-origin { color: #d7bd8b; }
 .character-skill-card-wrap.is-draft .character-skill-card-actions { border-top-style: dashed; }
 .character-skill-card-wrap.is-draft .character-skill-edit-button { min-width: 120px; }
+
+.character-skill-card-wrap.is-draft .character-skill-card-actions .character-skill-draft-discard {
+  display: inline-flex;
+  width: auto;
+  min-width: 0;
+  height: auto;
+  min-height: 28px;
+  padding: 0.25rem 0.6rem;
+}

@@ -30,7 +30,7 @@ export async function createCharacterRecord(
 
   const { initial_astral_core_id, alignment_catalog_id, alignment_position, assignment } =
     await getInitialAstralCoreFields(input.initialAstralCoreId)
-  await ensureInitialAstralCoreRewardDefinitions(assignment)
+  const resolvedAssignment = await ensureInitialAstralCoreRewardDefinitions(assignment)
 
   const character: LocalContent<Character> = markDirty({
     id,
@@ -75,27 +75,27 @@ export async function createCharacterRecord(
   })
 
   const rewardModuleIds = [...new Set([
-    ...assignment.creationModuleIds,
-    ...assignment.unlockModuleIds,
+    ...resolvedAssignment.creationModuleIds,
+    ...resolvedAssignment.unlockModuleIds,
   ])]
   const rewardModules = rewardModuleIds.map((moduleId) => markDirty({
     id: crypto.randomUUID(),
     character_id: id,
     module_id: moduleId,
     source: "catalog" as const,
-    source_id: assignment.catalog.id,
-    catalog_id: assignment.catalog.id,
+    source_id: resolvedAssignment.catalog.id,
+    catalog_id: resolvedAssignment.catalog.id,
     purchase_cost: 0,
     is_purchase: false,
   }))
 
-  const rewardPerks: LocalContent<import("../types/Types").CharacterPerk>[] = assignment.unlockPerkId
+  const rewardPerks: LocalContent<import("../types/Types").CharacterPerk>[] = resolvedAssignment.unlockPerkId
     ? [markDirty({
         id: crypto.randomUUID(),
         character_id: id,
-        perk_id: assignment.unlockPerkId,
-        catalog_id: assignment.catalog.id,
-        astral_core_id: assignment.core.id,
+        perk_id: resolvedAssignment.unlockPerkId,
+        catalog_id: resolvedAssignment.catalog.id,
+        astral_core_id: resolvedAssignment.core.id,
         // Unlock rewards are granted automatically and cost no levels.
         level_cost: 0,
       })]

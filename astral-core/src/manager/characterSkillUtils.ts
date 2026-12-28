@@ -1,5 +1,5 @@
 import type { CharacterFullData } from "./CharacterStore"
-import type { CharacterPerkModule, Module, Perk, SkillWithModules } from "../types/Types"
+import type { CharacterPerkModule, Module, Perk, SkillRestrictionDef, SkillWithModules } from "../types/Types"
 import { getSkillModuleEpCost, getSkillStatRequirements } from "../services/skillModuleRules"
 import { resolveModuleVariant } from "../services/moduleVariants"
 
@@ -24,7 +24,7 @@ function targetsSamePerk(target: string, perk: Perk): boolean {
   if (targetKey === "gimmickdraw") return perkKey === "gimmick-draw"
   return perkKey === targetKey || (targetKey.length > 0 && perkKey.includes(targetKey))
 }
-export function getPerkModuleSlotCount(target: Perk, allPerks: Perk[], selectedRestriction?: Perk | null): number {
+export function getPerkModuleSlotCount(target: Perk, allPerks: Perk[], selectedRestriction?: { slots_bonus?: number | null } | null): number {
   if (target.perk_type !== "Perk") return 0
   const targetKey = getModuleSlotTarget(target)
   if (targetKey === "gimmick-set") return 0
@@ -39,13 +39,13 @@ export function getPerkModuleSlotCount(target: Perk, allPerks: Perk[], selectedR
     return targetKey === "transformacion" && normalizePerkName(perk.name) === "bendiciondelaluna" ? sum + 1 : sum
   }, 0)
   const hasGimmickSet = isGimmick && allPerks.some((perk) => getModuleSlotTarget(perk) === "gimmick-set")
-  const restrictionGrantsAdditionalSlot = selectedRestriction?.perk_type === "Restricción" && Number(selectedRestriction.slots_bonus ?? 0) >= 2
+  const restrictionGrantsAdditionalSlot = Number(selectedRestriction?.slots_bonus ?? 0) >= 2
   return Math.max(0, base + explicitBonus + legacyBonus + (hasGimmickSet && restrictionGrantsAdditionalSlot ? 1 : 0))
 }
 export interface PerkGrantedSkill { perkId: string; skill: SkillWithModules }
 
-export function buildPerkGrantedSkills(input: { data: CharacterFullData; perks: Perk[]; perkModuleRows: CharacterPerkModule[]; modulesById: Record<string, Module> }): PerkGrantedSkill[] {
-  const { data, perks, perkModuleRows, modulesById } = input
+export function buildPerkGrantedSkills(input: { data: CharacterFullData; perks: Perk[]; perkModuleRows: CharacterPerkModule[]; modulesById: Record<string, Module>; restrictionDefinitions?: SkillRestrictionDef[] }): PerkGrantedSkill[] {
+  const { data, perks, perkModuleRows, modulesById, restrictionDefinitions = [] } = input
   const perkById = new Map(perks.map((perk) => [perk.id, perk]))
   const allOwnedPerkDefinitions = data.perks.map((entry) => perkById.get(entry.perk_id)).filter((entry): entry is Perk => Boolean(entry))
   const results: PerkGrantedSkill[] = []
@@ -53,7 +53,9 @@ export function buildPerkGrantedSkills(input: { data: CharacterFullData; perks: 
     const perk = perkById.get(owned.perk_id)
     if (!perk || perk.perk_type !== "Perk") continue
     const selectedRestriction = owned.selected_restriction_id
-      ? allOwnedPerkDefinitions.find((candidate) => candidate.id === owned.selected_restriction_id && candidate.perk_type === "Restricción") ?? null
+      ? allOwnedPerkDefinitions.find((candidate) => candidate.id === owned.selected_restriction_id && candidate.perk_type === "Restricción")
+        ?? restrictionDefinitions.find((candidate) => candidate.id === owned.selected_restriction_id)
+        ?? null
       : null
     const slotCount = getPerkModuleSlotCount(perk, allOwnedPerkDefinitions, selectedRestriction)
     if (slotCount <= 0) continue

@@ -9,7 +9,7 @@ export default function CatalogPage() {
       <header className="catalog-header">
         <h1 className="catalog-title">Catalogs</h1>
         <p className="catalog-subtitle">
-          Browse the full Astral Core content library.
+          
         </p>
       </header>
 

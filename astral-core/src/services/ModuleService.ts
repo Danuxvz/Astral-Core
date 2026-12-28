@@ -57,13 +57,18 @@ export async function fetchModules(): Promise<Module[]> {
 }
 
 /** Resolves owned definitions by canonical base ID, bypassing stale pre-normalization cache entries. */
-export async function fetchModulesByIds(ids: string[]): Promise<Module[]> {
+export async function fetchModulesByIds(ids: string[], requireCompleteCacheOnError = false): Promise<Module[]> {
   const uniqueIds = [...new Set(ids.filter(Boolean))]
   if (!uniqueIds.length) return []
   const { data, error } = await supabase.from("modules").select("*").in("id", uniqueIds)
   if (error) {
     console.error("Failed to resolve owned module definitions", error)
     const cached = await db.modules.where("id").anyOf(uniqueIds).toArray()
+    // Reward reconciliation must distinguish genuinely deleted IDs (a successful
+    // query returning fewer rows) from an unavailable server and an incomplete cache.
+    if (requireCompleteCacheOnError && cached.length !== uniqueIds.length) {
+      throw new Error(`Could not verify all ${uniqueIds.length} starting module reward(s) because the module catalog is unavailable.`)
+    }
     return cached as unknown as Module[]
   }
   const modules = await attachVariants((data ?? []).map(mapModuleRow))

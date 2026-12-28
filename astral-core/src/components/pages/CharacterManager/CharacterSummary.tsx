@@ -71,7 +71,7 @@ export default function CharacterSummary({ onPublishableChange }: CharacterSumma
   const skillIdsKey = [...new Set((data?.skills ?? []).map((entry) => entry.base_skill_id))].sort().join("|")
   const moduleIdsKey = [...new Set([...(data?.modules ?? []).map((entry) => entry.module_id), ...(data?.skillModules ?? []).map((entry) => entry.module_id)])].sort().join("|")
   const perkIdsKey = [...new Set([...(data?.perks ?? []).map((entry) => entry.perk_id), ...(data?.skillRestrictions ?? []).map((entry) => entry.restriction_id)])].sort().join("|")
-  const itemIdsKey = [...new Set((data?.items ?? []).filter((entry) => entry.equipped).map((entry) => entry.item_id))].sort().join("|")
+  const itemIdsKey = [...new Set((data?.items ?? []).filter((entry) => entry.equipped && Number(entry.quantity) > 0).map((entry) => entry.item_id))].sort().join("|")
 
   useEffect(() => { if (!restrictionsLoaded) void loadRestrictionDefs() }, [restrictionsLoaded, loadRestrictionDefs])
   useEffect(() => {
@@ -135,7 +135,22 @@ export default function CharacterSummary({ onPublishableChange }: CharacterSumma
       return [{ ...source, name: row.name_override?.trim() || source.name, description: row.description_override ?? source.description, inventoryRowId: row.id }]
     }), [data?.items, lookups.itemById])
 
-  const perkGrantedSkills = useMemo(() => data ? buildPerkGrantedSkills({ data, perks, perkModuleRows, modulesById: lookups.moduleById }) : [], [data, perks, perkModuleRows, lookups.moduleById])
+  const equippedItemSkills = useMemo(() => {
+    if (!data) return []
+    return (data.items ?? []).flatMap((row) => {
+      if (!row.equipped || Number(row.quantity) <= 0) return []
+      const item = lookups.itemById.get(row.item_id)
+      if (!item || item.item_type === "component") return []
+      const itemTitle = row.name_override?.trim() || item.name
+      return (item.skills ?? []).map((skill, index) => ({
+        inventoryId: row.id,
+        skill: { ...skill, name: `${itemTitle} - ${skill.name}` },
+        key: `${row.id}:${skill.id}:${index}`,
+      }))
+    })
+  }, [data, lookups.itemById])
+
+  const perkGrantedSkills = useMemo(() => data ? buildPerkGrantedSkills({ data, perks, perkModuleRows, modulesById: lookups.moduleById, restrictionDefinitions }) : [], [data, perks, perkModuleRows, lookups.moduleById, restrictionDefinitions])
   const characterSkillCards = useMemo(() => {
     if (!data) return []
     return [...data.skills]
@@ -196,11 +211,12 @@ export default function CharacterSummary({ onPublishableChange }: CharacterSumma
       </div>
     </section>}
 
-    {referencesLoaded && (perkGrantedSkills.length > 0 || characterSkillCards.length > 0) && <section className="character-summary-block">
+    {referencesLoaded && (perkGrantedSkills.length > 0 || characterSkillCards.length > 0 || equippedItemSkills.length > 0) && <section className="character-summary-block">
       <div className="character-summary-block-heading"><h3>Skills</h3></div>
       <div className="character-summary-skill-grid">
         {perkGrantedSkills.map(({ perkId, skill }) => <SkillCard key={`perk-${perkId}`} item={skill} selected={false} compact onClick={() => setSelectedSkill(skill)} />)}
         {characterSkillCards.map((skill) => <SkillCard key={`character-${skill.id}`} item={skill} selected={false} compact onClick={() => setSelectedSkill(skill)} />)}
+        {equippedItemSkills.map(({ key, skill }) => <SkillCard key={`item-${key}`} item={skill} selected={false} compact onClick={() => setSelectedSkill(skill)} />)}
       </div>
     </section>}
 

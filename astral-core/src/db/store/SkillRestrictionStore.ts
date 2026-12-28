@@ -1,9 +1,10 @@
 import { create } from "zustand"
-import { fetchSkillRestrictionDefs } from "../../services/SkillRestrictionService"
+import { fetchSkillRestrictionDefinitions } from "../../services/SkillRestrictionService"
 import type { SkillRestrictionDef } from "../../types/Types"
 
 interface SkillRestrictionStore {
   defs: SkillRestrictionDef[]
+  baseDefs: SkillRestrictionDef[]
   byId: Record<string, SkillRestrictionDef>
   loaded: boolean
   isLoading: boolean
@@ -16,6 +17,7 @@ interface SkillRestrictionStore {
 export const useSkillRestrictionStore = create<SkillRestrictionStore>(
   (set, get) => ({
     defs: [],
+    baseDefs: [],
     byId: {},
     loaded: false,
     isLoading: false,
@@ -27,10 +29,10 @@ export const useSkillRestrictionStore = create<SkillRestrictionStore>(
 
       set({ isLoading: true, error: null })
       try {
-        const defs = await fetchSkillRestrictionDefs()
+        const { defs, baseDefs } = await fetchSkillRestrictionDefinitions()
         const byId: Record<string, SkillRestrictionDef> = {}
         for (const d of defs) byId[d.id] = d
-        set({ defs, byId, loaded: true, isLoading: false })
+        set({ defs, baseDefs, byId, loaded: true, isLoading: false })
       } catch (err) {
         set({ error: String(err), isLoading: false })
       }
