@@ -45,7 +45,7 @@ export default function CreatorHub() {
           })}
           {isAdmin && (
             <>
-              <NavCard key="astral-core-admin" title="Astral Core Studio" description="" variant="featured" badge="ADMIN" />
+              <NavCard key="astral-core-admin" title="Astral Core Studio" description="" color="#6f9fe8" variant="featured" badge="ADMIN" />
               <NavCard key="stat-tree-admin" title="Stat Tree Studio" description="" color="#6f9fe8" href="/studio/stat-tree" variant="featured" badge="ADMIN" />
             </>
           )}

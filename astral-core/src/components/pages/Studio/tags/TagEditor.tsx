@@ -480,11 +480,6 @@ export default function TagEditor({
           placeholder="Texto que aparece al hacer hover…"
           minHeight={110}
         />
-        <span className="tag-editor-hint">
-          Admite negritas, cursivas y etiquetas insertadas con <code>+ tag</code>.
-          Soporta <code>{"{value}"}</code> para interpolar el valor cuando se usa
-          como <code>{"[[slug:valor]]"}</code>.
-        </span>
       </div>
 
       {/* ─── Optional metadata ─── */}

@@ -56,7 +56,7 @@ export default function ModuleEditor({ initialData, draftPayload, originId, onSa
       const draftTags = Array.isArray(draftPayload.tags) ? draftPayload.tags : []
       return {
         moduleId: draftPayload.moduleId,
-        name: draftPayload.name, icon: draftPayload.icon, iconTint: draftPayload.iconTint,
+        name: draftPayload.name, icon: draftPayload.icon, iconTint: draftPayload.iconTint ?? true,
         moduleType: draftPayload.moduleType, tier: draftPayload.tier,
         rangeType: draftPayload.rangeType, rangeValue: draftPayload.rangeValue,
         rangeDefenseType: draftPayload.rangeDefenseType ?? (draftPayload.moduleType === "range" ? getRangeDefenseTag(draftTags) : ""),
@@ -86,7 +86,7 @@ export default function ModuleEditor({ initialData, draftPayload, originId, onSa
     }
     const newId = crypto.randomUUID()
     return {
-      moduleId: newId, name: "", icon: "", iconTint: false,
+      moduleId: newId, name: "", icon: "", iconTint: true,
       moduleType: "effect" as ModuleCategory, tier: 1, rangeType: "", rangeValue: "",
       rangeDefenseType: "" as RangeDefenseType | "", duration: "instant", element: "", timing: "",
       catalogId: null as string | null, description: "", tags: [] as string[], costTagSlug: "", costValue: "", isPublished: true,
@@ -96,7 +96,7 @@ export default function ModuleEditor({ initialData, draftPayload, originId, onSa
   const [moduleId] = useState(seeded.moduleId)
   const [name, setName] = useState(seeded.name)
   const [icon, setIcon] = useState(seeded.icon)
-  const [iconTint, setIconTint] = useState(seeded.iconTint)
+  const [iconTint] = useState(seeded.iconTint)
   const [moduleType, setModuleType] = useState<ModuleCategory>(seeded.moduleType)
   const [tier, setTier] = useState(seeded.tier)
   const [rangeType, setRangeType] = useState(seeded.rangeType)
@@ -235,7 +235,6 @@ export default function ModuleEditor({ initialData, draftPayload, originId, onSa
           {catalogs.filter((catalog) => !catalog.is_central).map((catalog) => <option key={catalog.id} value={catalog.id}>{catalog.name}</option>)}
           {catalogs.filter((catalog) => catalog.is_central).map((catalog) => <option key={catalog.id} value={catalog.id}>Abyssal · {catalog.name}</option>)}
         </select></label>
-        <label className="module-editor-checkbox"><input type="checkbox" checked={iconTint} disabled={!selectedCatalog?.color} onChange={(event) => setIconTint(event.target.checked)} /></label>
       </div>
 
       <div className="module-editor-desc"><span className="module-editor-label">Descripción</span><RichTextEditor value={description} onChange={setDescription} placeholder="Describe el módulo…" minHeight={120} /></div>
