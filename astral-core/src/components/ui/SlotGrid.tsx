@@ -107,7 +107,9 @@ export default function SlotGrid({
   colorlessIcons,
   colorlessRangeGroups = false,
 }: SlotGridProps) {
-  const shouldUseColorlessIcons = colorlessIcons ?? mode === "edit"
+  // Constellation tint is the normal presentation in both view and edit modes.
+  // Generic item-owned modules explicitly opt out with colorlessIcons={true}.
+  const shouldUseColorlessIcons = colorlessIcons ?? false
   const tree = useMemo(() => buildTree(slots), [slots])
 
   if (flat) {

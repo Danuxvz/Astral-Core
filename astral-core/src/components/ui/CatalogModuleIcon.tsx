@@ -29,8 +29,14 @@ export default function CatalogModuleIcon({ module, size = 40, alt, catalogConte
   const effective = colorless
     ? (module as Module)
     : resolveModuleVariant(module as Module, preferred?.id ?? null)
+  // A module with source_catalog_id has an explicit per-slot source selection.
+  // Honor that selection even when it is the central/Abyssal catalogue; do not
+  // accidentally strip its selected tint in skill editors and slot previews.
+  const hasExplicitSelectedSource = Boolean(
+    module.source_catalog_id && preferred?.id === module.source_catalog_id
+  )
   const tintAllowed = !colorless && Boolean(effective.icon_tint) && Boolean(preferred?.color)
-    && (!preferred?.is_central || allowAbyssalTint || catalogContext?.is_central === true)
+    && (!preferred?.is_central || allowAbyssalTint || catalogContext?.is_central === true || hasExplicitSelectedSource)
   const tintColor = tintAllowed ? preferred?.color ?? undefined : undefined
 
   return <span

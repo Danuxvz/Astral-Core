@@ -35,3 +35,8 @@
     font-size: 0.85rem;
   }
 }
+
+/* Skill slots represent a chosen constellation source, so retain its tint in edit mode. */
+.skill-editor-slots-section .slot-grid .catalog-module-icon .module-icon--image {
+  filter: none;
+}
