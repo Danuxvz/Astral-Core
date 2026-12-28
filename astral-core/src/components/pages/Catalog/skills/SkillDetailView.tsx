@@ -90,7 +90,7 @@ export default function SkillDetailView({ item, showTags = true, showSpCost = tr
           })}
         </section>
       )}
-      {item.description && <section className="skill-detail-description"><h3 className="skill-detail-section-title">Description</h3><RichText text={item.description} /></section>}
+      {item.description && <section className="skill-detail-description"><h3 className="skill-detail-section-title">Description</h3><span className="skill-detail-section-text"><RichText text={item.description} /></span></section>}
       {showTags && <SkillModuleTagDisplay modules={modules} />}
     </article>
   )

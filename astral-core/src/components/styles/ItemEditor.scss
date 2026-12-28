@@ -79,6 +79,13 @@
   background: rgba(11, 26, 47, 0.52);
 }
 
+.item-editor-section-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
 .item-editor-section-header {
   display: flex;
   flex-wrap: wrap;

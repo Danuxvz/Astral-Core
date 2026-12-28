@@ -254,37 +254,128 @@ export default function ItemEditor({
       {itemType === "equipment" && (
         <>
           <section className="item-editor-section">
-            <div className="item-editor-section-header"><span className="item-editor-label">Passive effects</span><button type="button" className="item-editor-add-btn" onClick={addPassiveEffect}>+ Add passive effect</button></div>
-            {passiveEffects.length === 0 ? <div className="item-editor-empty">No passive effects added.</div> : (
-              <div className="item-editor-passive-list">
-                {passiveEffects.map((effect) => (
-                  <div className="item-editor-passive-row" key={effect.id}>
-                    <input type="text" className="item-editor-passive-title" placeholder="Effect title" value={effect.title} onChange={(event) => updatePassiveEffect(effect.id, { title: event.target.value })} />
-                    <div className="item-editor-passive-description"><RichTextEditor value={effect.description} onChange={(value) => updatePassiveEffect(effect.id, { description: value })} placeholder="Describe this passive effect…" minHeight={56} /></div>
-                    <button type="button" className="item-editor-remove-btn" onClick={() => removePassiveEffect(effect.id)} aria-label="Remove passive effect" title="Remove passive effect">×</button>
-                  </div>
-                ))}
+            <div className="item-editor-section-header">
+              <span className="item-editor-label">Passive effects</span>
+
+              <div className="item-editor-section-actions">
+                <button
+                  type="button"
+                  className="item-editor-add-btn"
+                  onClick={addPassiveEffect}
+                >
+                  + Add passive effect
+                </button>
+
+                <button
+                  type="button"
+                  className="item-editor-add-btn"
+                  onClick={addStatModifier}
+                  disabled={statModifiers.length >= ITEM_STAT_OPTIONS.length}
+                >
+                  + Add stat
+                </button>
               </div>
+            </div>
+
+            {passiveEffects.length === 0 && statModifiers.length === 0 ? (
+              <div className="item-editor-empty">No passive effects added.</div>
+            ) : (
+              <>
+                {passiveEffects.length > 0 && (
+                  <div className="item-editor-passive-list">
+                    {passiveEffects.map((effect) => (
+                      <div className="item-editor-passive-row" key={effect.id}>
+                        <input
+                          type="text"
+                          className="item-editor-passive-title"
+                          placeholder="Effect title"
+                          value={effect.title}
+                          onChange={(event) =>
+                            updatePassiveEffect(effect.id, { title: event.target.value })
+                          }
+                        />
+
+                        <div className="item-editor-passive-description">
+                          <RichTextEditor
+                            value={effect.description}
+                            onChange={(value) =>
+                              updatePassiveEffect(effect.id, { description: value })
+                            }
+                            placeholder="Describe this passive effect…"
+                            minHeight={56}
+                          />
+                        </div>
+
+                        <button
+                          type="button"
+                          className="item-editor-remove-btn"
+                          onClick={() => removePassiveEffect(effect.id)}
+                          aria-label="Remove passive effect"
+                          title="Remove passive effect"
+                        >
+                          ×
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {statModifiers.length > 0 && (
+                  <div className="item-editor-stat-modifier-list">
+                    {statModifiers.map((modifier) => (
+                      <div className="item-editor-stat-modifier-row" key={modifier.id}>
+                        <select
+                          aria-label="Equipment stat"
+                          value={modifier.stat}
+                          onChange={(event) =>
+                            updateStatModifier(modifier.id, {
+                              stat: event.target.value as StatKey,
+                            })
+                          }
+                        >
+                          {ITEM_STAT_OPTIONS.map((option) => (
+                            <option
+                              key={option.value}
+                              value={option.value}
+                              disabled={statModifiers.some(
+                                (entry) =>
+                                  entry.id !== modifier.id &&
+                                  entry.stat === option.value
+                              )}
+                            >
+                              {option.label}
+                            </option>
+                          ))}
+                        </select>
+
+                        <input
+                          aria-label={`${modifier.stat.toUpperCase()} bonus`}
+                          type="number"
+                          step="1"
+                          value={modifier.value}
+                          onChange={(event) =>
+                            updateStatModifier(modifier.id, {
+                              value: Number(event.target.value),
+                            })
+                          }
+                        />
+
+                        <button
+                          type="button"
+                          className="item-editor-remove-btn"
+                          onClick={() => removeStatModifier(modifier.id)}
+                          aria-label={`Remove ${modifier.stat.toUpperCase()} bonus`}
+                        >
+                          ×
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </>
             )}
           </section>
 
-          <section className="item-editor-section">
-            <div className="item-editor-section-header"><span className="item-editor-label">Stat bonuses</span><button type="button" className="item-editor-add-btn" onClick={addStatModifier} disabled={statModifiers.length >= ITEM_STAT_OPTIONS.length}>+ Add stat bonus</button></div>
-            {statModifiers.length === 0 ? <div className="item-editor-empty">No stat bonuses added.</div> : (
-              <div className="item-editor-stat-modifier-list">
-                {statModifiers.map((modifier) => (
-                  <div className="item-editor-stat-modifier-row" key={modifier.id}>
-                    <select aria-label="Equipment stat" value={modifier.stat} onChange={(event) => updateStatModifier(modifier.id, { stat: event.target.value as StatKey })}>
-                      {ITEM_STAT_OPTIONS.map((option) => <option key={option.value} value={option.value} disabled={statModifiers.some((entry) => entry.id !== modifier.id && entry.stat === option.value)}>{option.label}</option>)}
-                    </select>
-                    <input aria-label={`${modifier.stat.toUpperCase()} bonus`} type="number" step="1" value={modifier.value} onChange={(event) => updateStatModifier(modifier.id, { value: Number(event.target.value) })} />
-                    <button type="button" className="item-editor-remove-btn" onClick={() => removeStatModifier(modifier.id)} aria-label={`Remove ${modifier.stat.toUpperCase()} bonus`}>×</button>
-                  </div>
-                ))}
-              </div>
-            )}
-            <p className="item-editor-stat-hint">Bonuses are applied only while a character-owned copy of this equipment is equipped. Negative values are allowed.</p>
-          </section>
         </>
       )}
 

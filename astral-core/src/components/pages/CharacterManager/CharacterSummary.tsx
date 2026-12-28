@@ -177,7 +177,7 @@ export default function CharacterSummary({ onPublishableChange }: CharacterSumma
       </div>
     </section>
 
-    {referencesLoaded && perkGroups.length > 0 && <section className="character-summary-block">
+    {referencesLoaded && perkGroups.length > 0 && <section className="character-summary-perks">
       <div className="character-summary-block-heading"><h3>Perks by Astral Core</h3></div>
       <div className="character-summary-perk-groups">
         {perkGroups.map((group) => <div className="character-summary-perk-group" key={group.coreId}><h4>{group.coreName}</h4><div className="character-summary-perk-list">{group.perks.map((perk) => <div className="character-summary-perk" key={perk.id}>{perk.icon && <span className="character-summary-perk-icon">{perk.icon}</span>}<span>{perk.name}</span></div>)}</div></div>)}
@@ -190,8 +190,7 @@ export default function CharacterSummary({ onPublishableChange }: CharacterSumma
         {equippedItems.map((item) => <article className="character-summary-equipment-card" key={item.inventoryRowId}>
           {item.icon && <span className="character-summary-equipment-icon">{item.icon}</span>}
           <div><strong>{item.name}</strong>{item.description && <p><RichText text={item.description} /></p>}
-            {(item.passive_effects_data ?? []).length > 0 && <ul className="character-summary-equipment-effects">{item.passive_effects_data?.map((effect) => <li key={effect.id}><strong>{effect.title}</strong>: <RichText text={effect.description} /></li>)}</ul>}
-            {(item.stat_modifiers_data ?? []).length > 0 && <div className="character-summary-equipment-effects">{item.stat_modifiers_data?.map((modifier) => <span key={modifier.id}>{modifier.stat.toUpperCase()} {modifier.value > 0 ? "+" : ""}{modifier.value} </span>)}</div>}
+            {(item.passive_effects_data ?? []).length > 0 && <ul className="character-summary-equipment-effects">{item.passive_effects_data?.map((effect) => <li key={effect.id}><strong>{effect.title}</strong> <RichText text={effect.description} /></li>)}</ul>}
           </div>
         </article>)}
       </div>
@@ -207,7 +206,7 @@ export default function CharacterSummary({ onPublishableChange }: CharacterSumma
 
     <ContentDetailModal item={selectedSkill} DetailView={SummarySkillDetail} onClose={() => setSelectedSkill(null)} />
     <section className="character-summary-publishable">
-      <label className="character-summary-publishable-control"><input type="checkbox" checked={data.character.status === "active"} onChange={(event) => { void onPublishableChange(event.target.checked) }} /><span><strong>Publishable</strong><small>Allow this character to be public in the database. The character catalog will be added separately.</small></span></label>
+      <label className="character-summary-publishable-control"><input type="checkbox" checked={data.character.status === "active"} onChange={(event) => { void onPublishableChange(event.target.checked) }} /><span><strong>Public</strong></span></label>
     </section>
   </div>
 }

@@ -109,7 +109,6 @@ export default function CharacterStatsEditor() {
           </div>
         </div>
       </section>
-      <p className="character-stats-save-note">Changes are saved to this character automatically.</p>
     </div>
   )
 }

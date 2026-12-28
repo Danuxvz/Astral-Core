@@ -203,7 +203,7 @@
   border: 1px solid #405a79;
   border-top: 0;
 }
-.character-section-heading { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1.25rem; }
+.character-section-heading { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-top: 0.85rem; }
 .character-section-heading h2 { margin: 0.2rem 0 0; color: var(--cm-text); font-size: 1.35rem; }
 .character-secondary-action { padding: 0.45rem 0.75rem; font-size: 0.8rem; }
 .character-summary-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.55rem; }
@@ -373,7 +373,9 @@
   align-items: center;
   justify-content: space-between;
   margin-bottom: 0.8rem;
+  margin-top: 0.8rem;
   padding-bottom: 0.55rem;
+  margin-bottom: 0.55rem;
   border-bottom: 1px solid #405873;
 }
 .character-summary-block-heading h3 {
@@ -465,8 +467,8 @@
   font-size: 1.05rem;
   font-variant-numeric: tabular-nums;
 }
-.character-summary-perk-groups { display: flex; flex-direction: column; gap: 0.65rem; }
-.character-summary-perk-group { padding: 0.65rem; border: 1px solid #405873; background: #162338; }
+.character-summary-perk-groups { display: flex; flex-direction: column; gap: 0.65rem; margin-bottom: 0.5rem; }
+.character-summary-perk-group { padding: 0.05rem; }
 .character-summary-perk-group h4 { margin: 0 0 0.5rem; color: #c7d9f0; font-size: 0.82rem; }
 .character-summary-perk-list { display: flex; flex-wrap: wrap; gap: 0.35rem; }
 .character-summary-perk {

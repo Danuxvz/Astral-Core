@@ -19,7 +19,6 @@ export default function CharacterSectionContent({ section, onPublishableChange }
 
   if (section === "summary") content = (
     <section className="character-section-content">
-      <div className="character-section-heading"><div><span className="character-section-eyebrow">{""}</span><h2>Summary</h2></div></div>
       <CharacterSummary onPublishableChange={onPublishableChange} />
     </section>
   )
@@ -33,7 +32,7 @@ export default function CharacterSectionContent({ section, onPublishableChange }
   else if (section === "stats") content = (
     <section className="character-section-content">
       <div className="character-section-heading character-stats-page-heading">
-        <div><span className="character-section-eyebrow">{""}</span><h2>Stats</h2></div>
+        <div><span className="character-section-eyebrow">{""}</span><h3>Stat modifiers</h3></div>
         {characterData && <div className="character-stats-currency-boxes" aria-label="Character currencies">
           {(["cg", "sp"] as const).map((currency) => <label className={`character-stats-currency-box is-${currency}`} key={currency}>
             <span>{currency.toUpperCase()}</span>
