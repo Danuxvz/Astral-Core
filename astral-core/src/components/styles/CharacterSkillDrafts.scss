@@ -1,0 +1,10 @@
+/* Auto-saved Character Manager skills are drafts, visually separate from active skills. */
+.character-skills-draft-group { margin-bottom: .2rem; }
+.character-skill-card-wrap.is-draft {
+  border-style: dashed;
+  border-color: #9a835c;
+  background: rgba(56, 43, 25, .28);
+}
+.character-skill-card-wrap.is-draft .character-skill-card-origin { color: #d7bd8b; }
+.character-skill-card-wrap.is-draft .character-skill-card-actions { border-top-style: dashed; }
+.character-skill-card-wrap.is-draft .character-skill-edit-button { min-width: 120px; }

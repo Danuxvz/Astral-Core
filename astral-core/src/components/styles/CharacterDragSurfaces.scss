@@ -1,0 +1,82 @@
+/*
+ * Drag is attached to a transparent layer behind the card contents.
+ * Text and controls remain above it, so users can select text and interact
+ * normally; the exposed card background/padding remains the drag surface.
+ */
+.character-skill-card-wrap {
+  position: relative;
+  isolation: isolate;
+}
+
+.character-skill-card-drag-surface {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  border-radius: inherit;
+  cursor: grab;
+  user-select: none;
+}
+
+.character-skill-card-drag-surface:active {
+  cursor: grabbing;
+}
+
+.character-skill-card-content,
+.character-skill-card-actions,
+.character-skill-card-origin {
+  position: relative;
+  z-index: 1;
+}
+
+.character-skill-card-content,
+.character-skill-card-content * {
+  user-select: text;
+}
+
+.character-inventory-item-card {
+  isolation: isolate;
+}
+
+.character-inventory-card-drag-surface {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  cursor: grab;
+  user-select: none;
+}
+
+.character-inventory-card-drag-surface:active {
+  cursor: grabbing;
+}
+
+/*
+ * The interactive wrapper itself lets pointer events pass through to the
+ * drag layer. Its actual child elements remain targetable/selectable.
+ */
+.character-inventory-item-interactive {
+  position: relative;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.character-inventory-item-interactive * {
+  pointer-events: auto;
+  user-select: text;
+}
+
+.character-inventory-item-interactive button,
+.character-inventory-item-interactive input,
+.character-inventory-item-interactive textarea,
+.character-inventory-item-interactive select,
+.character-inventory-item-interactive a,
+.character-inventory-item-interactive [role="button"],
+.character-inventory-item-interactive [contenteditable="true"] {
+  pointer-events: auto;
+}
+
+.character-inventory-empty-slot.is-drag-over {
+  border-color: #9bc5f2;
+  background: rgba(65, 111, 158, 0.42);
+  color: #f0f7ff;
+  box-shadow: inset 0 0 0 1px rgba(155, 197, 242, 0.32), 0 0 0 2px rgba(115, 168, 222, 0.16);
+}

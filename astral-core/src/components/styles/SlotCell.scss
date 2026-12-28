@@ -102,3 +102,35 @@
   flex-wrap: wrap;
   gap: 0.25rem;
 }
+
+/* The empty cell background is the drag surface; the icon and remove control
+   sit above it and keep their normal pointer/click behavior. */
+.slot-cell--filled {
+  isolation: isolate;
+}
+
+.slot-cell-drag-surface {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  border-radius: inherit;
+  cursor: grab;
+  user-select: none;
+}
+
+.slot-cell-drag-surface:active {
+  cursor: grabbing;
+}
+
+.slot-cell-module-content {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: auto;
+}
+
+.slot-cell-remove {
+  z-index: 2;
+}

@@ -1,0 +1,8 @@
+/* Item-associated module slots are generic properties, never constellation-colored. */
+.item-editor-component-slots .slot-range-group,
+.item-editor .slot-range-group.is-colorless {
+  border-color: #526274 !important;
+  background: rgba(83, 101, 122, 0.07) !important;
+  box-shadow: none !important;
+}
+.item-editor-component-slots .catalog-module-icon { color: #fff; }

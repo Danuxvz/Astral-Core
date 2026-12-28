@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react"
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react"
 import { createPortal } from "react-dom"
 import type { Module, SkillWithModules, SkillRestrictionDef, StatKey } from "../../../types/Types"
 import { BASE_SLOT_COUNT, MAX_SKILL_RESTRICTIONS, MASOQUISTA_MAX_SKILL_RESTRICTIONS } from "../../../types/core/Skill"
@@ -24,9 +24,7 @@ export interface CharacterSkillSavePayload {
   moduleIds: (string | null)[]
   restrictionIds: string[]
   slots: number
-  /** Cost stored on the shared Skill definition, before character-specific multipliers. */
   baseSPCost: number
-  /** Actual SP charged to this character. */
   spCost: number
   epCost: number
   publish: boolean
@@ -34,16 +32,17 @@ export interface CharacterSkillSavePayload {
 
 interface CharacterSkillEditorModalProps {
   initialData?: SkillWithModules | null
+  draftPayload?: CharacterSkillSavePayload | null
   isEditing: boolean
   ownerId: string
   previousSPCost: number
   ownedModules: Module[]
   allModules: Module[]
   ownedRestrictions: SkillRestrictionDef[]
-  /** Masoquista raises this character's restriction limit from one to two. */
   maxRestrictions?: number
   availableSP: number
   onSave: (payload: CharacterSkillSavePayload) => Promise<void>
+  onAutoDraftSave?: (payload: CharacterSkillSavePayload) => void | Promise<void>
   onDelete?: () => Promise<void>
   onClose: () => void
 }
@@ -54,6 +53,7 @@ function normalizePerkName(value: string): string {
 
 export default function CharacterSkillEditorModal({
   initialData,
+  draftPayload,
   isEditing,
   ownerId,
   previousSPCost,
@@ -63,6 +63,7 @@ export default function CharacterSkillEditorModal({
   maxRestrictions = MAX_SKILL_RESTRICTIONS,
   availableSP,
   onSave,
+  onAutoDraftSave,
   onDelete,
   onClose,
 }: CharacterSkillEditorModalProps) {
@@ -77,16 +78,15 @@ export default function CharacterSkillEditorModal({
   }, [ownedCharacterPerks, perkDefinitions])
   const restrictionLimit = Math.max(maxRestrictions, hasMasoquista ? MASOQUISTA_MAX_SKILL_RESTRICTIONS : MAX_SKILL_RESTRICTIONS)
 
-  const initialModuleIds = initialData
-    ? initialData.modules.map((slot) => slot?.module_id ?? null)
-    : Array(BASE_SLOT_COUNT).fill(null)
-  const [name, setName] = useState(initialData?.name ?? "")
-  const [description, setDescription] = useState(initialData?.description ?? "")
-  const [statA, setStatA] = useState<StatKey>(initialData?.stat_a ?? "mig")
-  const [statB, setStatB] = useState<StatKey>(initialData?.stat_b ?? "dex")
-  const [moduleIds, setModuleIds] = useState<(string | null)[]>(initialModuleIds)
-  const [restrictionIds, setRestrictionIds] = useState<string[]>(initialData?.restriction_ids ?? [])
-  const [publish, setPublish] = useState(Boolean(isEditing && initialData?.created_by === ownerId && initialData?.status === "active"))
+  const [skillId] = useState(draftPayload?.skillId ?? (isEditing && initialData?.created_by === ownerId ? initialData.id : crypto.randomUUID()))
+  const seededModuleIds = draftPayload?.moduleIds ?? (initialData ? initialData.modules.map((slot) => slot?.module_id ?? null) : Array(BASE_SLOT_COUNT).fill(null))
+  const [name, setName] = useState(draftPayload?.name ?? initialData?.name ?? "")
+  const [description, setDescription] = useState(draftPayload?.description ?? initialData?.description ?? "")
+  const [statA, setStatA] = useState<StatKey>(draftPayload?.statA ?? initialData?.stat_a ?? "mig")
+  const [statB, setStatB] = useState<StatKey>(draftPayload?.statB ?? initialData?.stat_b ?? "dex")
+  const [moduleIds, setModuleIds] = useState<(string | null)[]>(seededModuleIds)
+  const [restrictionIds, setRestrictionIds] = useState<string[]>(draftPayload?.restrictionIds ?? initialData?.restriction_ids ?? [])
+  const [publish, setPublish] = useState(draftPayload?.publish ?? Boolean(isEditing && initialData?.created_by === ownerId && initialData?.status === "active"))
   const [pickerIndex, setPickerIndex] = useState<number | null>(null)
   const [detailed, setDetailed] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -100,13 +100,8 @@ export default function CharacterSkillEditorModal({
   const effectiveStatA = statRequirements[0] ?? statA
   const effectiveStatB = statRequirements[1] ?? statB
   const configuredTotalSlots = BASE_SLOT_COUNT + restrictionIds.reduce((sum, id) => sum + (restrictionById[id]?.slots_bonus ?? 0), 0)
-  // Preserve slots from a template/legacy skill while it still contains a
-  // restriction that the character no longer owns. Removing that unavailable
-  // restriction then lets the normal slot count contract safely.
   const hasUnavailableRestriction = restrictionIds.some((id) => !restrictionById[id])
-  const totalSlots = initialData && hasUnavailableRestriction
-    ? Math.max(configuredTotalSlots, initialData.slots)
-    : configuredTotalSlots
+  const totalSlots = initialData && hasUnavailableRestriction ? Math.max(configuredTotalSlots, initialData.slots) : configuredTotalSlots
 
   useEffect(() => {
     setModuleIds((current) => current.length === totalSlots
@@ -116,16 +111,7 @@ export default function CharacterSkillEditorModal({
         : current.slice(0, totalSlots))
   }, [totalSlots])
 
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !saving && !deleting && pickerIndex === null) onClose()
-    }
-    window.addEventListener("keydown", onKey)
-    return () => window.removeEventListener("keydown", onKey)
-  }, [onClose, saving, deleting, pickerIndex])
-
   const baseSPCost = modules.reduce((sum, module) => sum + (module?.tier ?? 0), 0)
-  // Ineficiente affects only skills that explicitly select that restriction.
   const totalSP = baseSPCost * getSkillSPMultiplier(restrictionIds, ownedRestrictions)
   const restrictionEP = restrictionIds.reduce((sum, id) => sum + (restrictionById[id]?.ep_cost ?? 0), 0)
   const totalEP = Math.round((restrictionEP + getSkillModuleEpCost(modules)) * 100) / 100
@@ -144,6 +130,52 @@ export default function CharacterSkillEditorModal({
   const canAddRestriction = restrictionIds.length < restrictionLimit && availableRestrictions.length > 0
   const ownedModuleIds = ownedModules.map((module) => module.id)
 
+  const makePayload = (): CharacterSkillSavePayload => ({
+    skillId,
+    name: name.trim(),
+    description,
+    statA: effectiveStatA,
+    statB: effectiveStatB,
+    moduleIds: [...moduleIds],
+    restrictionIds: [...restrictionIds],
+    slots: totalSlots,
+    baseSPCost,
+    spCost: totalSP,
+    epCost: totalEP,
+    publish,
+  })
+
+  const snapshot = useMemo(() => JSON.stringify({
+    name, description, statA, statB, moduleIds, restrictionIds, publish,
+  }), [name, description, statA, statB, moduleIds, restrictionIds, publish])
+  const lastPersistedRef = useRef(snapshot)
+  const latestSnapshotRef = useRef(snapshot)
+  const latestPayloadRef = useRef(makePayload())
+  const saveCompletedRef = useRef(false)
+  useEffect(() => {
+    latestSnapshotRef.current = snapshot
+    latestPayloadRef.current = makePayload()
+  }, [snapshot])
+
+  // Closing the modal without pressing Save commits the current form into the
+  // local Drafts collection. It never charges SP or changes the active skill.
+  useEffect(() => () => {
+    if (saveCompletedRef.current || latestSnapshotRef.current === lastPersistedRef.current) return
+    const payload = latestPayloadRef.current
+    // Any changed field is worth preserving, including a stat/restriction choice
+    // made before the user has entered a name or selected a module.
+    void Promise.resolve(onAutoDraftSave?.(payload)).catch((draftError) => console.error("Could not save character skill draft", draftError))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !saving && !deleting && pickerIndex === null) onClose()
+    }
+    window.addEventListener("keydown", onKey)
+    return () => window.removeEventListener("keydown", onKey)
+  }, [onClose, saving, deleting, pickerIndex])
+
   const setModuleAt = (index: number, module: Module) => {
     const candidate = modules.map((current, currentIndex) => currentIndex === index ? module : current)
     if (getSkillStatRequirements(candidate).length > 2) {
@@ -158,28 +190,23 @@ export default function CharacterSkillEditorModal({
     })
   }
 
-  const removeModule = (index: number) => {
-    setModuleIds((current) => {
-      const next = [...current]
-      next[index] = null
-      return next
-    })
-  }
+  const removeModule = (index: number) => setModuleIds((current) => {
+    const next = [...current]
+    next[index] = null
+    return next
+  })
 
-  const moveModule = (from: number, to: number) => {
-    setModuleIds((current) => {
-      const next = [...current]
-      const [moved] = next.splice(from, 1)
-      next.splice(to, 0, moved)
-      return next
-    })
-  }
+  const moveModule = (from: number, to: number) => setModuleIds((current) => {
+    const next = [...current]
+    const [moved] = next.splice(from, 1)
+    next.splice(to, 0, moved)
+    return next
+  })
 
   const addRestriction = (id: string) => {
     if (!id || restrictionIds.includes(id) || restrictionIds.length >= restrictionLimit) return
     setRestrictionIds((current) => [...current, id])
   }
-
   const removeRestriction = (id: string) => setRestrictionIds((current) => current.filter((entry) => entry !== id))
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
@@ -194,39 +221,26 @@ export default function CharacterSkillEditorModal({
 
     setSaving(true)
     setError(null)
+    saveCompletedRef.current = true
     try {
-      await onSave({
-        skillId: isEditing && initialData?.created_by === ownerId ? initialData.id : crypto.randomUUID(),
-        name: name.trim(),
-        description,
-        statA: effectiveStatA,
-        statB: effectiveStatB,
-        moduleIds,
-        restrictionIds,
-        slots: totalSlots,
-        baseSPCost,
-        spCost: totalSP,
-        epCost: totalEP,
-        publish,
-      })
+      await onSave(makePayload())
+      lastPersistedRef.current = latestSnapshotRef.current
     } catch (saveError) {
+      saveCompletedRef.current = false
       setError(saveError instanceof Error ? saveError.message : "The skill could not be saved.")
-    } finally {
-      setSaving(false)
-    }
+    } finally { setSaving(false) }
   }
 
   const handleDelete = async () => {
     if (!onDelete || deleting || saving) return
     setDeleting(true)
     setError(null)
-    try {
-      await onDelete()
-    } catch (deleteError) {
+    saveCompletedRef.current = true
+    try { await onDelete() }
+    catch (deleteError) {
+      saveCompletedRef.current = false
       setError(deleteError instanceof Error ? deleteError.message : "The skill could not be removed.")
-    } finally {
-      setDeleting(false)
-    }
+    } finally { setDeleting(false) }
   }
 
   const dialog = (
@@ -235,10 +249,7 @@ export default function CharacterSkillEditorModal({
     }}>
       <section className="character-skill-editor-modal" role="dialog" aria-modal="true" aria-labelledby="character-skill-editor-title">
         <header className="character-skill-editor-header">
-          <div>
-            <span className="character-section-eyebrow">Character skills</span>
-            <h2 id="character-skill-editor-title">{isEditing ? "Edit skill" : "Create skill"}</h2>
-          </div>
+          <div><span className="character-section-eyebrow">Character skills</span><h2 id="character-skill-editor-title">{isEditing ? "Edit skill" : "Create skill"}</h2></div>
           <button type="button" className="character-skill-modal-close" onClick={onClose} disabled={saving || deleting} aria-label="Close">×</button>
         </header>
 
@@ -249,64 +260,36 @@ export default function CharacterSkillEditorModal({
               <input type="text" className="skill-editor-name" placeholder="Skill name" value={name} onChange={(event) => setName(event.target.value)} maxLength={100} />
               <span className="skill-editor-cost-pill">{totalSP} SP</span>
             </header>
-
             {error && <div className="skill-editor-error" role="alert">{error}</div>}
 
             <div className="skill-editor-meta-row">
               <div className="skill-editor-stats">
-                <select value={effectiveStatA} onChange={(event) => setStatA(event.target.value as StatKey)} className="skill-editor-stat-select" disabled={statRequirements.length >= 1} aria-label="First skill stat">
-                  {PRIMARY_STATS.map((stat) => <option key={stat} value={stat}>{STAT_LABELS[stat]}</option>)}
-                </select>
+                <select value={effectiveStatA} onChange={(event) => setStatA(event.target.value as StatKey)} className="skill-editor-stat-select" disabled={statRequirements.length >= 1} aria-label="First skill stat">{PRIMARY_STATS.map((stat) => <option key={stat} value={stat}>{STAT_LABELS[stat]}</option>)}</select>
                 <span className="skill-editor-plus">+</span>
-                <select value={effectiveStatB} onChange={(event) => setStatB(event.target.value as StatKey)} className="skill-editor-stat-select" disabled={statRequirements.length >= 2} aria-label="Second skill stat">
-                  {PRIMARY_STATS.map((stat) => <option key={stat} value={stat}>{STAT_LABELS[stat]}</option>)}
-                </select>
+                <select value={effectiveStatB} onChange={(event) => setStatB(event.target.value as StatKey)} className="skill-editor-stat-select" disabled={statRequirements.length >= 2} aria-label="Second skill stat">{PRIMARY_STATS.map((stat) => <option key={stat} value={stat}>{STAT_LABELS[stat]}</option>)}</select>
               </div>
-
               {totalEP !== 0 && <div className="skill-editor-ep-chip"><BatteryIcon fill={1} size={14} /><span>{totalEP} EP</span></div>}
-
               <div className="skill-editor-restrictions">
                 {restrictionIds.map((id) => {
                   const restriction = restrictionById[id]
-                  return (
-                    <span className={`skill-editor-restriction${restriction ? "" : " is-unavailable-restriction"}`} key={id}>
-                      {restriction?.name ?? "Restriction no longer in Self Core"}
-                      <button type="button" className="skill-editor-restriction-remove" onClick={() => removeRestriction(id)} aria-label={`Remove ${restriction?.name ?? "unavailable restriction"}`}>×</button>
-                    </span>
-                  )
+                  return <span className={`skill-editor-restriction${restriction ? "" : " is-unavailable-restriction"}`} key={id}>{restriction?.name ?? "Restriction no longer in Self Core"}<button type="button" className="skill-editor-restriction-remove" onClick={() => removeRestriction(id)} aria-label={`Remove ${restriction?.name ?? "unavailable restriction"}`}>×</button></span>
                 })}
-                {canAddRestriction && (
-                  <select className="skill-editor-stat-select skill-editor-restriction-add" value="" onChange={(event) => addRestriction(event.target.value)}>
-                    <option value="">+ Restriction</option>
-                    {availableRestrictions.map((restriction) => <option key={restriction.id} value={restriction.id}>{restriction.name}</option>)}
-                  </select>
-                )}
+                {canAddRestriction && <select className="skill-editor-stat-select skill-editor-restriction-add" value="" onChange={(event) => addRestriction(event.target.value)}><option value="">+ Restriction</option>{availableRestrictions.map((restriction) => <option key={restriction.id} value={restriction.id}>{restriction.name}</option>)}</select>}
               </div>
             </div>
 
             <section className="skill-editor-slots-section">
-              <div className="skill-editor-slots-header">
-                <span className="skill-editor-row-label">Modules</span>
-                <button type="button" className="skill-editor-view-toggle" onClick={() => setDetailed((value) => !value)}>{detailed ? "Compact view" : "Detailed view"}</button>
-              </div>
-              {detailed ? <SlotListView slots={gridSlots} /> : (
-                <SlotGrid slots={gridSlots} mode="edit" colorlessIcons={false} onSlotClick={(index) => setPickerIndex(index)} onSlotRemove={removeModule} onSlotDrop={moveModule} />
-              )}
+              <div className="skill-editor-slots-header"><span className="skill-editor-row-label">Modules</span><button type="button" className="skill-editor-view-toggle" onClick={() => setDetailed((value) => !value)}>{detailed ? "Compact view" : "Detailed view"}</button></div>
+              {detailed ? <SlotListView slots={gridSlots} /> : <SlotGrid slots={gridSlots} mode="edit" colorlessIcons={false} onSlotClick={(index) => setPickerIndex(index)} onSlotRemove={removeModule} onSlotDrop={moveModule} />}
             </section>
 
-            <section className="skill-editor-desc-section">
-              <span className="skill-editor-row-label">Description</span>
-              <textarea className="skill-editor-textarea" value={description} onChange={(event) => setDescription(event.target.value)} placeholder="Describe the skill…" rows={4} />
-            </section>
+            <section className="skill-editor-desc-section"><span className="skill-editor-row-label">Description</span><textarea className="skill-editor-textarea" value={description} onChange={(event) => setDescription(event.target.value)} placeholder="Describe the skill…" rows={4} /></section>
           </div>
 
           <footer className="character-skill-editor-footer">
-            <label className="character-skill-publish-control">
-              <input type="checkbox" checked={publish} onChange={(event) => setPublish(event.target.checked)} />
-              <span><strong>Publish this skill</strong><small>Published skills become visible in the public Compendium.</small></span>
-            </label>
+            <label className="character-skill-publish-control"><input type="checkbox" checked={publish} onChange={(event) => setPublish(event.target.checked)} /><span><strong>Publish this skill</strong><small>Published skills become visible in the public Compendium.</small></span></label>
             <div className="character-skill-editor-actions">
-              {onDelete && <button type="button" className="character-skill-delete-button" onClick={() => { void handleDelete() }} disabled={saving || deleting}>{deleting ? "Removing…" : "Remove skill"}</button>}
+              {onDelete && <button type="button" className="character-skill-delete-button" onClick={() => void handleDelete()} disabled={saving || deleting}>{deleting ? "Removing…" : "Remove skill"}</button>}
               <button type="button" className="character-skill-cancel-button" onClick={onClose} disabled={saving || deleting}>Cancel</button>
               <button type="submit" className="skill-editor-save" disabled={saving || deleting || spAfterSave < 0}>{saving ? "Saving…" : `Save · ${totalSP} SP`}</button>
             </div>
@@ -314,21 +297,16 @@ export default function CharacterSkillEditorModal({
         </form>
       </section>
 
-      {pickerIndex !== null && (
-        <ModulePickerModal
-          availableModules={ownedModules}
-          additionalModules={allModules}
-          ownedModuleIds={ownedModuleIds}
-          showUnownedToggle
-          onPick={(module) => {
-            setModuleAt(pickerIndex, module)
-            setPickerIndex(null)
-          }}
-          onClose={() => setPickerIndex(null)}
-          selectedIds={moduleIds.filter((id): id is string => Boolean(id))}
-          sortMode="type"
-        />
-      )}
+      {pickerIndex !== null && <ModulePickerModal
+        availableModules={ownedModules}
+        additionalModules={allModules}
+        ownedModuleIds={ownedModuleIds}
+        showUnownedToggle
+        onPick={(module) => { setModuleAt(pickerIndex, module); setPickerIndex(null) }}
+        onClose={() => setPickerIndex(null)}
+        selectedIds={moduleIds.filter((id): id is string => Boolean(id))}
+        sortMode="type"
+      />}
     </div>
   )
 

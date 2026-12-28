@@ -2,6 +2,7 @@ import type { ModuleCategory, RangeDefenseType } from "./Module"
 
 export interface ModuleDraftPayload {
   moduleId: string
+  moduleFamilyId?: string
   name: string
   icon: string
   iconTint: boolean

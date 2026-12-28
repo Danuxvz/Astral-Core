@@ -15,6 +15,8 @@ export interface SlotGridProps {
   className?: string
   /** Suppress constellation tint when modules are used as generic properties. */
   colorlessIcons?: boolean
+  /** Item-owned module groups have no constellation affiliation. */
+  colorlessRangeGroups?: boolean
 }
 
 interface SlotNode { index: number; slot: GridSlot; children: SlotNode[] }
@@ -51,9 +53,10 @@ function renderNode(
   depth: number,
   mode: "view" | "edit",
   colorlessIcons: boolean,
+  colorlessRangeGroups: boolean,
   onSlotClick?: (index: number) => void,
   onSlotRemove?: (index: number) => void,
-  onSlotDrop?: (from: number, to: number) => void
+  onSlotDrop?: (from: number, to: number) => void,
 ): React.ReactNode {
   const type = node.slot?.module?.module_type
   const isRange = type === "range"
@@ -68,24 +71,27 @@ function renderNode(
       onClick={onSlotClick ? () => onSlotClick(node.index) : undefined}
       onRemove={onSlotRemove ? () => onSlotRemove(node.index) : undefined}
       draggable={isEdit && !!node.slot?.module}
-      onDragStart={isEdit && node.slot?.module ? (e) => {
-        e.dataTransfer.setData("text/plain", String(node.index))
-        e.dataTransfer.effectAllowed = "move"
+      onDragStart={isEdit && node.slot?.module ? (event) => {
+        event.dataTransfer.setData("text/plain", String(node.index))
+        event.dataTransfer.effectAllowed = "move"
       } : undefined}
-      onDragOver={isEdit ? (e) => e.preventDefault() : undefined}
-      onDrop={isEdit && onSlotDrop ? (e) => {
-        e.preventDefault()
-        const from = Number(e.dataTransfer.getData("text/plain"))
-        if (!isNaN(from) && from !== node.index) onSlotDrop(from, node.index)
+      onDragOver={isEdit ? (event) => event.preventDefault() : undefined}
+      onDrop={isEdit && onSlotDrop ? (event) => {
+        event.preventDefault()
+        const from = Number(event.dataTransfer.getData("text/plain"))
+        if (!Number.isNaN(from) && from !== node.index) onSlotDrop(from, node.index)
       } : undefined}
     />
   )
   if (!isRange) return cell
   const style = RANGE_STYLES[(depth - 1) % RANGE_STYLES.length]
+  const rangeStyle = colorlessRangeGroups
+    ? { "--range-border": "#526274", "--range-bg": "rgba(83, 101, 122, 0.07)" }
+    : { "--range-border": style.border, "--range-bg": style.bg }
   return (
-    <div key={`range-${node.index}`} className="slot-range-group" style={{ "--range-border": style.border, "--range-bg": style.bg } as React.CSSProperties}>
+    <div key={`range-${node.index}`} className={`slot-range-group${colorlessRangeGroups ? " is-colorless" : ""}`} style={rangeStyle as React.CSSProperties}>
       {cell}
-      {node.children.map((child) => renderNode(child, depth + 1, mode, colorlessIcons, onSlotClick, onSlotRemove, onSlotDrop))}
+      {node.children.map((child) => renderNode(child, depth + 1, mode, colorlessIcons, colorlessRangeGroups, onSlotClick, onSlotRemove, onSlotDrop))}
     </div>
   )
 }
@@ -99,23 +105,23 @@ export default function SlotGrid({
   onSlotDrop,
   className = "",
   colorlessIcons,
+  colorlessRangeGroups = false,
 }: SlotGridProps) {
-  // Studio editors assemble skills/components from generic properties.
   const shouldUseColorlessIcons = colorlessIcons ?? mode === "edit"
   const tree = useMemo(() => buildTree(slots), [slots])
 
   if (flat) {
     return (
       <div className={`slot-grid slot-grid--flat ${className}`.trim()}>
-        {slots.map((slot, i) => (
+        {slots.map((slot, index) => (
           <SlotCell
-            key={i}
+            key={index}
             module={slot?.module ?? null}
-            index={i}
+            index={index}
             mode={mode}
             colorlessIcon={shouldUseColorlessIcons}
-            onClick={onSlotClick ? () => onSlotClick(i) : undefined}
-            onRemove={onSlotRemove ? () => onSlotRemove(i) : undefined}
+            onClick={onSlotClick ? () => onSlotClick(index) : undefined}
+            onRemove={onSlotRemove ? () => onSlotRemove(index) : undefined}
           />
         ))}
       </div>
@@ -124,7 +130,7 @@ export default function SlotGrid({
 
   return (
     <div className={`slot-grid ${className}`.trim()}>
-      {tree.map((node) => renderNode(node, 1, mode, shouldUseColorlessIcons, onSlotClick, onSlotRemove, onSlotDrop))}
+      {tree.map((node) => renderNode(node, 1, mode, shouldUseColorlessIcons, colorlessRangeGroups, onSlotClick, onSlotRemove, onSlotDrop))}
     </div>
   )
 }

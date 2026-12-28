@@ -23,6 +23,7 @@ import ModulePickerModal from "../../../ui/ModulePickerModal"
 import ItemSkillPickerModal from "./ItemSkillPickerModal"
 import SkillCompactDetailView from "../../Catalog/skills/SkillCompactDetailView"
 import "../../../styles/ItemEditor.scss"
+import "../../../styles/ItemModuleSlots.scss"
 
 interface ItemEditorProps {
   initialData?: Item
@@ -182,9 +183,7 @@ export default function ItemEditor({
   }, [])
 
   const addPassiveEffect = () => setPassiveEffects((current) => [...current, { id: crypto.randomUUID(), title: "", description: "" }])
-  const updatePassiveEffect = (id: string, patch: Partial<Pick<ItemPassiveEffect, "title" | "description">>) => {
-    setPassiveEffects((current) => current.map((effect) => effect.id === id ? { ...effect, ...patch } : effect))
-  }
+  const updatePassiveEffect = (id: string, patch: Partial<Pick<ItemPassiveEffect, "title" | "description">>) => setPassiveEffects((current) => current.map((effect) => effect.id === id ? { ...effect, ...patch } : effect))
   const removePassiveEffect = (id: string) => setPassiveEffects((current) => current.filter((effect) => effect.id !== id))
 
   const addStatModifier = () => {
@@ -192,9 +191,7 @@ export default function ItemEditor({
     if (!available) return
     setStatModifiers((current) => [...current, { id: crypto.randomUUID(), stat: available.value, value: 1 }])
   }
-  const updateStatModifier = (id: string, patch: Partial<Pick<ItemStatModifier, "stat" | "value">>) => {
-    setStatModifiers((current) => current.map((entry) => entry.id === id ? { ...entry, ...patch } : entry))
-  }
+  const updateStatModifier = (id: string, patch: Partial<Pick<ItemStatModifier, "stat" | "value">>) => setStatModifiers((current) => current.map((entry) => entry.id === id ? { ...entry, ...patch } : entry))
   const removeStatModifier = (id: string) => setStatModifiers((current) => current.filter((entry) => entry.id !== id))
 
   const addModuleAt = (index: number, module: Module) => {
@@ -257,18 +254,13 @@ export default function ItemEditor({
       {itemType === "equipment" && (
         <>
           <section className="item-editor-section">
-            <div className="item-editor-section-header">
-              <span className="item-editor-label">Passive effects</span>
-              <button type="button" className="item-editor-add-btn" onClick={addPassiveEffect}>+ Add passive effect</button>
-            </div>
+            <div className="item-editor-section-header"><span className="item-editor-label">Passive effects</span><button type="button" className="item-editor-add-btn" onClick={addPassiveEffect}>+ Add passive effect</button></div>
             {passiveEffects.length === 0 ? <div className="item-editor-empty">No passive effects added.</div> : (
               <div className="item-editor-passive-list">
                 {passiveEffects.map((effect) => (
                   <div className="item-editor-passive-row" key={effect.id}>
                     <input type="text" className="item-editor-passive-title" placeholder="Effect title" value={effect.title} onChange={(event) => updatePassiveEffect(effect.id, { title: event.target.value })} />
-                    <div className="item-editor-passive-description">
-                      <RichTextEditor value={effect.description} onChange={(value) => updatePassiveEffect(effect.id, { description: value })} placeholder="Describe this passive effect…" minHeight={56} />
-                    </div>
+                    <div className="item-editor-passive-description"><RichTextEditor value={effect.description} onChange={(value) => updatePassiveEffect(effect.id, { description: value })} placeholder="Describe this passive effect…" minHeight={56} /></div>
                     <button type="button" className="item-editor-remove-btn" onClick={() => removePassiveEffect(effect.id)} aria-label="Remove passive effect" title="Remove passive effect">×</button>
                   </div>
                 ))}
@@ -277,10 +269,7 @@ export default function ItemEditor({
           </section>
 
           <section className="item-editor-section">
-            <div className="item-editor-section-header">
-              <span className="item-editor-label">Stat bonuses</span>
-              <button type="button" className="item-editor-add-btn" onClick={addStatModifier} disabled={statModifiers.length >= ITEM_STAT_OPTIONS.length}>+ Add stat bonus</button>
-            </div>
+            <div className="item-editor-section-header"><span className="item-editor-label">Stat bonuses</span><button type="button" className="item-editor-add-btn" onClick={addStatModifier} disabled={statModifiers.length >= ITEM_STAT_OPTIONS.length}>+ Add stat bonus</button></div>
             {statModifiers.length === 0 ? <div className="item-editor-empty">No stat bonuses added.</div> : (
               <div className="item-editor-stat-modifier-list">
                 {statModifiers.map((modifier) => (
@@ -301,19 +290,14 @@ export default function ItemEditor({
 
       {(itemType === "equipment" || itemType === "consumable") && (
         <section className="item-editor-section">
-          <div className="item-editor-section-header">
-            <span className="item-editor-label">Active effects</span>
-            <button type="button" className="item-editor-add-btn" onClick={() => setShowSkillPicker(true)}>+ Add skills</button>
-          </div>
+          <div className="item-editor-section-header"><span className="item-editor-label">Active effects</span><button type="button" className="item-editor-add-btn" onClick={() => setShowSkillPicker(true)}>+ Add skills</button></div>
           {skillIds.length === 0 ? <div className="item-editor-empty">No active skills linked.</div> : (
             <div className="item-editor-linked-list">
               {skillIds.map((id) => {
                 const skill = skillsById[id]
                 return (
                   <div key={id} className="item-editor-linked-skill">
-                    <div className="item-editor-linked-skill-actions">
-                      <button type="button" className="item-editor-remove-btn" onClick={() => setSkillIds((current) => current.filter((skillId) => skillId !== id))} aria-label={`Remove ${skill?.name ?? "skill"}`} title={`Remove ${skill?.name ?? "skill"}`}>×</button>
-                    </div>
+                    <div className="item-editor-linked-skill-actions"><button type="button" className="item-editor-remove-btn" onClick={() => setSkillIds((current) => current.filter((skillId) => skillId !== id))} aria-label={`Remove ${skill?.name ?? "skill"}`} title={`Remove ${skill?.name ?? "skill"}`}>×</button></div>
                     {skill ? <SkillCompactDetailView item={skill} /> : <div className="item-editor-missing-skill"><strong>Unavailable skill</strong><span>This linked skill is no longer published or could not be loaded.</span></div>}
                   </div>
                 )
@@ -325,12 +309,9 @@ export default function ItemEditor({
 
       {itemType === "component" && (
         <section className="item-editor-section">
-          <div className="item-editor-section-header">
-            <span className="item-editor-label">Modules</span>
-            <button type="button" className="item-editor-add-btn" onClick={() => setModulePickerIndex(moduleIds.length)}>+ Add module</button>
-          </div>
+          <div className="item-editor-section-header"><span className="item-editor-label">Modules</span><button type="button" className="item-editor-add-btn" onClick={() => setModulePickerIndex(moduleIds.length)}>+ Add module</button></div>
           <div className="item-editor-component-slots">
-            <SlotGrid slots={gridSlots} mode="edit" flat colorlessIcons onSlotClick={(index) => setModulePickerIndex(index)} onSlotRemove={removeModuleAt} />
+            <SlotGrid slots={gridSlots} mode="edit" colorlessIcons colorlessRangeGroups onSlotClick={(index) => setModulePickerIndex(index)} onSlotRemove={removeModuleAt} />
           </div>
         </section>
       )}
@@ -347,11 +328,17 @@ export default function ItemEditor({
       </footer>
 
       {modulePickerIndex !== null && (
-        <ModulePickerModal selectedIds={moduleIds} onPick={(module) => addModuleAt(modulePickerIndex, module)} onClose={() => setModulePickerIndex(null)} sortMode="catalog" colorlessIcons />
+        <ModulePickerModal
+          selectedIds={moduleIds}
+          onPick={(module) => addModuleAt(modulePickerIndex, module)}
+          onClose={() => setModulePickerIndex(null)}
+          sortMode="catalog"
+          colorlessIcons
+          showCatalogSelector
+          defaultCatalogId={null}
+        />
       )}
-      {showSkillPicker && (
-        <ItemSkillPickerModal selectedIds={skillIds} userId={userId} onChange={setSkillIds} onSkillCreated={(skill) => setSkillsById((current) => ({ ...current, [skill.id]: skill }))} onClose={() => setShowSkillPicker(false)} />
-      )}
+      {showSkillPicker && <ItemSkillPickerModal selectedIds={skillIds} userId={userId} onChange={setSkillIds} onSkillCreated={(skill) => setSkillsById((current) => ({ ...current, [skill.id]: skill }))} onClose={() => setShowSkillPicker(false)} />}
       {confirmDelete && (
         <div className="item-editor-confirm-backdrop">
           <div className="item-editor-confirm">

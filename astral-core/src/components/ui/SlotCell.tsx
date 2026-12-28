@@ -70,12 +70,20 @@ export default function SlotCell({
     <div
       className={"slot-cell slot-cell--filled" + (isEdit ? " slot-cell--editable" : "")}
       onClick={isEdit ? onClick : undefined}
-      draggable={isEdit && draggable}
-      onDragStart={onDragStart}
       onDragOver={onDragOver}
       onDrop={onDrop}
     >
-      <CatalogModuleIcon module={module} alt={module.name} size={24} colorless={colorlessIcon} />
+      {isEdit && draggable && (
+        <span
+          className="slot-cell-drag-surface"
+          draggable
+          onDragStart={onDragStart}
+          aria-hidden="true"
+        />
+      )}
+      <span className="slot-cell-module-content">
+        <CatalogModuleIcon module={module} alt={module.name} size={24} colorless={colorlessIcon} />
+      </span>
       {isEdit && onRemove && (
         <button type="button" className="slot-cell-remove" onClick={(event) => { event.stopPropagation(); onRemove() }} aria-label={`Quitar ${module.name}`}>
           ×

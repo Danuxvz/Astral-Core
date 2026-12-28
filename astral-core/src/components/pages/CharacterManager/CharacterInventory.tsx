@@ -13,6 +13,7 @@ import Tag from "../../ui/Tag"
 import SkillCompactDetailView from "../Catalog/skills/SkillCompactDetailView"
 import CharacterValueStrip from "./CharacterValueStrip"
 import "../../styles/CharacterInventory.scss"
+import "../../styles/CharacterDragSurfaces.scss"
 import "../../styles/PersistedDisclosure.scss"
 
 const TYPE_LABELS: Record<ItemType, string> = { equipment: "Equipment", consumable: "Consumable", component: "Component" }
@@ -119,8 +120,8 @@ function InventoryItemCard({
             {equipped ? <button type="button" className="character-inventory-action is-remove" onClick={onUnequip}>Unequip</button>
               : <button type="button" className="character-inventory-action" onClick={onEquip} disabled={!canEquip}>Equip</button>}
             {item.item_type === "equipment" && <>
-              <button type="button" className="character-inventory-icon-action" onClick={() => setEditing((current) => !current)} aria-label={`Edit ${item.name}`} title="Customize this equipment">✎</button>
-              <button type="button" className="character-inventory-icon-action is-remove" onClick={onRemove} aria-label={`Remove ${item.name} from inventory`} title="Remove from inventory">×</button>
+              <button type="button" className="character-inventory-icon-action" onClick={() => setEditing((current) => !current)} aria-label={`${editing ? "Close editor for" : "Edit"} ${item.name}`} title="Customize this equipment">✎</button>
+              {editing && <button type="button" className="character-inventory-icon-action is-remove" onClick={onRemove} aria-label={`Remove ${item.name} from inventory`} title="Remove from inventory">×</button>}
             </>}
             <button type="button" className="character-inventory-disclosure-toggle" onClick={onToggleExpanded} aria-expanded={expanded} aria-label={`${expanded ? "Collapse" : "Expand"} ${item.name} details`} title={expanded ? "Collapse details" : "Expand details"}>
               <span className={`persisted-disclosure-indicator is-chevron${expanded ? " is-open" : ""}`} aria-hidden="true">⌄</span>
@@ -155,8 +156,39 @@ function InventoryItemCard({
   )
 }
 
-function EmptyEquipmentSlot({ index, onClick }: { index: number; onClick: () => void }) {
-  return <button type="button" className="character-inventory-empty-slot" onClick={onClick} aria-label={`Choose an inventory item for equipment slot ${index + 1}`} title="Choose an item from inventory"><span aria-hidden="true">+</span></button>
+function EmptyEquipmentSlot({
+  index,
+  onClick,
+  onDragOver,
+  onDrop,
+}: {
+  index: number
+  onClick: () => void
+  onDragOver: (event: ReactDragEvent<HTMLButtonElement>) => void
+  onDrop: (event: ReactDragEvent<HTMLButtonElement>) => void
+}) {
+  const [isDragOver, setIsDragOver] = useState(false)
+
+  return (
+    <button
+      type="button"
+      className={`character-inventory-empty-slot${isDragOver ? " is-drag-over" : ""}`}
+      onClick={onClick}
+      onDragOver={(event) => {
+        onDragOver(event)
+        setIsDragOver(event.defaultPrevented)
+      }}
+      onDragLeave={() => setIsDragOver(false)}
+      onDrop={(event) => {
+        setIsDragOver(false)
+        onDrop(event)
+      }}
+      aria-label={`Choose an inventory item for equipment slot ${index + 1}`}
+      title="Drop an inventory item here to equip it, or click to choose"
+    >
+      <span aria-hidden="true">+</span>
+    </button>
+  )
 }
 
 export default function CharacterInventory() {
@@ -336,6 +368,7 @@ export default function CharacterInventory() {
   }
 
   const handleItemDragStart = (event: ReactDragEvent<HTMLElement>, row: CharacterItem) => {
+    event.dataTransfer.setData("application/x-astral-inventory-item", row.id)
     event.dataTransfer.setData("text/plain", row.id)
     event.dataTransfer.effectAllowed = "move"
     const card = event.currentTarget.closest<HTMLElement>(".character-inventory-item-card")
@@ -343,14 +376,39 @@ export default function CharacterInventory() {
     setDraggingItemId(row.id)
   }
   const handleItemDragOver = (event: ReactDragEvent<HTMLElement>, row: CharacterItem) => {
+    if (!event.dataTransfer.types.includes("application/x-astral-inventory-item")) return
     if (!draggingItemId || draggingItemId === row.id) return
-    event.preventDefault(); event.dataTransfer.dropEffect = "move"
+    event.preventDefault()
+    event.dataTransfer.dropEffect = "move"
   }
+
   const handleItemDrop = (event: ReactDragEvent<HTMLElement>, row: CharacterItem, type: ItemType) => {
     event.preventDefault()
-    const sourceId = event.dataTransfer.getData("text/plain")
+    const sourceId = event.dataTransfer.getData("application/x-astral-inventory-item")
     if (sourceId) void moveItem(sourceId, row.id, type)
     setDraggingItemId(null)
+  }
+
+  const handleEquipmentSlotDragOver = (event: ReactDragEvent<HTMLButtonElement>) => {
+    if (!event.dataTransfer.types.includes("application/x-astral-inventory-item")) return
+    event.preventDefault()
+    event.dataTransfer.dropEffect = "move"
+  }
+
+  const handleEquipmentSlotDrop = (event: ReactDragEvent<HTMLButtonElement>) => {
+    event.preventDefault()
+    event.stopPropagation()
+    const sourceId = event.dataTransfer.getData("application/x-astral-inventory-item")
+    setDraggingItemId(null)
+    if (!sourceId) return
+
+    const currentData = useCharacterStore.getState().data
+    const sourceRow = currentData?.items.find((row) => row.id === sourceId)
+    if (!sourceRow || sourceRow.equipped || Number(sourceRow.quantity) <= 0) return
+
+    const sourceItem = itemById.get(sourceRow.item_id)
+    if (!sourceItem) return
+    void handleEquip(sourceRow, sourceItem)
   }
 
   const openCatalogPicker = (type: ItemType) => {
@@ -399,7 +457,15 @@ export default function CharacterInventory() {
         {equipmentSlots > 0 ? <div className="character-inventory-equipped-grid">
           {Array.from({ length: equipmentSlots }, (_, index) => {
             const entry = equippedSorted[index]
-            return entry ? <InventoryItemCard key={entry.row.id} {...makeCardProps(entry, "slot")} /> : <EmptyEquipmentSlot key={`empty-${index}`} index={index} onClick={() => setSlotPickerOpen(true)} />
+            return entry
+              ? <InventoryItemCard key={entry.row.id} {...makeCardProps(entry, "slot")} />
+              : <EmptyEquipmentSlot
+                  key={`empty-${index}`}
+                  index={index}
+                  onClick={() => setSlotPickerOpen(true)}
+                  onDragOver={handleEquipmentSlotDragOver}
+                  onDrop={handleEquipmentSlotDrop}
+                />
           })}
         </div> : <p className="character-inventory-empty">This character currently has no EQUIP slots.</p>}
         {equippedSorted.length > equipmentSlots && <div className="character-inventory-overflow">

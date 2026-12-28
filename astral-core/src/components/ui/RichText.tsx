@@ -9,10 +9,10 @@ interface RichTextProps {
 }
 
 const TAG_RE = /^\[\[([^\]|:]+)(?::([^\]|]+))?(?:\|([^\]]+))?\]\]/
-// Module references can be written as [[module:MODULE_ID]] or {{module:MODULE_ID}}.
+// Module references: [[module:ID]], [[module:ID|optional label]], or {{module:ID}}.
 const MODULE_RE = /^(?:\[\[module:([^\]|]+)(?:\|([^\]]+))?\]\]|\{\{module:([^}|]+)(?:\|([^}]+))?\}\})/i
 
-function ModuleReference({ id, label }: { id: string; label?: string }) {
+function ModuleReference({ id }: { id: string }) {
   const module = useModuleStore((state) => state.byId[id.trim()])
   const loaded = useModuleStore((state) => state.loaded)
   const load = useModuleStore((state) => state.load)
@@ -22,13 +22,12 @@ function ModuleReference({ id, label }: { id: string; label?: string }) {
   }, [loaded, load])
 
   if (!module) {
-    return <span className="rich-text-module-reference rich-text-module-reference--missing">{label || id}</span>
+    return <span className="rich-text-module-reference rich-text-module-reference--missing" aria-label={`Unavailable module: ${id}`} title="Unavailable module">◇</span>
   }
 
   return (
-    <span className="rich-text-module-reference" title={module.name}>
-      <CatalogModuleIcon module={module} size={17} />
-      <span>{label || module.name}</span>
+    <span className="rich-text-module-reference" title={module.name} aria-label={module.name}>
+      <CatalogModuleIcon module={module} size={18} alt="" />
     </span>
   )
 }
@@ -39,32 +38,24 @@ export default function RichText({ text, values }: RichTextProps) {
   let key = 0
 
   while (i < text.length) {
-    // Module references are checked before tag tokens because both use [[...]].
     const moduleMatch = text.slice(i).match(MODULE_RE)
     if (moduleMatch) {
       const id = moduleMatch[1] ?? moduleMatch[3]
-      const label = moduleMatch[2] ?? moduleMatch[4]
-      parts.push(<ModuleReference key={`module${key++}`} id={id} label={label} />)
+      parts.push(<ModuleReference key={`module${key++}`} id={id} />)
       i += moduleMatch[0].length
       continue
     }
 
-    // Tag: [[slug]], [[slug:value]], or [[slug:value|label]].
     if (text[i] === "[" && text[i + 1] === "[") {
-      const m = text.slice(i).match(TAG_RE)
-      if (m) {
-        const [, slug, value, label] = m
-        parts.push(
-          <Tag key={`tag${key++}`} slug={slug} value={value} values={values}>
-            {label}
-          </Tag>
-        )
-        i += m[0].length
+      const match = text.slice(i).match(TAG_RE)
+      if (match) {
+        const [, slug, value, label] = match
+        parts.push(<Tag key={`tag${key++}`} slug={slug} value={value} values={values}>{label}</Tag>)
+        i += match[0].length
         continue
       }
     }
 
-    // Bold: **...**
     if (text[i] === "*" && text[i + 1] === "*") {
       const end = text.indexOf("**", i + 2)
       if (end !== -1) {
@@ -74,7 +65,6 @@ export default function RichText({ text, values }: RichTextProps) {
       }
     }
 
-    // Italic: *...*
     if (text[i] === "*" && text[i + 1] !== "*") {
       const end = text.indexOf("*", i + 1)
       if (end !== -1 && text[end + 1] !== "*") {
@@ -87,7 +77,6 @@ export default function RichText({ text, values }: RichTextProps) {
       }
     }
 
-    // Preserve actual line breaks instead of allowing HTML whitespace collapse.
     if (text[i] === "\n" || text[i] === "\r") {
       if (text[i] === "\r" && text[i + 1] === "\n") i++
       parts.push(<br key={`br${key++}`} />)
@@ -95,7 +84,6 @@ export default function RichText({ text, values }: RichTextProps) {
       continue
     }
 
-    // Plain text up to the next token, formatting marker, or newline.
     let j = i
     while (j < text.length && text[j] !== "[" && text[j] !== "*" && text[j] !== "\n" && text[j] !== "\r") j++
     if (j === i) j = i + 1
