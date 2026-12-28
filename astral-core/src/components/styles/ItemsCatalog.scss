@@ -1,4 +1,111 @@
+/* Item catalogue category selector. Keep the category switcher visually tied to the Astral Core catalogue. */
+.item-category-tabs {
+  display: inline-flex;
+  align-self: center;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  width: fit-content;
+  max-width: 100%;
+  padding: 0.25rem;
+  border: 1px solid #304b72;
+  border-radius: 9px;
+  background: rgba(8, 20, 38, 0.9);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+}
+.item-category-tabs button {
+  min-height: 36px;
+  padding: 0.45rem 0.9rem;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: #9ab4e6;
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+.item-category-tabs button:hover { background: rgba(49, 83, 127, 0.45); color: #f0f5ff; }
+.item-category-tabs button.is-active,
+.item-category-tabs button[aria-selected="true"] {
+  border-color: #759bd0;
+  background: linear-gradient(180deg, #31537f, #213d63);
+  color: #ffffff;
+  box-shadow: inset 0 1px rgba(255,255,255,0.1), 0 2px 8px rgba(0,0,0,0.18);
+}
+.item-category-tabs button:focus-visible { outline: 2px solid #a8c8ff; outline-offset: 2px; }
 
-.item-detail-tags { display: flex; flex-wrap: wrap; gap: 0.25rem; margin: 0.25rem 0 0.55rem; }
-.item-detail-stat-modifiers { display: flex; flex-wrap: wrap; gap: 0.3rem; }
-.item-detail-stat-modifiers span { padding: 0.16rem 0.38rem; border: 1px solid #405873; border-radius: 4px; color: #dce8f8; font-size: 0.72rem; }
+.item-detail-tags { display: flex; flex-wrap: wrap; gap: 0.3rem; margin: 0.3rem 0 0.7rem; }
+.item-detail-type {
+  display: inline-flex;
+  align-items: center;
+  margin-left: auto;
+  padding: 0.22rem 0.55rem;
+  border: 1px solid #45668e;
+  border-radius: 999px;
+  background: rgba(49, 83, 127, 0.25);
+  color: #b8ceef;
+  font-size: 0.67rem;
+  font-weight: 750;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.item-detail-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  padding-top: 0.8rem;
+  border-top: 1px solid rgba(77, 111, 157, 0.48);
+}
+.item-detail-section-title {
+  margin: 0;
+  color: #9db9e5;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+.item-detail-passive-list,
+.item-detail-skill-details { display: flex; flex-direction: column; gap: 0.5rem; }
+.item-detail-passive,
+.item-detail-skill-detail {
+  min-width: 0;
+  padding: 0.7rem 0.75rem;
+  border: 1px solid #344e72;
+  border-radius: 7px;
+  background: rgba(16, 33, 57, 0.72);
+  color: #dce8f8;
+}
+.item-detail-passive h4 { margin: 0 0 0.3rem; color: #e8f1ff; font-size: 0.82rem; }
+.item-detail-passive p,
+.item-detail-description p { margin: 0.25rem 0; }
+.item-detail-stat-modifiers { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.item-detail-stat-modifiers span {
+  padding: 0.2rem 0.45rem;
+  border: 1px solid #466b96;
+  border-radius: 5px;
+  background: rgba(52, 92, 139, 0.25);
+  color: #dce8f8;
+  font-size: 0.72rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.item-detail-description {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  padding-top: 0.8rem;
+  border-top: 1px solid rgba(77, 111, 157, 0.48);
+  color: #e3ecfa;
+  font-size: 0.86rem;
+  line-height: 1.6;
+}
+.item-detail-description .item-detail-section-title { margin-bottom: 0.1rem; }
+.item-detail .slot-grid { align-items: center; }
+
+@media (max-width: 640px) {
+  .item-category-tabs { width: 100%; }
+  .item-category-tabs button { flex: 1 1 0; padding-inline: 0.45rem; }
+  .item-detail-type { margin-left: 0; }
+}

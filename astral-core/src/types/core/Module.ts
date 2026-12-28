@@ -2,7 +2,6 @@ import type { BaseContent } from "./Content"
 
 export type ModuleCategory = "effect" | "range" | "special"
 export type RangeDefenseType = "magical_req" | "physical_req" | "mixed_req"
-export type ModuleVariantType = "catalog" | "none" | "abyssal" | "legacy"
 
 export type RangeType =
   | "target" | "projectile" | "invocation" | "area" | "infusion"
@@ -22,27 +21,51 @@ export type Element =
   | "physical" | "fire" | "ice" | "wind" | "lightning"
   | "earth" | "dark" | "light" | "psychic" | "heal"
 
-/**
- * A module family is a conceptual module shared by separately editable variants.
- * Each variant has its own id, tags, icon tint and optional catalog association.
- * `legacy` is reserved for pre-variant IDs so old character/skill references
- * remain valid after the variant migration.
- */
+export interface ModuleVariantOverrides {
+  name?: string
+  description?: string
+  tier?: number
+  module_type?: ModuleCategory
+  icon?: string
+  icon_tint?: boolean
+  cost_tag?: string | null
+  cost_value?: string | null
+  range_type?: string | null
+  range_value?: number | string | null
+  duration?: string | null
+  element?: Element | null
+  timing?: ModuleTiming | null
+  status?: string
+}
+
+/** A constellation-specific overlay; it never creates another modules row. */
+export interface ModuleVariant {
+  module_id: string
+  catalog_id: string
+  overrides: ModuleVariantOverrides
+  extra_tags: string[]
+  removed_tags: string[]
+  updated_at?: string
+}
+
+/** One canonical record per conceptual module. */
 export interface Module extends BaseContent {
   tier: number
   module_type: ModuleCategory
   icon: string
   icon_tint?: boolean
-  module_family_id?: string
-  catalog_id?: string | null
-  variant_type?: ModuleVariantType
   cost_tag?: string | null
   cost_value?: string | null
-  range_type?: string
-  range_value?: number | string
-  duration?: string
-  element?: Element
-  timing?: ModuleTiming
+  range_type?: string | null
+  range_value?: number | string | null
+  duration?: string | null
+  element?: Element | null
+  timing?: ModuleTiming | null
+  /** Original constellation used as the default catalogue presentation. */
+  origin_catalog_id?: string | null
+  variants?: ModuleVariant[]
+  /** Runtime-only source selection for a module chosen from a constellation. */
+  source_catalog_id?: string | null
 }
 
 export interface ModuleRestriction {

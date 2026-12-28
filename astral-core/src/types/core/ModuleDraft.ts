@@ -2,7 +2,6 @@ import type { ModuleCategory, RangeDefenseType } from "./Module"
 
 export interface ModuleDraftPayload {
   moduleId: string
-  moduleFamilyId?: string
   name: string
   icon: string
   iconTint: boolean
@@ -14,6 +13,7 @@ export interface ModuleDraftPayload {
   duration: string
   element: string
   timing: string
+  /** Origin catalogue membership; overlays are edited separately. */
   catalogId: string | null
   description: string
   tags?: string[]

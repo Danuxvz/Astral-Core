@@ -7,6 +7,7 @@ import { useTagStore } from "../../../../db/store/TagStore"
 import { useAdminModeStore } from "../../../../db/store/AdminModeStore"
 import { getCreatorIdentity } from "../../../../services/CreatorService"
 import { saveModule, deleteModule } from "../../../../services/ModuleService"
+import ModuleVariantEditor from "./ModuleVariantEditor"
 import { resolveDraftUserId, clearDraftForOrigin } from "../../../../services/DraftService"
 import { getRangeDefenseTag, isRangeDefenseTag, isStatRequirementTag, RANGE_DEFENSE_LABELS } from "../../../../services/moduleTagRules"
 import IconUploader from "../../../ui/IconUploader"
@@ -42,6 +43,7 @@ export default function ModuleEditor({ initialData, draftPayload, originId, onSa
   const adminMode = useAdminModeStore((state) => state.adminMode)
   const identity = useMemo(() => getCreatorIdentity(session, adminMode), [session, adminMode])
   const catalogById = useCatalogStore((state) => state.catalogById)
+  const moduleToCatalogs = useCatalogStore((state) => state.moduleToCatalogs)
   const catalogs = useCatalogStore((state) => state.catalogs)
   const catalogLoaded = useCatalogStore((state) => state.loaded)
   const loadCatalogs = useCatalogStore((state) => state.loadCatalogs)
@@ -54,7 +56,6 @@ export default function ModuleEditor({ initialData, draftPayload, originId, onSa
       const draftTags = Array.isArray(draftPayload.tags) ? draftPayload.tags : []
       return {
         moduleId: draftPayload.moduleId,
-        moduleFamilyId: draftPayload.moduleFamilyId ?? initialData?.module_family_id ?? draftPayload.moduleId,
         name: draftPayload.name, icon: draftPayload.icon, iconTint: draftPayload.iconTint,
         moduleType: draftPayload.moduleType, tier: draftPayload.tier,
         rangeType: draftPayload.rangeType, rangeValue: draftPayload.rangeValue,
@@ -71,13 +72,12 @@ export default function ModuleEditor({ initialData, draftPayload, originId, onSa
       const existingTags = initialData.tags ?? []
       return {
         moduleId: initialData.id,
-        moduleFamilyId: initialData.module_family_id ?? initialData.id,
         name: initialData.name, icon: initialData.icon, iconTint: initialData.icon_tint ?? false,
         moduleType: initialData.module_type, tier: initialData.tier,
         rangeType: initialData.range_type ?? "", rangeValue: String(initialData.range_value ?? ""),
         rangeDefenseType: initialData.module_type === "range" ? getRangeDefenseTag(existingTags) : "",
         duration: initialData.duration ?? "", element: initialData.element ?? "", timing: initialData.timing ?? "",
-        catalogId: initialData.catalog_id ?? null,
+        catalogId: initialData.origin_catalog_id ?? moduleToCatalogs[initialData.id]?.find((catalog) => !catalog.is_central)?.id ?? moduleToCatalogs[initialData.id]?.[0]?.id ?? null,
         description: initialData.description, tags: stripDerivedTags(existingTags),
         costTagSlug: initialData.cost_tag === "ep_cost" || initialData.cost_tag === "hp_cost" ? initialData.cost_tag : "",
         costValue: initialData.cost_value ?? (initialData.cost_tag && initialData.cost_tag !== "ep_cost" && initialData.cost_tag !== "hp_cost" ? initialData.cost_tag : ""),
@@ -86,15 +86,14 @@ export default function ModuleEditor({ initialData, draftPayload, originId, onSa
     }
     const newId = crypto.randomUUID()
     return {
-      moduleId: newId, moduleFamilyId: newId, name: "", icon: "", iconTint: false,
+      moduleId: newId, name: "", icon: "", iconTint: false,
       moduleType: "effect" as ModuleCategory, tier: 1, rangeType: "", rangeValue: "",
       rangeDefenseType: "" as RangeDefenseType | "", duration: "instant", element: "", timing: "",
       catalogId: null as string | null, description: "", tags: [] as string[], costTagSlug: "", costValue: "", isPublished: true,
     }
-  }, [initialData, draftPayload])
+  }, [initialData, draftPayload, moduleToCatalogs])
 
   const [moduleId] = useState(seeded.moduleId)
-  const [moduleFamilyId] = useState(seeded.moduleFamilyId)
   const [name, setName] = useState(seeded.name)
   const [icon, setIcon] = useState(seeded.icon)
   const [iconTint, setIconTint] = useState(seeded.iconTint)
@@ -107,6 +106,7 @@ export default function ModuleEditor({ initialData, draftPayload, originId, onSa
   const [element, setElement] = useState(seeded.element)
   const [timing, setTiming] = useState(seeded.timing)
   const [catalogId, setCatalogId] = useState<string | null>(seeded.catalogId)
+  const userTouchedCatalogRef = useRef(false)
   const [description, setDescription] = useState(seeded.description)
   const [tags, setTags] = useState<string[]>(seeded.tags)
   const [costTagSlug, setCostTagSlug] = useState<string>(seeded.costTagSlug)
@@ -122,16 +122,23 @@ export default function ModuleEditor({ initialData, draftPayload, originId, onSa
     if (!tagLoaded) void loadTags()
   }, [catalogLoaded, loadCatalogs, tagLoaded, loadTags])
 
+  useEffect(() => {
+    if (userTouchedCatalogRef.current || !initialData || !catalogLoaded || catalogId) return
+    const origin = moduleToCatalogs[initialData.id]?.find((catalog) => !catalog.is_central)
+      ?? moduleToCatalogs[initialData.id]?.[0]
+    if (origin) setCatalogId(origin.id)
+  }, [initialData, catalogLoaded, moduleToCatalogs, catalogId])
+
   const tagLabel = (slug: string) => tagsBySlug[slug]?.name ?? slug
   const selectedCatalog: Catalog | undefined = catalogId ? catalogById[catalogId] : undefined
   const previewTintColor = iconTint && selectedCatalog?.color ? selectedCatalog.color : undefined
 
   const stateSnapshot = useMemo(() => JSON.stringify({ name, icon, iconTint, moduleType, tier, rangeType, rangeValue, rangeDefenseType, duration, element, timing, catalogId, description, tags, costTagSlug, costValue, isPublished }), [name, icon, iconTint, moduleType, tier, rangeType, rangeValue, rangeDefenseType, duration, element, timing, catalogId, description, tags, costTagSlug, costValue, isPublished])
   const lastPersistedRef = useRef(stateSnapshot)
-  const latestStateRef = useRef<ModuleDraftPayload>({ moduleId, moduleFamilyId, name, icon, iconTint, moduleType, tier, rangeType, rangeValue, rangeDefenseType, duration, element, timing, catalogId, description, tags, costTagSlug, costValue, isPublished })
+  const latestStateRef = useRef<ModuleDraftPayload>({ moduleId, name, icon, iconTint, moduleType, tier, rangeType, rangeValue, rangeDefenseType, duration, element, timing, catalogId, description, tags, costTagSlug, costValue, isPublished })
   useEffect(() => {
-    latestStateRef.current = { moduleId, moduleFamilyId, name, icon, iconTint, moduleType, tier, rangeType, rangeValue, rangeDefenseType, duration, element, timing, catalogId, description, tags, costTagSlug, costValue, isPublished }
-  }, [moduleId, moduleFamilyId, name, icon, iconTint, moduleType, tier, rangeType, rangeValue, rangeDefenseType, duration, element, timing, catalogId, description, tags, costTagSlug, costValue, isPublished])
+    latestStateRef.current = { moduleId, name, icon, iconTint, moduleType, tier, rangeType, rangeValue, rangeDefenseType, duration, element, timing, catalogId, description, tags, costTagSlug, costValue, isPublished }
+  }, [moduleId, name, icon, iconTint, moduleType, tier, rangeType, rangeValue, rangeDefenseType, duration, element, timing, catalogId, description, tags, costTagSlug, costValue, isPublished])
 
   useEffect(() => () => {
     const payload = latestStateRef.current
@@ -156,12 +163,12 @@ export default function ModuleEditor({ initialData, draftPayload, originId, onSa
   async function handleSave() {
     if (!name.trim()) { setError("El nombre es obligatorio."); return }
     if (!icon) { setError("Añade un icono."); return }
+    if (!catalogId) { setError("Elige una constelación de origen."); return }
     setSaving(true)
     setError(null)
     try {
-      const savedId = await saveModule({
+      await saveModule({
         id: moduleId,
-        module_family_id: moduleFamilyId,
         created_by: identity.created_by,
         creator_tag: identity.creator_tag,
         name: name.trim(), description, tags: buildTags(),
@@ -177,10 +184,10 @@ export default function ModuleEditor({ initialData, draftPayload, originId, onSa
         catalog_id: catalogId,
       })
       await clearDraftForOrigin("module", resolveDraftUserId(session), originId)
-      await useModuleStore.getState().load(true)
+      await Promise.all([loadCatalogs(true), useModuleStore.getState().load(true)])
       lastPersistedRef.current = stateSnapshot
       onDraftClear(originId)
-      onSaved(savedId)
+      onSaved(moduleId)
     } catch (err) {
       console.error("Save failed", err)
       setError(err instanceof Error ? err.message : "Error al guardar. Inténtalo de nuevo.")
@@ -227,8 +234,8 @@ export default function ModuleEditor({ initialData, draftPayload, originId, onSa
           {moduleType === "range" && rangeDefenseType && <span className="module-editor-tag-pill"><Tag slug={rangeDefenseType} category="restriction" nonInteractive>{RANGE_DEFENSE_LABELS[rangeDefenseType]}</Tag><button type="button" className="module-editor-tag-remove" onClick={() => setRangeDefenseType("")} aria-label={`Quitar ${RANGE_DEFENSE_LABELS[rangeDefenseType]}`}>×</button></span>}
           <button type="button" className="module-editor-tag-add" onClick={() => setShowTagPicker(true)}>+ Añadir etiqueta</button>
         </div></div>
-        <label className="module-editor-field"><span>Variante de catálogo</span><select value={catalogId ?? ""} onChange={(event) => setCatalogId(event.target.value || null)}>
-          <option value="">No Catalog</option>
+        <label className="module-editor-field"><span>Constelación de origen</span><select value={catalogId ?? ""} onChange={(event) => { userTouchedCatalogRef.current = true; setCatalogId(event.target.value || null) }}>
+          <option value="">Selecciona una constelación…</option>
           {catalogs.filter((catalog) => !catalog.is_central).map((catalog) => <option key={catalog.id} value={catalog.id}>{catalog.name}</option>)}
           {catalogs.filter((catalog) => catalog.is_central).map((catalog) => <option key={catalog.id} value={catalog.id}>Abyssal · {catalog.name}</option>)}
         </select></label>
@@ -236,13 +243,14 @@ export default function ModuleEditor({ initialData, draftPayload, originId, onSa
       </div>
 
       <div className="module-editor-desc"><span className="module-editor-label">Descripción</span><RichTextEditor value={description} onChange={setDescription} placeholder="Describe el módulo…" minHeight={120} /></div>
+      {initialData && <ModuleVariantEditor module={initialData} />}
       <footer className="module-editor-footer"><label className="module-editor-publish"><input type="checkbox" checked={isPublished} onChange={(event) => setIsPublished(event.target.checked)} /><span>Publicar en el catálogo</span></label>
-        {initialData && <button type="button" className="module-editor-delete" onClick={() => setConfirmDelete(true)}>Eliminar variante</button>}
+        {initialData && <button type="button" className="module-editor-delete" onClick={() => setConfirmDelete(true)}>Eliminar módulo</button>}
         <button type="button" className="module-editor-save" onClick={handleSave} disabled={saving}>{saving ? "Guardando…" : "Guardar"}</button>
       </footer>
 
       {showTagPicker && <TagPickerModal onPick={(slug) => { if (moduleType === "range" && isRangeDefenseTag(slug)) setRangeDefenseType(slug); else setTags((current) => current.includes(slug) ? current : [...current, slug]); setShowTagPicker(false) }} onClose={() => setShowTagPicker(false)} />}
-      {confirmDelete && <div className="module-editor-confirm-backdrop"><div className="module-editor-confirm"><p>¿Eliminar la variante “{name}”?</p><div className="module-editor-confirm-btns"><button type="button" onClick={() => setConfirmDelete(false)}>Cancelar</button><button type="button" className="module-editor-confirm-danger" onClick={handleDelete}>Eliminar</button></div></div></div>}
+      {confirmDelete && <div className="module-editor-confirm-backdrop"><div className="module-editor-confirm"><p>¿Eliminar el módulo “{name}”?</p><div className="module-editor-confirm-btns"><button type="button" onClick={() => setConfirmDelete(false)}>Cancelar</button><button type="button" className="module-editor-confirm-danger" onClick={handleDelete}>Eliminar</button></div></div></div>}
     </div>
   )
 }

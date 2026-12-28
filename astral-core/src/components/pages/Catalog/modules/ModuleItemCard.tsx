@@ -4,32 +4,31 @@ import CatalogModuleIcon from "../../../ui/CatalogModuleIcon"
 import ModuleTagList from "../../../ui/ModuleTagList"
 import TierDots from "../../../ui/TierDots"
 import CreatorBadge from "../../../ui/CreatorBadge"
-import { useCatalogStore, useCatalogsForModule } from "../../../../db/store/CatalogStore"
+import { useCatalogStore } from "../../../../db/store/CatalogStore"
+import { resolveModuleVariant } from "../../../../services/moduleVariants"
 import "../../../styles/ItemCard.scss"
 
 export default function ModuleItemCard({ item, selected, onClick }: ItemCardProps<Module>) {
   const loaded = useCatalogStore((state) => state.loaded)
   const loadCatalogs = useCatalogStore((state) => state.loadCatalogs)
-  const catalogById = useCatalogStore((state) => state.catalogById)
-  const catalogs = useCatalogsForModule(item.id)
+  const catalogs = useCatalogStore((state) => state.catalogs)
+  useEffect(() => { if (!loaded) void loadCatalogs() }, [loaded, loadCatalogs])
+  const memberships = catalogs.filter((catalog) => (catalog.modules ?? []).includes(item.id))
+  const origin = memberships.find((catalog) => catalog.id === item.origin_catalog_id)
+    ?? memberships.find((catalog) => !catalog.is_central)
+    ?? memberships[0]
+    ?? null
+  const displayed = resolveModuleVariant(item, origin?.id ?? null)
+  const label = memberships.map((catalog) => catalog.name).join(", ")
 
-  useEffect(() => {
-    if (!loaded) void loadCatalogs()
-  }, [loaded, loadCatalogs])
-
-  const sourceCatalog = item.catalog_id ? catalogById[item.catalog_id] : null
-  const constellationLabel = sourceCatalog?.name ?? (catalogs.length > 0 ? catalogs.map((catalog) => catalog.name).join(", ") : item.variant_type === "none" ? "No Catalog" : "")
-
-  return (
-    <button type="button" className={`module-card${selected ? " is-selected" : ""}`} onClick={onClick}>
-      <div className="module-card-top">
-        <CatalogModuleIcon module={item} alt={item.name} size={24} />
-        <span className="module-card-name">{item.name}</span>
-        <TierDots tier={item.tier} size={7} />
-        {constellationLabel && <span className="module-card-constellation" title={constellationLabel}>{constellationLabel}</span>}
-      </div>
-      <ModuleTagList module={item} className="module-card-tags" />
-      <CreatorBadge createdBy={item.created_by} creatorTag={item.creator_tag} variant="card" />
-    </button>
-  )
+  return <button type="button" className={`module-card${selected ? " is-selected" : ""}`} onClick={onClick}>
+    <div className="module-card-top">
+      <CatalogModuleIcon module={displayed} alt={displayed.name} size={24} catalogContext={origin} allowAbyssalTint />
+      <span className="module-card-name">{displayed.name}</span>
+      <TierDots tier={displayed.tier} size={7} />
+      {label && <span className="module-card-constellation" title={label}>{label}</span>}
+    </div>
+    <ModuleTagList module={displayed} className="module-card-tags" />
+    <CreatorBadge createdBy={item.created_by} creatorTag={item.creator_tag} variant="card" />
+  </button>
 }

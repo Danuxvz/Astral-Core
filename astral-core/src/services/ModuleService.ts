@@ -1,8 +1,9 @@
 import { supabase } from "../db/Supabase"
 import { db } from "../db/Dexie"
-import type { Module, ModuleVariantType } from "../types/Types"
+import type { Module, ModuleVariantOverrides } from "../types/Types"
+import { moduleWithVariantRows } from "./moduleVariants"
 
-const CACHE_KEY = "astral_modules_variant_v2_last_fetch"
+const CACHE_KEY = "astral_modules_canonical_v4"
 const CACHE_TTL = 10 * 60 * 1000
 
 function mapModuleRow(row: any): Module & { sync_status: "synced"; updated_at: string } {
@@ -10,12 +11,27 @@ function mapModuleRow(row: any): Module & { sync_status: "synced"; updated_at: s
   return {
     ...rest,
     contentType: content_type ?? "module",
-    variant_type: row.variant_type ?? "legacy",
-    module_family_id: row.module_family_id ?? row.id,
-    catalog_id: row.catalog_id ?? null,
+    variants: [],
     sync_status: "synced",
     updated_at: row.updated_at ?? new Date().toISOString(),
   }
+}
+
+async function attachVariants(modules: Module[]): Promise<Module[]> {
+  if (!modules.length) return []
+  const ids = modules.map((module) => module.id)
+  const { data, error } = await supabase
+    .from("module_variants")
+    .select("module_id,catalog_id,overrides,extra_tags,removed_tags,updated_at")
+    .in("module_id", ids)
+  if (error) throw new Error(`Could not load module constellation overlays. Run the normalized module migration first. ${error.message}`)
+  const grouped = new Map<string, any[]>()
+  for (const row of data ?? []) {
+    const list = grouped.get(row.module_id) ?? []
+    list.push(row)
+    grouped.set(row.module_id, list)
+  }
+  return modules.map((module) => moduleWithVariantRows(module, grouped.get(module.id) ?? []))
 }
 
 export async function fetchModules(): Promise<Module[]> {
@@ -23,7 +39,9 @@ export async function fetchModules(): Promise<Module[]> {
   const now = Date.now()
   if (now - last < CACHE_TTL) {
     const cached = await db.modules.toArray()
-    if (cached.length > 0) return cached as unknown as Module[]
+    if (cached.length > 0 && cached.every((row: any) => Array.isArray(row.variants))) {
+      return cached as unknown as Module[]
+    }
   }
   const { data, error } = await supabase.from("modules").select("*").eq("status", "active").order("name", { ascending: true })
   if (error) {
@@ -31,62 +49,49 @@ export async function fetchModules(): Promise<Module[]> {
     const cached = await db.modules.toArray()
     return cached as unknown as Module[]
   }
-  if (data) {
-    const rows = data.map(mapModuleRow)
-    await db.modules.clear()
-    await db.modules.bulkPut(rows)
-    localStorage.setItem(CACHE_KEY, String(now))
-    return rows
-  }
-  return []
+  const modules = await attachVariants((data ?? []).map(mapModuleRow))
+  await db.modules.clear()
+  if (modules.length) await db.modules.bulkPut(modules as any[])
+  localStorage.setItem(CACHE_KEY, String(now))
+  return modules
 }
 
-/** Modules that have an actual catalog placement; No Catalog and legacy rows remain available to editors and old character references, but are not public catalog entries. */
-export async function fetchCatalogModules(): Promise<Module[]> {
-  const modules = await fetchModules()
-  return modules.filter((module) => module.variant_type === "catalog" || module.variant_type === "abyssal")
-}
-
-/** Resolves owned module definitions, including variants that are not public. */
+/** Resolves owned definitions by canonical base ID, bypassing stale pre-normalization cache entries. */
 export async function fetchModulesByIds(ids: string[]): Promise<Module[]> {
   const uniqueIds = [...new Set(ids.filter(Boolean))]
-  if (uniqueIds.length === 0) return []
-  const cached = await db.modules.where("id").anyOf(uniqueIds).toArray()
-  const cachedIds = new Set(cached.map((module) => module.id))
-  const missingIds = uniqueIds.filter((id) => !cachedIds.has(id))
-  if (missingIds.length === 0) return cached as unknown as Module[]
-  const { data, error } = await supabase.from("modules").select("*").in("id", missingIds)
+  if (!uniqueIds.length) return []
+  const { data, error } = await supabase.from("modules").select("*").in("id", uniqueIds)
   if (error) {
     console.error("Failed to resolve owned module definitions", error)
+    const cached = await db.modules.where("id").anyOf(uniqueIds).toArray()
     return cached as unknown as Module[]
   }
-  const fetched = (data ?? []).map(mapModuleRow)
-  if (fetched.length) await db.modules.bulkPut(fetched)
-  return [...(cached as unknown as Module[]), ...fetched]
+  const modules = await attachVariants((data ?? []).map(mapModuleRow))
+  if (modules.length) await db.modules.bulkPut(modules as any[])
+  return modules
 }
 
 export async function fetchUserModules(userId: string): Promise<Module[]> {
   const { data, error } = await supabase.from("modules").select("*").eq("created_by", userId).order("name", { ascending: true })
-  if (error) {
-    console.error("Failed to fetch user modules", error)
-    return []
-  }
-  return (data ?? []).map(mapModuleRow)
+  if (error) { console.error("Failed to fetch user modules", error); return [] }
+  return attachVariants((data ?? []).map(mapModuleRow))
 }
 
-/** A variant belongs to exactly one catalog, or to no catalog. */
-async function syncModuleCatalog(moduleId: string, targetCatalogId: string | null): Promise<void> {
-  const { data: catalogs, error } = await supabase.from("catalogs").select("id, modules")
+async function ensureCatalogMembership(moduleId: string, catalogId: string): Promise<void> {
+  const { data, error } = await supabase.from("catalogs").select("id,modules").eq("id", catalogId).maybeSingle()
   if (error) throw error
-  for (const catalog of catalogs ?? []) {
-    const modules: string[] = catalog.modules ?? []
-    const shouldHave = catalog.id === targetCatalogId
-    const currentlyHas = modules.includes(moduleId)
-    if (currentlyHas === shouldHave) continue
-    const next = shouldHave ? [...modules, moduleId] : modules.filter((id) => id !== moduleId)
-    const { error: updateError } = await supabase.from("catalogs").update({ modules: next }).eq("id", catalog.id)
-    if (updateError) throw updateError
-  }
+  if (!data) throw new Error("The selected constellation could not be found.")
+  const modules: string[] = data.modules ?? []
+  if (modules.includes(moduleId)) return
+  const { error: updateError } = await supabase.from("catalogs").update({ modules: [...modules, moduleId] }).eq("id", catalogId)
+  if (updateError) throw updateError
+}
+
+/** The Abyssal constellation is a mirror membership, not a duplicate module row. */
+async function ensureAbyssalMembership(moduleId: string): Promise<void> {
+  const { data, error } = await supabase.from("catalogs").select("id,modules").eq("is_central", true)
+  if (error) throw error
+  for (const catalog of data ?? []) await ensureCatalogMembership(moduleId, catalog.id)
 }
 
 export interface SaveModulePayload {
@@ -108,55 +113,13 @@ export interface SaveModulePayload {
   element?: string | null
   timing?: string | null
   status?: "active" | "hidden"
+  /** Origin membership; it adds a catalog link but never changes/removes other links. */
   catalog_id?: string | null
-  module_family_id?: string
-  variant_type?: ModuleVariantType
 }
 
-/**
- * Saves a single catalog-specific module variant. When the user changes the
- * source catalog while editing an existing module, a sibling variant is
- * created instead of overwriting the original catalog's data.
- */
-export async function saveModule(payload: SaveModulePayload): Promise<string> {
-  let targetCatalogIsCentral = false
-  if (payload.catalog_id) {
-    const { data: selectedCatalog, error: selectedCatalogError } = await supabase
-      .from("catalogs").select("is_central").eq("id", payload.catalog_id).maybeSingle()
-    if (selectedCatalogError) throw selectedCatalogError
-    targetCatalogIsCentral = selectedCatalog?.is_central === true
-  }
-  const inferredType: ModuleVariantType = !payload.catalog_id ? "none" : targetCatalogIsCentral ? "abyssal" : "catalog"
-  const current = await supabase.from("modules").select("id, module_family_id, variant_type, catalog_id").eq("id", payload.id).maybeSingle()
-  if (current.error) throw current.error
-  const variantType: ModuleVariantType = payload.variant_type ?? inferredType
-  if (variantType === "catalog" && (!payload.catalog_id || targetCatalogIsCentral)) throw new Error("Choose a non-central constellation for this module variant.")
-  if (variantType === "abyssal" && (!payload.catalog_id || !targetCatalogIsCentral)) throw new Error("The Abyssal variant must use the central catalog.")
-  if (variantType === "none" && payload.catalog_id) throw new Error("A No Catalog variant cannot reference a constellation.")
-
-  const familyId = payload.module_family_id || current.data?.module_family_id || payload.id
-  let targetId = payload.id
-
-  let siblingQuery = supabase.from("modules").select("id").eq("module_family_id", familyId).eq("variant_type", variantType)
-  siblingQuery = payload.catalog_id ? siblingQuery.eq("catalog_id", payload.catalog_id) : siblingQuery.is("catalog_id", null)
-  const { data: sibling, error: siblingError } = await siblingQuery.maybeSingle()
-  if (siblingError) throw siblingError
-
-  if (sibling?.id && sibling.id !== payload.id) {
-    throw new Error("A variant for this catalog already exists. Open that variant from Module Studio to edit its separate tags, icon tint, and description.")
-  }
-  if (sibling?.id) targetId = sibling.id
-  else if (current.data && (
-    current.data.module_family_id !== familyId ||
-    current.data.variant_type !== variantType ||
-    (current.data.catalog_id ?? null) !== (payload.catalog_id ?? null)
-  )) targetId = crypto.randomUUID()
-
-  const moduleRecord = {
-    id: targetId,
-    module_family_id: familyId,
-    variant_type: variantType,
-    catalog_id: payload.catalog_id ?? null,
+export async function saveModule(payload: SaveModulePayload): Promise<void> {
+  const { error } = await supabase.from("modules").upsert({
+    id: payload.id,
     created_by: payload.created_by,
     creator_tag: payload.creator_tag ?? null,
     name: payload.name,
@@ -175,62 +138,73 @@ export async function saveModule(payload: SaveModulePayload): Promise<string> {
     element: payload.element ?? null,
     timing: payload.timing ?? null,
     status: payload.status ?? "active",
+    origin_catalog_id: payload.catalog_id ?? null,
     updated_at: new Date().toISOString(),
-  }
-  const { error } = await supabase.from("modules").upsert(moduleRecord)
+  })
   if (error) throw error
-  await syncModuleCatalog(targetId, payload.catalog_id ?? null)
-
-  // Every module family has generic and Abyssal siblings from its first save,
-  // even when the first version is created directly inside an ordinary
-  // constellation. These start as copies; subsequent edits remain independent.
-  const { data: familyRows, error: familyRowsError } = await supabase
-    .from("modules").select("variant_type, catalog_id").eq("module_family_id", familyId)
-  if (familyRowsError) throw familyRowsError
-  const { data: centralCatalog, error: centralCatalogError } = await supabase
-    .from("catalogs").select("id").eq("is_central", true).maybeSingle()
-  if (centralCatalogError) throw centralCatalogError
-  if (!centralCatalog?.id) throw new Error("The central Abyssal catalog could not be found.")
-
-  const hasNone = (familyRows ?? []).some((row) => row.variant_type === "none")
-  if (!hasNone) {
-    const noneId = crypto.randomUUID()
-    const { error: noneError } = await supabase.from("modules").insert({
-      ...moduleRecord,
-      id: noneId,
-      variant_type: "none",
-      catalog_id: null,
-      updated_at: new Date().toISOString(),
-    })
-    if (noneError) throw noneError
-  }
-
-  const hasAbyssal = (familyRows ?? []).some((row) => row.variant_type === "abyssal")
-  if (!hasAbyssal) {
-    const abyssalId = crypto.randomUUID()
-    const { error: abyssalError } = await supabase.from("modules").insert({
-      ...moduleRecord,
-      id: abyssalId,
-      variant_type: "abyssal",
-      catalog_id: centralCatalog.id,
-      updated_at: new Date().toISOString(),
-    })
-    if (abyssalError) throw abyssalError
-    await syncModuleCatalog(abyssalId, centralCatalog.id)
-  }
-
+  if (payload.catalog_id) await ensureCatalogMembership(payload.id, payload.catalog_id)
+  await ensureAbyssalMembership(payload.id)
   localStorage.removeItem(CACHE_KEY)
   localStorage.removeItem("astral_catalogs_last_fetch")
-  await db.modules.delete(targetId).catch(() => undefined)
   await db.modules.delete(payload.id).catch(() => undefined)
-  return targetId
+}
+
+export async function saveModuleVariant(input: {
+  module_id: string
+  catalog_id: string
+  overrides: ModuleVariantOverrides
+  extra_tags: string[]
+  removed_tags: string[]
+}): Promise<boolean> {
+  const isEmptyOverlay = Object.keys(input.overrides).length === 0
+    && input.extra_tags.length === 0
+    && input.removed_tags.length === 0
+
+  if (isEmptyOverlay) {
+    // The catalog membership itself links the base module. Empty overlays are
+    // deliberately not persisted; if a prior override was cleared, remove it.
+    const { error } = await supabase.from("module_variants").delete()
+      .eq("module_id", input.module_id).eq("catalog_id", input.catalog_id)
+    if (error) throw error
+  } else {
+    const { error } = await supabase.from("module_variants").upsert({
+      module_id: input.module_id,
+      catalog_id: input.catalog_id,
+      overrides: input.overrides,
+      extra_tags: input.extra_tags,
+      removed_tags: input.removed_tags,
+      updated_at: new Date().toISOString(),
+    }, { onConflict: "module_id,catalog_id" })
+    if (error) throw error
+  }
+
+  await ensureCatalogMembership(input.module_id, input.catalog_id)
+  await ensureAbyssalMembership(input.module_id)
+  localStorage.removeItem(CACHE_KEY)
+  localStorage.removeItem("astral_catalogs_last_fetch")
+  await db.modules.delete(input.module_id).catch(() => undefined)
+  return !isEmptyOverlay
+}
+
+export async function deleteModuleVariant(moduleId: string, catalogId: string): Promise<void> {
+  const { error } = await supabase.from("module_variants").delete().eq("module_id", moduleId).eq("catalog_id", catalogId)
+  if (error) throw error
+  localStorage.removeItem(CACHE_KEY)
+  await db.modules.delete(moduleId).catch(() => undefined)
 }
 
 export async function deleteModule(id: string): Promise<void> {
-  await syncModuleCatalog(id, null)
+  const { data: catalogs, error: catalogError } = await supabase.from("catalogs").select("id,modules")
+  if (catalogError) throw catalogError
+  for (const catalog of catalogs ?? []) {
+    const modules: string[] = catalog.modules ?? []
+    if (!modules.includes(id)) continue
+    const { error } = await supabase.from("catalogs").update({ modules: modules.filter((moduleId) => moduleId !== id) }).eq("id", catalog.id)
+    if (error) throw error
+  }
   const { error } = await supabase.from("modules").delete().eq("id", id)
   if (error) throw error
+  await db.modules.delete(id)
   localStorage.removeItem(CACHE_KEY)
   localStorage.removeItem("astral_catalogs_last_fetch")
-  await db.modules.delete(id)
 }

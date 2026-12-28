@@ -22,6 +22,7 @@ import {
   getSkillModuleEpCost,
   getSkillStatRequirements,
 } from "../../../../services/skillModuleRules"
+import { resolveModuleVariant } from "../../../../services/moduleVariants"
 import SlotGrid, { type GridSlot } from "../../../ui/SlotGrid"
 import SlotListView from "../../../ui/SlotListView"
 import ModulePickerModal from "../../../ui/ModulePickerModal"
@@ -103,6 +104,7 @@ export default function SkillEditor({
         statA: draftPayload.statA,
         statB: draftPayload.statB,
         moduleIds: draftPayload.moduleIds,
+        moduleCatalogIds: draftPayload.moduleCatalogIds ?? draftPayload.moduleIds.map(() => null),
         restrictionIds: draftPayload.restrictionIds,
       }
     }
@@ -114,6 +116,9 @@ export default function SkillEditor({
         statA: initialData.stat_a,
         statB: initialData.stat_b,
         moduleIds: initialData.modules.map((m) => m?.module_id ?? null),
+        moduleCatalogIds: initialData.modules.map((m) =>
+          m?.catalog_id ?? m?.module?.source_catalog_id ?? m?.module?.origin_catalog_id ?? null
+        ),
         restrictionIds: initialData.restriction_ids,
       }
     }
@@ -124,6 +129,7 @@ export default function SkillEditor({
       statA: "mig" as StatKey,
       statB: "dex" as StatKey,
       moduleIds: Array(BASE_SLOT_COUNT).fill(null),
+      moduleCatalogIds: Array(BASE_SLOT_COUNT).fill(null),
       restrictionIds: [],
     }
   }, [initialData, draftPayload])
@@ -136,6 +142,7 @@ export default function SkillEditor({
   const [statA, setStatA] = useState<StatKey>(seeded.statA)
   const [statB, setStatB] = useState<StatKey>(seeded.statB)
   const [moduleIds, setModuleIds] = useState<(string | null)[]>(seeded.moduleIds)
+  const [moduleCatalogIds, setModuleCatalogIds] = useState<(string | null)[]>(seeded.moduleCatalogIds)
   const [restrictionIds, setRestrictionIds] = useState<string[]>(seeded.restrictionIds)
 
   const [pickerIndex, setPickerIndex] = useState<number | null>(null)
@@ -170,10 +177,14 @@ export default function SkillEditor({
 
   const modules: (Module | null)[] = useMemo(
     () =>
-      moduleIds.map((id) =>
-        id ? modulesById[id] ?? initialModulesById[id] ?? null : null
-      ),
-    [moduleIds, modulesById, initialModulesById]
+      moduleIds.map((id, index) => {
+        if (!id) return null
+        const base = modulesById[id] ?? initialModulesById[id] ?? null
+        if (!base) return null
+        const catalogId = moduleCatalogIds[index] ?? base.origin_catalog_id ?? null
+        return resolveModuleVariant(base, catalogId)
+      }),
+    [moduleIds, moduleCatalogIds, modulesById, initialModulesById]
   )
 
   const statRequirements = useMemo(
@@ -192,13 +203,15 @@ export default function SkillEditor({
 
   useEffect(() => {
     if (!restrictionsLoaded) return
-    setModuleIds((prev) => {
-      if (prev.length === totalSlots) return prev
-      if (prev.length < totalSlots) {
-        return [...prev, ...Array(totalSlots - prev.length).fill(null)]
+    const resize = (previous: (string | null)[]) => {
+      if (previous.length === totalSlots) return previous
+      if (previous.length < totalSlots) {
+        return [...previous, ...Array(totalSlots - previous.length).fill(null)]
       }
-      return prev.slice(0, totalSlots)
-    })
+      return previous.slice(0, totalSlots)
+    }
+    setModuleIds(resize)
+    setModuleCatalogIds(resize)
   }, [totalSlots, restrictionsLoaded])
 
   const totalSP = modules.reduce((sum, m) => sum + (m?.tier ?? 0), 0)
@@ -219,11 +232,12 @@ export default function SkillEditor({
               module_id: m.id,
               position: i,
               sp_cost: m.tier,
+              catalog_id: moduleCatalogIds[i] ?? m.source_catalog_id ?? m.origin_catalog_id ?? null,
               module: m,
             }
           : null
       ),
-    [modules, skillId]
+    [modules, moduleCatalogIds, skillId]
   )
 
   const availableRestrictions = allRestrictions.filter(
@@ -264,6 +278,11 @@ export default function SkillEditor({
       next[index] = module.id
       return next
     })
+    setModuleCatalogIds((prev) => {
+      const next = [...prev]
+      next[index] = module.source_catalog_id ?? module.origin_catalog_id ?? null
+      return next
+    })
   }
 
   const removeModule = (index: number) => {
@@ -273,10 +292,21 @@ export default function SkillEditor({
       next[index] = null
       return next
     })
+    setModuleCatalogIds((prev) => {
+      const next = [...prev]
+      next[index] = null
+      return next
+    })
   }
 
   const moveModule = (from: number, to: number) => {
     setModuleIds((prev) => {
+      const next = [...prev]
+      const [moved] = next.splice(from, 1)
+      next.splice(to, 0, moved)
+      return next
+    })
+    setModuleCatalogIds((prev) => {
       const next = [...prev]
       const [moved] = next.splice(from, 1)
       next.splice(to, 0, moved)
@@ -292,9 +322,10 @@ export default function SkillEditor({
         statA,
         statB,
         moduleIds,
+        moduleCatalogIds,
         restrictionIds,
       }),
-    [name, description, statA, statB, moduleIds, restrictionIds]
+    [name, description, statA, statB, moduleIds, moduleCatalogIds, restrictionIds]
   )
 
   const lastPersistedRef = useRef(stateSnapshot)
@@ -306,6 +337,7 @@ export default function SkillEditor({
     statA,
     statB,
     moduleIds,
+    moduleCatalogIds,
     restrictionIds,
   })
   useEffect(() => {
@@ -316,9 +348,10 @@ export default function SkillEditor({
       statA,
       statB,
       moduleIds,
+      moduleCatalogIds,
       restrictionIds,
     }
-  }, [skillId, name, description, statA, statB, moduleIds, restrictionIds])
+  }, [skillId, name, description, statA, statB, moduleIds, moduleCatalogIds, restrictionIds])
 
   useEffect(() => {
     return () => {
@@ -328,6 +361,7 @@ export default function SkillEditor({
         statA: latestStateRef.current.statA,
         statB: latestStateRef.current.statB,
         moduleIds: latestStateRef.current.moduleIds,
+        moduleCatalogIds: latestStateRef.current.moduleCatalogIds,
         restrictionIds: latestStateRef.current.restrictionIds,
       })
       if (currentSnapshot === lastPersistedRef.current) return
@@ -374,6 +408,7 @@ export default function SkillEditor({
             module_id: mid,
             position: i,
             sp_cost: m.tier,
+            catalog_id: moduleCatalogIds[i] ?? m.source_catalog_id ?? m.origin_catalog_id ?? null,
           }
         })
         .filter(Boolean) as any[]

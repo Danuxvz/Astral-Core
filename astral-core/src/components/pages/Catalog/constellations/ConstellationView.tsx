@@ -10,13 +10,16 @@ import AstralCoreMenu from "./AstralCoreMenu"
 import StatTreeView from "./StatTreeView"
 import ModuleIconOnly from "./ModuleIconOnly"
 import PersistedDisclosure from "../../../ui/PersistedDisclosure"
+import { resolveModuleVariant } from "../../../../services/moduleVariants"
 import "../../../styles/ConstellationTierDisclosure.scss"
 import "../../../styles/ConstellationZoomDome.scss"
+import "../../../styles/CatalogVariantControls.scss"
 import { usePerkStore } from "../../../../db/store/PerkStore"
 
 interface ConstellationViewProps {
   catalog: Catalog
   cores: AstralCore[]
+  /** Canonical modules. The view resolves overlays only for presentation. */
   modules: Module[]
   onBack: () => void
   onPrevious: () => void
@@ -45,6 +48,8 @@ export default function ConstellationView({ catalog, cores, modules, onBack, onP
 
   const CatalogAwareModuleDetail = useMemo(() => {
     return function CatalogModuleDetail({ item }: { item: Module }) {
+      // Pass the canonical base row so the detail panel can switch between
+      // overlays without accidentally applying one overlay on top of another.
       return <ModuleDetail item={item} catalogContext={catalog} />
     }
   }, [catalog])
@@ -54,19 +59,20 @@ export default function ConstellationView({ catalog, cores, modules, onBack, onP
   const modulesByTier = useMemo(() => {
     const grouped = new Map<number, Module[]>()
     for (const tier of TIERS) grouped.set(tier, [])
-    for (const module of modules) {
-      const list = grouped.get(module.tier)
-      if (list) list.push(module)
-      else grouped.get(1)!.push(module)
+    for (const baseModule of modules) {
+      const displayed = resolveModuleVariant(baseModule, catalog.id)
+      const tier = grouped.has(displayed.tier) ? displayed.tier : 1
+      grouped.get(tier)!.push(baseModule)
     }
     for (const list of grouped.values()) {
-      list.sort((a, b) =>
-        (MODULE_TYPE_ORDER[a.module_type] ?? 9) - (MODULE_TYPE_ORDER[b.module_type] ?? 9) ||
-        a.name.localeCompare(b.name),
-      )
+      list.sort((a, b) => {
+        const av = resolveModuleVariant(a, catalog.id)
+        const bv = resolveModuleVariant(b, catalog.id)
+        return (MODULE_TYPE_ORDER[av.module_type] ?? 9) - (MODULE_TYPE_ORDER[bv.module_type] ?? 9) || av.name.localeCompare(bv.name)
+      })
     }
     return grouped
-  }, [modules])
+  }, [modules, catalog.id])
 
   const perkLoaded = usePerkStore((state) => state.loaded)
   const loadPerks = usePerkStore((state) => state.load)

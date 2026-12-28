@@ -1,32 +1,24 @@
-import { useEffect, useMemo, type ReactNode } from "react"
+import { useEffect, useMemo, useState, type ReactNode } from "react"
 import type { Catalog, Module, Tag as TagModel } from "../../../../types/Types"
 import CatalogModuleIcon from "../../../ui/CatalogModuleIcon"
 import Tag from "../../../ui/Tag"
 import ModuleTagList from "../../../ui/ModuleTagList"
 import RichText from "../../../ui/RichText"
 import TierDots from "../../../ui/TierDots"
-import { useCatalogStore, useCatalogsForModule } from "../../../../db/store/CatalogStore"
+import { useCatalogStore } from "../../../../db/store/CatalogStore"
 import { useTagStore } from "../../../../db/store/TagStore"
+import { resolveModuleVariant } from "../../../../services/moduleVariants"
 import "../../../styles/DetailPanel.scss"
+import "../../../styles/CatalogVariantControls.scss"
 
-interface ModuleDetailProps {
-  item: Module
-  catalogContext?: Catalog | null
-}
-
-interface DerivedTag {
-  slug: string
-  value?: ReactNode
-  category?: string
-}
+interface ModuleDetailProps { item: Module; catalogContext?: Catalog | null }
+interface DerivedTag { slug: string; value?: ReactNode; category?: string }
 
 function deriveSubheaderTags(module: Module, tagsBySlug: Record<string, TagModel>): DerivedTag[] {
   const out: DerivedTag[] = []
   if (module.module_type === "range" && module.range_type) {
     const known = tagsBySlug[module.range_type]
-    out.push(known?.category === "range"
-      ? { slug: module.range_type, value: module.range_value }
-      : { slug: module.range_type, value: module.range_value, category: "range" })
+    out.push(known?.category === "range" ? { slug: module.range_type, value: module.range_value } : { slug: module.range_type, value: module.range_value, category: "range" })
   } else if (module.module_type === "effect") {
     if (module.element) out.push({ slug: module.element })
     if (module.duration) out.push({ slug: module.duration, category: "duration" })
@@ -38,32 +30,59 @@ function deriveSubheaderTags(module: Module, tagsBySlug: Record<string, TagModel
 }
 
 export default function ModuleDetail({ item, catalogContext }: ModuleDetailProps) {
+  const catalogs = useCatalogStore((state) => state.catalogs)
   const catalogLoaded = useCatalogStore((state) => state.loaded)
   const loadCatalogs = useCatalogStore((state) => state.loadCatalogs)
-  const catalogById = useCatalogStore((state) => state.catalogById)
-  const catalogs = useCatalogsForModule(item.id)
   const tagLoaded = useTagStore((state) => state.loaded)
   const loadTags = useTagStore((state) => state.loadTags)
   const tagsBySlug = useTagStore((state) => state.tagsBySlug)
+  const memberships = useMemo(() => catalogs
+    .filter((catalog) => (catalog.modules ?? []).includes(item.id))
+    .sort((a, b) => {
+      if (a.id === item.origin_catalog_id) return -1
+      if (b.id === item.origin_catalog_id) return 1
+      if (Boolean(a.is_central) !== Boolean(b.is_central)) return a.is_central ? 1 : -1
+      return (a.alignment_position ?? Number.MAX_SAFE_INTEGER) - (b.alignment_position ?? Number.MAX_SAFE_INTEGER)
+        || a.name.localeCompare(b.name)
+    }), [catalogs, item.id, item.origin_catalog_id])
+  const initialCatalogId = catalogContext?.id
+    ?? item.source_catalog_id
+    ?? item.origin_catalog_id
+    ?? memberships.find((catalog) => !catalog.is_central)?.id
+    ?? memberships[0]?.id
+    ?? null
+  const [selectedCatalogId, setSelectedCatalogId] = useState<string | null>(initialCatalogId)
 
   useEffect(() => { if (!catalogLoaded) void loadCatalogs() }, [catalogLoaded, loadCatalogs])
   useEffect(() => { if (!tagLoaded) void loadTags() }, [tagLoaded, loadTags])
+  useEffect(() => { setSelectedCatalogId(catalogContext?.id ?? initialCatalogId) }, [item.id, catalogContext?.id, initialCatalogId])
 
-  const subheaderTags = useMemo(() => deriveSubheaderTags(item, tagsBySlug), [item, tagsBySlug])
-  const sourceCatalog = item.catalog_id ? catalogById[item.catalog_id] : null
-  const constellationLabel = sourceCatalog?.name ?? catalogs.map((catalog) => catalog.name).join(" · ")
+  const selectedCatalog = memberships.find((catalog) => catalog.id === selectedCatalogId) ?? null
+  const activeModule = resolveModuleVariant(item, selectedCatalog?.id ?? null)
+  const subheaderTags = useMemo(() => deriveSubheaderTags(activeModule, tagsBySlug), [activeModule, tagsBySlug])
 
   return (
     <article className="module-detail">
       <header className="module-detail-header">
-        <div className="module-detail-icon"><CatalogModuleIcon module={item} alt={item.name} size={64} catalogContext={catalogContext} /></div>
-        <h2 className="module-detail-name">{item.name}</h2>
-        <TierDots tier={item.tier} size={8} />
-        {constellationLabel && <span className="module-detail-constellation">{constellationLabel}</span>}
+        <div className="module-detail-icon"><CatalogModuleIcon module={activeModule} alt={activeModule.name} size={64} catalogContext={selectedCatalog} allowAbyssalTint /></div>
+        <h2 className="module-detail-name">{activeModule.name}</h2>
+        <TierDots tier={activeModule.tier} size={8} />
       </header>
+
+      {memberships.length > 0 && <nav className="module-detail-variant-tabs" aria-label="Module constellation version">
+        {memberships.map((catalog) => <button
+          key={catalog.id}
+          type="button"
+          className={`module-detail-variant-tab${catalog.id === selectedCatalogId ? " is-active" : ""}${catalog.is_central ? " is-abyssal" : ""}`}
+          style={{ "--variant-color": catalog.color || "#7aa2f7" } as React.CSSProperties}
+          onClick={() => setSelectedCatalogId(catalog.id)}
+          aria-pressed={catalog.id === selectedCatalogId}
+        ><span className="module-detail-variant-dot" />{catalog.name}</button>)}
+      </nav>}
+
       {subheaderTags.length > 0 && <div className="module-detail-subheader-tags">{subheaderTags.map((tag, index) => <Tag key={`${tag.slug}-${index}`} slug={tag.slug} value={tag.value} category={tag.category} />)}</div>}
-      <div className="module-detail-description"><RichText text={item.description} /></div>
-      <ModuleTagList module={item} className="module-detail-tag-list" excludeSlugs={subheaderTags.map((tag) => tag.slug)} />
+      <div className="module-detail-description"><RichText text={activeModule.description} /></div>
+      <ModuleTagList module={activeModule} className="module-detail-tag-list" excludeSlugs={subheaderTags.map((tag) => tag.slug)} />
     </article>
   )
 }

@@ -22,15 +22,13 @@ export interface SkillModule {
   position: number
   sp_cost: number
   module_restriction_id?: string
+  /** Constellation overlay selected for this use of the shared module. */
+  catalog_id?: string | null
 }
 
-export interface SkillRestriction {
-  skill_id: string
-  restriction_id: string
-}
+export interface SkillRestriction { skill_id: string; restriction_id: string }
 
-export interface SkillRestrictionDef
-  extends Omit<BaseContent, "contentType" | "tags"> {
+export interface SkillRestrictionDef extends Omit<BaseContent, "contentType" | "tags"> {
   slots_bonus: number
   ep_cost: number
   no_passive?: boolean
@@ -49,5 +47,6 @@ export interface SkillDraftPayload {
   statA: StatKey
   statB: StatKey
   moduleIds: (string | null)[]
+  moduleCatalogIds?: (string | null)[]
   restrictionIds: string[]
 }

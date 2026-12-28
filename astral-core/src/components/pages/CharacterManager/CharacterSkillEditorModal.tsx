@@ -9,6 +9,7 @@ import { usePerkStore } from "../../../db/store/PerkStore"
 import SlotGrid, { type GridSlot } from "../../ui/SlotGrid"
 import SlotListView from "../../ui/SlotListView"
 import ModulePickerModal from "../../ui/ModulePickerModal"
+import { resolveModuleVariant } from "../../../services/moduleVariants"
 import BatteryIcon from "../../ui/BatteryIcon"
 import SkillTypeIcon from "../../ui/SkillTypeIcon"
 import { PRIMARY_STATS, STAT_LABELS } from "../Catalog/skills/skillsConfig"
@@ -22,6 +23,7 @@ export interface CharacterSkillSavePayload {
   statA: StatKey
   statB: StatKey
   moduleIds: (string | null)[]
+  moduleCatalogIds: (string | null)[]
   restrictionIds: string[]
   slots: number
   baseSPCost: number
@@ -68,6 +70,7 @@ export default function CharacterSkillEditorModal({
   onClose,
 }: CharacterSkillEditorModalProps) {
   const ownedCharacterPerks = useCharacterStore((state) => state.data?.perks ?? [])
+  const ownedCharacterModules = useCharacterStore((state) => state.data?.modules ?? [])
   const perkDefinitions = usePerkStore((state) => state.perks)
   const perkStoreLoaded = usePerkStore((state) => state.loaded)
   const loadPerks = usePerkStore((state) => state.load)
@@ -80,11 +83,13 @@ export default function CharacterSkillEditorModal({
 
   const [skillId] = useState(draftPayload?.skillId ?? (isEditing && initialData?.created_by === ownerId ? initialData.id : crypto.randomUUID()))
   const seededModuleIds = draftPayload?.moduleIds ?? (initialData ? initialData.modules.map((slot) => slot?.module_id ?? null) : Array(BASE_SLOT_COUNT).fill(null))
+  const seededModuleCatalogIds = draftPayload?.moduleCatalogIds ?? (initialData ? initialData.modules.map((slot) => slot?.catalog_id ?? null) : Array(BASE_SLOT_COUNT).fill(null))
   const [name, setName] = useState(draftPayload?.name ?? initialData?.name ?? "")
   const [description, setDescription] = useState(draftPayload?.description ?? initialData?.description ?? "")
   const [statA, setStatA] = useState<StatKey>(draftPayload?.statA ?? initialData?.stat_a ?? "mig")
   const [statB, setStatB] = useState<StatKey>(draftPayload?.statB ?? initialData?.stat_b ?? "dex")
   const [moduleIds, setModuleIds] = useState<(string | null)[]>(seededModuleIds)
+  const [moduleCatalogIds, setModuleCatalogIds] = useState<(string | null)[]>(seededModuleCatalogIds)
   const [restrictionIds, setRestrictionIds] = useState<string[]>(draftPayload?.restrictionIds ?? initialData?.restriction_ids ?? [])
   const [publish, setPublish] = useState(draftPayload?.publish ?? Boolean(isEditing && initialData?.created_by === ownerId && initialData?.status === "active"))
   const [pickerIndex, setPickerIndex] = useState<number | null>(null)
@@ -94,7 +99,11 @@ export default function CharacterSkillEditorModal({
   const [error, setError] = useState<string | null>(null)
 
   const ownedModuleById = useMemo(() => Object.fromEntries(ownedModules.map((module) => [module.id, module])), [ownedModules])
-  const modules = useMemo<(Module | null)[]>(() => moduleIds.map((id) => id ? ownedModuleById[id] ?? allModules.find((module) => module.id === id) ?? null : null), [moduleIds, ownedModuleById, allModules])
+  const modules = useMemo<(Module | null)[]>(() => moduleIds.map((id, index) => {
+    if (!id) return null
+    const base = ownedModuleById[id] ?? allModules.find((module) => module.id === id) ?? null
+    return base ? resolveModuleVariant(base, moduleCatalogIds[index] ?? null) : null
+  }), [moduleIds, moduleCatalogIds, ownedModuleById, allModules])
   const restrictionById = useMemo(() => Object.fromEntries(ownedRestrictions.map((restriction) => [restriction.id, restriction])), [ownedRestrictions])
   const statRequirements = useMemo(() => getSkillStatRequirements(modules), [modules])
   const effectiveStatA = statRequirements[0] ?? statA
@@ -105,6 +114,11 @@ export default function CharacterSkillEditorModal({
 
   useEffect(() => {
     setModuleIds((current) => current.length === totalSlots
+      ? current
+      : current.length < totalSlots
+        ? [...current, ...Array(totalSlots - current.length).fill(null)]
+        : current.slice(0, totalSlots))
+    setModuleCatalogIds((current) => current.length === totalSlots
       ? current
       : current.length < totalSlots
         ? [...current, ...Array(totalSlots - current.length).fill(null)]
@@ -123,12 +137,25 @@ export default function CharacterSkillEditorModal({
     module_id: module.id,
     position: index,
     sp_cost: module.tier,
+    catalog_id: moduleCatalogIds[index] ?? null,
     module,
-  }) : null), [modules, initialData?.id])
+  }) : null), [modules, moduleCatalogIds, initialData?.id])
 
   const availableRestrictions = ownedRestrictions.filter((restriction) => !restrictionIds.includes(restriction.id))
   const canAddRestriction = restrictionIds.length < restrictionLimit && availableRestrictions.length > 0
   const ownedModuleIds = ownedModules.map((module) => module.id)
+  const ownedCatalogIdsByModule = useMemo(() => {
+    const result: Record<string, (string | null)[]> = {}
+    for (const row of ownedCharacterModules) {
+      const sourceCatalogId = row.catalog_id
+        ?? (row.source === "catalog" ? row.source_id ?? null : null)
+      if (sourceCatalogId) {
+        const sources = result[row.module_id] ?? (result[row.module_id] = [])
+        if (!sources.includes(sourceCatalogId)) sources.push(sourceCatalogId)
+      }
+    }
+    return result
+  }, [ownedCharacterModules])
 
   const makePayload = (): CharacterSkillSavePayload => ({
     skillId,
@@ -137,6 +164,7 @@ export default function CharacterSkillEditorModal({
     statA: effectiveStatA,
     statB: effectiveStatB,
     moduleIds: [...moduleIds],
+    moduleCatalogIds: [...moduleCatalogIds],
     restrictionIds: [...restrictionIds],
     slots: totalSlots,
     baseSPCost,
@@ -146,8 +174,8 @@ export default function CharacterSkillEditorModal({
   })
 
   const snapshot = useMemo(() => JSON.stringify({
-    name, description, statA, statB, moduleIds, restrictionIds, publish,
-  }), [name, description, statA, statB, moduleIds, restrictionIds, publish])
+    name, description, statA, statB, moduleIds, moduleCatalogIds, restrictionIds, publish,
+  }), [name, description, statA, statB, moduleIds, moduleCatalogIds, restrictionIds, publish])
   const lastPersistedRef = useRef(snapshot)
   const latestSnapshotRef = useRef(snapshot)
   const latestPayloadRef = useRef(makePayload())
@@ -188,20 +216,18 @@ export default function CharacterSkillEditorModal({
       next[index] = module.id
       return next
     })
+    setModuleCatalogIds((current) => { const next = [...current]; next[index] = module.source_catalog_id ?? null; return next })
   }
 
-  const removeModule = (index: number) => setModuleIds((current) => {
-    const next = [...current]
-    next[index] = null
-    return next
-  })
+  const removeModule = (index: number) => {
+    setModuleIds((current) => { const next = [...current]; next[index] = null; return next })
+    setModuleCatalogIds((current) => { const next = [...current]; next[index] = null; return next })
+  }
 
-  const moveModule = (from: number, to: number) => setModuleIds((current) => {
-    const next = [...current]
-    const [moved] = next.splice(from, 1)
-    next.splice(to, 0, moved)
-    return next
-  })
+  const moveModule = (from: number, to: number) => {
+    setModuleIds((current) => { const next = [...current]; const [moved] = next.splice(from, 1); next.splice(to, 0, moved); return next })
+    setModuleCatalogIds((current) => { const next = [...current]; const [moved] = next.splice(from, 1); next.splice(to, 0, moved); return next })
+  }
 
   const addRestriction = (id: string) => {
     if (!id || restrictionIds.includes(id) || restrictionIds.length >= restrictionLimit) return
@@ -305,6 +331,7 @@ export default function CharacterSkillEditorModal({
         onPick={(module) => { setModuleAt(pickerIndex, module); setPickerIndex(null) }}
         onClose={() => setPickerIndex(null)}
         selectedIds={moduleIds.filter((id): id is string => Boolean(id))}
+        ownedCatalogIdsByModule={ownedCatalogIdsByModule}
         sortMode="type"
       />}
     </div>

@@ -1,58 +1,45 @@
 import { useEffect } from "react"
 import type { Module, Catalog } from "../../types/Types"
 import ModuleIcon from "./ModuleIcon"
-import { useCatalogStore, useCatalogsForModule } from "../../db/store/CatalogStore"
+import { useCatalogStore } from "../../db/store/CatalogStore"
+import { resolveModuleVariant } from "../../services/moduleVariants"
 
 interface CatalogModuleIconProps {
-  module: Pick<Module, "id" | "name" | "icon" | "icon_tint"> & Partial<Pick<Module, "catalog_id" | "variant_type">>
+  module: Pick<Module, "id" | "name" | "icon" | "icon_tint"> & Partial<Module>
   size?: number
   alt?: string
   catalogContext?: Catalog | null
   allowAbyssalTint?: boolean
-  /** Generic item modules are intentionally not affiliated with a constellation. */
   colorless?: boolean
 }
 
-export default function CatalogModuleIcon({
-  module,
-  size = 40,
-  alt,
-  catalogContext,
-  allowAbyssalTint = true,
-  colorless = false,
-}: CatalogModuleIconProps) {
+export default function CatalogModuleIcon({ module, size = 40, alt, catalogContext, allowAbyssalTint = false, colorless = false }: CatalogModuleIconProps) {
   const catalogsLoaded = useCatalogStore((state) => state.loaded)
   const loadCatalogs = useCatalogStore((state) => state.loadCatalogs)
-  const catalogById = useCatalogStore((state) => state.catalogById)
-  const moduleCatalogs = useCatalogsForModule(module.id)
+  const catalogs = useCatalogStore((state) => state.catalogs)
+  useEffect(() => { if (!catalogsLoaded) void loadCatalogs() }, [catalogsLoaded, loadCatalogs])
 
-  useEffect(() => {
-    if (!catalogsLoaded) void loadCatalogs()
-  }, [catalogsLoaded, loadCatalogs])
+  const memberships = catalogs.filter((catalog) => (catalog.modules ?? []).includes(module.id))
+  const preferred = catalogContext
+    ?? (module.source_catalog_id ? catalogs.find((catalog) => catalog.id === module.source_catalog_id) : undefined)
+    ?? (module.origin_catalog_id ? catalogs.find((catalog) => catalog.id === module.origin_catalog_id) : undefined)
+    ?? memberships.find((catalog) => !catalog.is_central)
+    ?? memberships[0]
+    ?? null
+  const effective = colorless
+    ? (module as Module)
+    : resolveModuleVariant(module as Module, preferred?.id ?? null)
+  const tintAllowed = !colorless && Boolean(effective.icon_tint) && Boolean(preferred?.color)
+    && (!preferred?.is_central || allowAbyssalTint || catalogContext?.is_central === true)
+  const tintColor = tintAllowed ? preferred?.color ?? undefined : undefined
 
-  const recordCatalog = module.catalog_id ? catalogById[module.catalog_id] ?? null : null
-  const fallbackCatalog = moduleCatalogs.find((catalog) => !catalog.is_central) ?? null
-  // A No Catalog variant is explicitly neutral even when rendered inside a
-  // catalog-scoped surface. It must not inherit that surface's color.
-  const displayCatalog = module.variant_type === "none"
-    ? null
-    : recordCatalog ?? catalogContext ?? fallbackCatalog
-  const isAbyssal = displayCatalog?.is_central === true
-  const tintColor = colorless
-    ? undefined
-    : module.icon_tint && displayCatalog && (!isAbyssal || allowAbyssalTint)
-      ? displayCatalog.color ?? undefined
-      : undefined
-
-  return (
-    <span
-      className={"catalog-module-icon" + (isAbyssal && !colorless ? " catalog-module-icon--abyssal" : "")}
-      data-module-id={module.id}
-      data-catalog-context={displayCatalog?.id ?? ""}
-      data-colorless={colorless ? "true" : "false"}
-      style={{ display: "inline-flex", alignItems: "center", justifyContent: "center" }}
-    >
-      <ModuleIcon icon={module.icon} alt={alt ?? module.name} size={size} tintColor={tintColor} />
-    </span>
-  )
+  return <span
+    className={"catalog-module-icon" + (preferred?.is_central && tintAllowed ? " catalog-module-icon--abyssal" : "")}
+    data-module-id={module.id}
+    data-catalog-context={preferred?.id ?? ""}
+    data-colorless={colorless ? "true" : "false"}
+    style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", color: colorless ? "#ffffff" : undefined }}
+  >
+    <ModuleIcon icon={effective.icon} alt={alt ?? effective.name} size={size} tintColor={tintColor} />
+  </span>
 }

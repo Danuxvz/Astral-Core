@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react"
 import { createPortal } from "react-dom"
-import type { FilterValue, Module, Catalog, SortOption, ModuleVariantType } from "../../types/Types"
+import type { FilterValue, Module, Catalog, SortOption } from "../../types/Types"
 import { useModuleStore } from "../../db/store/ModuleStore"
 import { useCatalogStore } from "../../db/store/CatalogStore"
 import SearchBar from "./SearchBar"
@@ -12,14 +12,12 @@ import RichText from "./RichText"
 import ModuleTagList from "./ModuleTagList"
 import TierDots from "./TierDots"
 import { modulesConfig } from "../pages/Catalog/modules/modulesConfig"
+import { resolveModuleVariant } from "../../services/moduleVariants"
 import "../styles/ModulePickerModal.scss"
 import "../styles/ModulePickerModalOverrides.scss"
-import "../styles/ModulePickerCatalogSelector.scss"
+import "../styles/CatalogVariantControls.scss"
 
 export type ModulePickerSortMode = "type" | "catalog" | "alpha"
-type ModuleVariantFilter = ModuleVariantType | "all"
-const ALL_CATALOG_SOURCES = "__all_module_sources__"
-
 interface ModulePickerModalProps {
   onPick: (module: Module) => void
   onClose: () => void
@@ -31,39 +29,33 @@ interface ModulePickerModalProps {
   ownedModuleIds?: string[]
   showUnownedToggle?: boolean
   colorlessIcons?: boolean
-  /** Restricts the modal to a distinct module variant family. */
-  variantTypeFilter?: ModuleVariantFilter
-  /** Show a source-catalog selector; it defaults to All sources unless a default is supplied. */
+  /** Catalog IDs from which this character owns the module. Null denotes a generic item source. */
+  ownedCatalogIdsByModule?: Record<string, (string | null)[]>
+  /** Backwards-compatible item picker options: No Catalog is the item default. */
   showCatalogSelector?: boolean
   defaultCatalogId?: string | null
-  /** Optional exact source catalog filter (null means No Catalog). */
   catalogIdFilter?: string | null
+  variantTypeFilter?: string | "none" | "catalog" | "abyssal" | "all"
 }
 
 const SORT_MODES: SortOption<Module, Record<string, Catalog[]>>[] = [
-  { key: "type", label: "Type" },
-  { key: "catalog", label: "Constellation" },
-  { key: "alpha", label: "A–Z" },
+  { key: "type", label: "Type" }, { key: "catalog", label: "Constellation" }, { key: "alpha", label: "A–Z" },
 ]
 
-function ModulePreview({ module, catalogContext, colorlessIcons }: { module: Module; catalogContext?: Catalog | null; colorlessIcons: boolean }) {
-  return (
-    <div className="module-picker-preview">
-      <div className="module-picker-preview-header">
-        <CatalogModuleIcon module={module} alt="" size={22} catalogContext={catalogContext} colorless={colorlessIcons} />
-        <span className="module-picker-preview-name">{module.name}</span>
-        <TierDots tier={module.tier} size={7} />
-      </div>
-      {module.description && <div className="module-picker-preview-desc"><RichText text={module.description} /> </div>}
-      <ModuleTagList module={module} className="module-picker-preview-tags" />
-    </div>
-  )
+function ModulePreview({ module, catalog, baseOnly = false }: { module: Module; catalog?: Catalog | null; baseOnly?: boolean }) {
+  const effective = baseOnly ? module : resolveModuleVariant(module, catalog?.id ?? null)
+  return <div className="module-picker-preview">
+    <div className="module-picker-preview-header"><CatalogModuleIcon module={module} alt="" size={22} catalogContext={catalog} allowAbyssalTint colorless={baseOnly} /><span className="module-picker-preview-name">{effective.name}</span><TierDots tier={effective.tier} size={7} /></div>
+    {effective.description && <div className="module-picker-preview-desc"><RichText text={effective.description} /></div>}
+    <ModuleTagList module={effective} className="module-picker-preview-tags" />
+  </div>
 }
 
 export default function ModulePickerModal({
   onPick, onClose, selectedIds = [], sortMode = "catalog", catalogContext, availableModules,
   additionalModules = [], ownedModuleIds, showUnownedToggle = false, colorlessIcons = false,
-  variantTypeFilter = "all", catalogIdFilter, showCatalogSelector = false, defaultCatalogId = null,
+  ownedCatalogIdsByModule, showCatalogSelector = false, defaultCatalogId = null,
+  catalogIdFilter, variantTypeFilter = "all",
 }: ModulePickerModalProps) {
   const modules = useModuleStore((state) => state.modules)
   const loadModules = useModuleStore((state) => state.load)
@@ -74,30 +66,24 @@ export default function ModulePickerModal({
   const [activeFilters, setActiveFilters] = useState<Record<string, FilterValue[]>>({})
   const [showUnowned, setShowUnowned] = useState(false)
   const [currentSort, setCurrentSort] = useState<ModulePickerSortMode>(sortMode)
-  const [selectedCatalogId, setSelectedCatalogId] = useState<string | null | typeof ALL_CATALOG_SOURCES>(
-    defaultCatalogId === undefined ? ALL_CATALOG_SOURCES : defaultCatalogId,
-  )
+  const [sourceForModule, setSourceForModule] = useState<string | null>(null)
+  const [abyssalMode, setAbyssalMode] = useState(false)
+  const baseOnlyMode = colorlessIcons || (showCatalogSelector && defaultCatalogId === null) || variantTypeFilter === "none"
   const ownedSet = useMemo(() => new Set(ownedModuleIds ?? []), [ownedModuleIds])
-  const ownedOnlyModules = availableModules ?? modules
+  const baseModules = availableModules ?? modules
   const pickerModules = useMemo(() => {
-    const source = !showUnownedToggle || !showUnowned
-      ? ownedOnlyModules
-      : [...new Map([...ownedOnlyModules, ...additionalModules].map((module) => [module.id, module])).values()]
-    return source.filter((module) => {
-      if (showCatalogSelector && selectedCatalogId !== ALL_CATALOG_SOURCES) {
-        if ((module.catalog_id ?? null) !== selectedCatalogId) return false
-        const expectedVariant = selectedCatalogId === null
-          ? "none"
-          : catalogs.find((catalog) => catalog.id === selectedCatalogId)?.is_central === true
-            ? "abyssal"
-            : "catalog"
-        if (module.variant_type !== expectedVariant) return false
-      }
-      if (variantTypeFilter !== "all" && (module.variant_type ?? "legacy") !== variantTypeFilter) return false
-      if (!showCatalogSelector && catalogIdFilter !== undefined && (module.catalog_id ?? null) !== catalogIdFilter) return false
-      return true
-    })
-  }, [showUnownedToggle, showUnowned, ownedOnlyModules, additionalModules, variantTypeFilter, catalogIdFilter, showCatalogSelector, selectedCatalogId, catalogs])
+    if (!showUnownedToggle || !showUnowned) return baseModules
+    return [...new Map([...baseModules, ...additionalModules].map((module) => [module.id, module])).values()]
+  }, [showUnownedToggle, showUnowned, baseModules, additionalModules])
+  const hasAbyssalOptions = useMemo(() => pickerModules.some((module) => {
+    const ownedIds = ownedCatalogIdsByModule?.[module.id]
+    return catalogs.some((catalog) =>
+      Boolean(catalog.is_central)
+      && (catalog.modules ?? []).includes(module.id)
+      && (catalogIdFilter === undefined || catalog.id === catalogIdFilter)
+      && (!ownedCatalogIdsByModule || Boolean(ownedIds?.includes(catalog.id)))
+    )
+  }), [pickerModules, catalogs, ownedCatalogIdsByModule, catalogIdFilter])
 
   useEffect(() => { void loadModules(); void loadCatalogs() }, [loadModules, loadCatalogs])
   useEffect(() => {
@@ -106,13 +92,10 @@ export default function ModulePickerModal({
     return () => window.removeEventListener("keydown", onKey)
   }, [onClose])
 
-  const handleToggleFilter = (key: string, value: FilterValue) => {
-    setActiveFilters((previous) => {
-      const current = previous[key] ?? []
-      const next = current.includes(value) ? current.filter((entry) => entry !== value) : [...current, value]
-      return { ...previous, [key]: next }
-    })
-  }
+  const handleToggleFilter = (key: string, value: FilterValue) => setActiveFilters((previous) => {
+    const current = previous[key] ?? []
+    return { ...previous, [key]: current.includes(value) ? current.filter((entry) => entry !== value) : [...current, value] }
+  })
 
   const groupedByTier = useMemo(() => {
     const query = search.trim().toLowerCase()
@@ -123,75 +106,124 @@ export default function ModulePickerModal({
         return !values?.length || filter.match(module, values, moduleToCatalogs as Record<string, Catalog[]>)
       })
     })
+    const typeOrder: Record<string, number> = { effect: 0, range: 1, special: 2 }
+    const catalogName = (module: Module) => moduleToCatalogs[module.id]?.find((catalog) => catalog.id === module.origin_catalog_id)?.name
+      ?? moduleToCatalogs[module.id]?.find((catalog) => !catalog.is_central)?.name ?? "\uffff"
+    const preferredCatalogId = (module: Module) => {
+      const memberships = catalogs.filter((catalog) => (catalog.modules ?? []).includes(module.id))
+      const origin = memberships.find((catalog) => catalog.id === module.origin_catalog_id)
+        ?? memberships.find((catalog) => !catalog.is_central)
+        ?? memberships[0]
+      const abyssal = memberships.find((catalog) => catalog.is_central)
+      // The quick toggle is for the common origin/Abyssal pair only. Modules
+      // with three or more constellation sources retain explicit source choice.
+      if (abyssalMode && memberships.length <= 2 && abyssal) return abyssal.id
+      return origin?.id ?? module.origin_catalog_id ?? null
+    }
+    const version = (module: Module) => resolveModuleVariant(module, preferredCatalogId(module))
     const byTier = new Map<number, Module[]>()
     for (const module of filtered) {
-      const bucket = byTier.get(module.tier) ?? []
-      bucket.push(module)
-      byTier.set(module.tier, bucket)
+      const tier = version(module).tier
+      byTier.set(tier, [...(byTier.get(tier) ?? []), module])
     }
-    const typeOrder: Record<string, number> = { effect: 0, range: 1, special: 2 }
-    const catalogName = (module: Module) => catalogs.find((catalog) => catalog.id === module.catalog_id)?.name ?? "No Catalog"
-    return [...byTier.entries()].sort((a, b) => a[0] - b[0]).map(([tier, list]) => {
-      const sorted = [...list].sort((a, b) => {
-        if (currentSort === "alpha") return a.name.localeCompare(b.name)
-        const type = (typeOrder[a.module_type] ?? 9) - (typeOrder[b.module_type] ?? 9)
-        const catalog = catalogName(a).localeCompare(catalogName(b))
-        return currentSort === "type" ? type || catalog || a.name.localeCompare(b.name) : catalog || type || a.name.localeCompare(b.name)
-      })
-      return [tier, sorted] as [number, Module[]]
-    })
-  }, [pickerModules, search, activeFilters, moduleToCatalogs, currentSort, catalogs])
+    return [...byTier.entries()].sort((a,b) => a[0]-b[0]).map(([tier, list]) => [tier, [...list].sort((a,b) => {
+      const av = version(a), bv = version(b)
+      if (currentSort === "alpha") return av.name.localeCompare(bv.name)
+      const type = (typeOrder[av.module_type] ?? 9) - (typeOrder[bv.module_type] ?? 9)
+      const cat = catalogName(a).localeCompare(catalogName(b))
+      return currentSort === "type" ? type || cat || av.name.localeCompare(bv.name) : cat || type || av.name.localeCompare(bv.name)
+    })] as [number, Module[]])
+  }, [pickerModules, search, activeFilters, moduleToCatalogs, currentSort, catalogContext, catalogs, abyssalMode])
 
-  return createPortal(
-    <div className="module-picker-backdrop" onClick={onClose}>
-      <div className="module-picker-modal" onClick={(event) => event.stopPropagation()}>
-        <header className="module-picker-header">
-          <h3>Select module{showCatalogSelector ? ` · ${selectedCatalogId === ALL_CATALOG_SOURCES ? "All sources" : catalogs.find((catalog) => catalog.id === selectedCatalogId)?.name ?? "No Catalog"}` : variantTypeFilter === "none" ? " · No Catalog" : ""}</h3>
-          <button type="button" className="module-picker-close" onClick={onClose} aria-label="Close">×</button>
-        </header>
-        {showCatalogSelector && <label className="module-picker-catalog-selector">
-          <span>Source catalog</span>
-          <select value={selectedCatalogId === ALL_CATALOG_SOURCES ? ALL_CATALOG_SOURCES : selectedCatalogId ?? ""} onChange={(event) => {
-            const value = event.target.value
-            setSelectedCatalogId(value === ALL_CATALOG_SOURCES ? ALL_CATALOG_SOURCES : value || null)
-            setSearch("")
-            setActiveFilters({})
-          }}>
-            <option value={ALL_CATALOG_SOURCES}>All sources</option>
-            <option value="">No Catalog</option>
-            {catalogs.map((catalog) => <option key={catalog.id} value={catalog.id}>{catalog.is_central ? "Abyssal · " : ""}{catalog.name}</option>)}
-          </select>
-        </label>}
-        <SearchBar value={search} onChange={setSearch} placeholder="Search modules…" trailing={<SortToggle modes={SORT_MODES} currentKey={currentSort} onChange={(key) => setCurrentSort(key as ModulePickerSortMode)} />} />
-        {showUnownedToggle && (
-          <label className="module-picker-unowned-toggle">
-            <input type="checkbox" checked={showUnowned} onChange={(event) => setShowUnowned(event.target.checked)} />
-            <span>Show unowned modules</span>
-          </label>
-        )}
-        <FilterPanel filters={modulesConfig.filters} items={pickerModules} active={activeFilters} onToggle={handleToggleFilter} onClear={() => setActiveFilters({})} context={moduleToCatalogs as Record<string, Catalog[]>} />
-        <div className="module-picker-list">
-          {groupedByTier.length === 0 ? <div className="module-picker-empty">No matching modules.</div> : groupedByTier.map(([tier, list]) => (
-            <section key={tier} className="module-picker-tier">
-              <div className="module-picker-tier-label" aria-label={`Tier ${tier}`}><TierDots tier={tier} size={7} /></div>
-              <div className="module-picker-grid">
-                {list.map((module) => {
-                  const selected = selectedIds.includes(module.id)
-                  const isOwned = ownedModuleIds ? ownedSet.has(module.id) : true
-                  return (
-                    <HoverPopup key={module.id} content={<ModulePreview module={module} catalogContext={catalogContext} colorlessIcons={colorlessIcons || variantTypeFilter === "none"} />} maxWidth={320}>
-                      <button type="button" className={`module-picker-cell${selected ? " is-selected" : ""}${!isOwned ? " is-unowned" : ""}`} onClick={() => { if (isOwned) { onPick(module); onClose() } }} disabled={!isOwned} aria-label={isOwned ? module.name : `${module.name}, not owned`} aria-pressed={selected} title={!isOwned ? `${module.name} · Not in Self Core` : selected ? `${module.name} · Selected` : module.name}>
-                        <CatalogModuleIcon module={module} alt="" size={28} catalogContext={catalogContext} colorless={colorlessIcons || variantTypeFilter === "none"} />
-                      </button>
-                    </HoverPopup>
-                  )
-                })}
-              </div>
-            </section>
-          ))}
+  const sourceOptions = (module: Module): (Catalog | null)[] => {
+    if (baseOnlyMode) return [null]
+    const memberships = catalogs.filter((catalog) => (catalog.modules ?? []).includes(module.id))
+    const ownedIds = ownedCatalogIdsByModule?.[module.id]
+    if (catalogIdFilter !== undefined && !memberships.some((catalog) => catalog.id === catalogIdFilter)) return []
+    const sortSources = (options: Catalog[]) => [...options].sort((a, b) => {
+      if (a.id === module.origin_catalog_id) return -1
+      if (b.id === module.origin_catalog_id) return 1
+      if (Boolean(a.is_central) !== Boolean(b.is_central)) return a.is_central ? 1 : -1
+      return (a.alignment_position ?? Number.MAX_SAFE_INTEGER) - (b.alignment_position ?? Number.MAX_SAFE_INTEGER)
+        || a.name.localeCompare(b.name)
+    })
+    if (ownedCatalogIdsByModule) {
+      if (!ownedIds) return []
+      const options = sortSources(memberships.filter((catalog) => ownedIds.includes(catalog.id))) as (Catalog | null)[]
+      if (ownedIds.includes(null)) options.push(null)
+      return options
+    }
+    return sortSources(memberships)
+  }
+
+  const selectModule = (module: Module, catalog: Catalog | null) => {
+    const effective = resolveModuleVariant(module, catalog?.id ?? null)
+    onPick({ ...effective, source_catalog_id: catalog?.id ?? null })
+    onClose()
+  }
+
+  return createPortal(<div className="module-picker-backdrop" onClick={onClose}>
+    <div className="module-picker-modal" onClick={(event) => event.stopPropagation()}>
+      <header className="module-picker-header"><h3>Select module</h3><button type="button" className="module-picker-close" onClick={onClose} aria-label="Close">×</button></header>
+      <SearchBar value={search} onChange={setSearch} placeholder="Search modules…" trailing={<SortToggle modes={SORT_MODES} currentKey={currentSort} onChange={(key) => setCurrentSort(key as ModulePickerSortMode)} />} />
+      {showUnownedToggle && <label className="module-picker-unowned-toggle"><input type="checkbox" checked={showUnowned} onChange={(event) => setShowUnowned(event.target.checked)} /><span>Show unowned modules</span></label>}
+      {hasAbyssalOptions && !baseOnlyMode && (
+        <div className="module-picker-variant-toolbar">
+          <span className="module-picker-variant-label">Variant</span>
+          <button
+            type="button"
+            className={`module-picker-abyssal-toggle${abyssalMode ? " is-active" : ""}`}
+            aria-pressed={abyssalMode}
+            onClick={() => { setAbyssalMode((active) => !active); setSourceForModule(null) }}
+          >
+            <span className="module-picker-abyssal-indicator" aria-hidden="true" />
+            Abyssal
+          </button>
         </div>
+      )}
+      <FilterPanel filters={modulesConfig.filters} items={pickerModules} active={activeFilters} onToggle={handleToggleFilter} onClear={() => setActiveFilters({})} context={moduleToCatalogs as Record<string, Catalog[]>} />
+      <div className="module-picker-list">
+        {groupedByTier.length === 0 ? <div className="module-picker-empty">No matching modules.</div> : groupedByTier.map(([tier,list]) => <section key={tier} className="module-picker-tier">
+          <div className="module-picker-tier-label" aria-label={`Tier ${tier}`}><TierDots tier={tier} size={7} /></div>
+          <div className="module-picker-grid">{list.map((module) => {
+            const selected = selectedIds.includes(module.id)
+            const options = sourceOptions(module)
+            const isOwned = (ownedModuleIds ? ownedSet.has(module.id) : true) && options.length > 0
+            const chooseSource = sourceForModule === module.id
+            const findOption = (catalogId: string | null | undefined): Catalog | null =>
+              catalogId ? options.find((option) => option?.id === catalogId) ?? null : null
+            const defaultOption: Catalog | null = findOption(defaultCatalogId)
+              ?? findOption(module.origin_catalog_id)
+              ?? findOption(catalogContext?.id)
+              ?? options.find((option) => Boolean(option && !option.is_central))
+              ?? options[0]
+              ?? null
+            const abyssalOption = options.find((option) => Boolean(option?.is_central)) ?? null
+            const allMemberships = catalogs.filter((catalog) => (catalog.modules ?? []).includes(module.id))
+            const needsManualSourceChoice = allMemberships.length > 2 && options.length > 1
+            const quickOption = abyssalMode && !needsManualSourceChoice && abyssalOption
+              ? abyssalOption
+              : defaultOption
+            return <div className="module-picker-entry" key={module.id}>
+              <HoverPopup content={<ModulePreview module={module} catalog={quickOption} baseOnly={baseOnlyMode} />} maxWidth={320}>
+                <button type="button" className={`module-picker-cell${selected ? " is-selected" : ""}${!isOwned ? " is-unowned" : ""}`} onClick={() => {
+                  if (!isOwned) return
+                  if (needsManualSourceChoice && !baseOnlyMode) setSourceForModule(chooseSource ? null : module.id)
+                  else selectModule(module, quickOption)
+                }} disabled={!isOwned} aria-label={isOwned ? module.name : `${module.name}, not owned`} aria-pressed={selected} title={module.name}>
+                  <CatalogModuleIcon module={module} alt="" size={28} catalogContext={quickOption} allowAbyssalTint colorless={baseOnlyMode} />
+                </button>
+              </HoverPopup>
+              {chooseSource && <div className="module-picker-source-choice">
+                <strong>Choose constellation version</strong>
+                {options.map((catalog) => <button key={catalog?.id ?? "base"} type="button" onClick={() => selectModule(module,catalog)}>
+                  <span className="module-picker-source-swatch" style={{ background: catalog?.color ?? "#94a3b8" }} />{catalog?.name ?? "No constellation"}
+                </button>)}
+              </div>}
+            </div>
+          })}</div>
+        </section>)}
       </div>
-    </div>,
-    document.body,
-  )
+    </div>
+  </div>, document.body)
 }

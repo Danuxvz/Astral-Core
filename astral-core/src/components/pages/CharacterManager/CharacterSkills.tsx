@@ -7,6 +7,7 @@ import { usePerkStore } from "../../../db/store/PerkStore"
 import { useSkillRestrictionStore } from "../../../db/store/SkillRestrictionStore"
 import { useCatalogStore } from "../../../db/store/CatalogStore"
 import { fetchModulesByIds } from "../../../services/ModuleService"
+import { resolveModuleVariant } from "../../../services/moduleVariants"
 import { fetchPerksByIds } from "../../../services/PerkService"
 import { saveSkill } from "../../../services/SkillService"
 import { getCreatorIdentity } from "../../../services/CreatorService"
@@ -35,7 +36,6 @@ import CharacterSkillTemplateModal from "./CharacterSkillTemplateModal"
 import SkillDetailView from "../Catalog/skills/SkillDetailView"
 import CharacterValueStrip from "./CharacterValueStrip"
 import "../../styles/CharacterSkills.scss"
-import "../../styles/CharacterDragSurfaces.scss"
 import "../../styles/CharacterSkillDrafts.scss"
 import "../../styles/CharacterManagerCompactOverrides.scss"
 
@@ -87,11 +87,11 @@ function calculateSkillSPCost(skill: SkillWithModules, restrictions: SkillRestri
   return moduleTierCost * getCharacterSkillSPMultiplier(skill.restriction_ids ?? [], restrictions)
 }
 
-function getModulePurchaseCatalogs(module: Module, catalogs: import("../../../types/Types").Catalog[], moduleToCatalogs: Record<string, import("../../../types/Types").Catalog[]>): import("../../../types/Types").Catalog[] {
-  const directVariantCatalog = module.catalog_id
-    ? catalogs.filter((catalog) => catalog.id === module.catalog_id && (catalog.modules ?? []).includes(module.id))
+function getModulePurchaseCatalogs(module: Module, catalogs: import("../../../types/Types").Catalog[]): import("../../../types/Types").Catalog[] {
+  const directVariantCatalog = module.source_catalog_id
+    ? catalogs.filter((catalog) => catalog.id === module.source_catalog_id && (catalog.modules ?? []).includes(module.id))
     : []
-  return directVariantCatalog.length > 0 ? directVariantCatalog : moduleToCatalogs[module.id] ?? []
+  return directVariantCatalog.length > 0 ? directVariantCatalog : catalogs.filter((catalog) => (catalog.modules ?? []).includes(module.id))
 }
 
 function getCharacterSkillDraftOrigin(characterId: string, characterSkillId: string | null): string {
@@ -101,14 +101,17 @@ function getCharacterSkillDraftOrigin(characterId: string, characterSkillId: str
 function draftToSkill(payload: CharacterSkillDraftPayload, ownerId: string, modulesById: Record<string, Module>): SkillWithModules {
   const slots = payload.moduleIds.map((moduleId, index) => {
     if (!moduleId) return null
-    const module = modulesById[moduleId]
-    if (!module) return null
+    const base = modulesById[moduleId]
+    if (!base) return null
+    const catalogId = payload.moduleCatalogIds?.[index] ?? null
+    const module = resolveModuleVariant(base, catalogId)
     return {
       id: `character-skill-draft-${payload.skillId}-${index}`,
       skill_id: payload.skillId,
       module_id: moduleId,
       position: index,
       sp_cost: module.tier,
+      catalog_id: catalogId,
       module,
     }
   })
@@ -157,7 +160,6 @@ export default function CharacterSkills() {
   const skillRestrictionsLoaded = useSkillRestrictionStore((state) => state.loaded)
   const loadSkillRestrictionDefs = useSkillRestrictionStore((state) => state.load)
   const catalogs = useCatalogStore((state) => state.catalogs)
-  const moduleToCatalogs = useCatalogStore((state) => state.moduleToCatalogs)
   const astralCores = useCatalogStore((state) => state.astralCores)
   const loadCatalogs = useCatalogStore((state) => state.loadCatalogs)
 
@@ -281,7 +283,7 @@ export default function CharacterSkills() {
 
     for (const module of uniqueModules) {
       if (ownedIds.has(module.id)) continue
-      const choices = getModulePurchaseCatalogs(module, catalogs, moduleToCatalogs).map((catalog) => ({
+      const choices = getModulePurchaseCatalogs(module, catalogs).map((catalog) => ({
         catalog,
         cost: calculateCatalogItemPrice({ tier: module.tier, catalogId: catalog.id, catalogs, category: "module", modifiers: NO_PRICING_MODIFIERS }),
       })).filter((choice) => choice.cost !== null).sort((a, b) => (a.cost ?? Number.MAX_SAFE_INTEGER) - (b.cost ?? Number.MAX_SAFE_INTEGER))
@@ -341,7 +343,7 @@ export default function CharacterSkills() {
       if (levelsUsed + levelsNeeded > projectedLevels) blockingReasons.push(`${catalog.name} needs ${levelsNeeded} more perk level(s); ${Math.max(0, projectedLevels - levelsUsed)} are available after the module purchases.`)
     }
     return { missingModules, missingRestrictions, totalCGCost, skillSPCost, canAcquire: blockingReasons.length === 0, blockingReasons: [...new Set(blockingReasons)] }
-  }, [data, ownedRestrictions, moduleToCatalogs, catalogs, perks, perksById, astralCores, progressRows, characterId, restrictionDefinitions])
+  }, [data, ownedRestrictions, catalogs, perks, perksById, astralCores, progressRows, characterId, restrictionDefinitions])
 
   const findTemplatePurchases = useCallback((skill: SkillWithModules) => {
     const requirements = getTemplateRequirements(skill)
@@ -352,7 +354,7 @@ export default function CharacterSkills() {
     const uniqueModules = [...new Map(skill.modules.filter((slot) => Boolean(slot?.module)).map((slot) => [slot!.module_id, slot!.module])).values()]
     for (const module of uniqueModules) {
       if (ownedIds.has(module.id)) continue
-      const choice = getModulePurchaseCatalogs(module, catalogs, moduleToCatalogs).map((catalog) => ({
+      const choice = getModulePurchaseCatalogs(module, catalogs).map((catalog) => ({
         catalog,
         cost: calculateCatalogItemPrice({ tier: module.tier, catalogId: catalog.id, catalogs, category: "module", modifiers: NO_PRICING_MODIFIERS }),
       })).filter((entry) => entry.cost !== null).sort((a, b) => (a.cost ?? Infinity) - (b.cost ?? Infinity))
@@ -368,7 +370,7 @@ export default function CharacterSkills() {
     }
     if (!requirements.canAcquire) throw new Error(requirements.blockingReasons.join(" "))
     return { modulePurchases, restrictionPurchases }
-  }, [getTemplateRequirements, data?.modules, ownedRestrictions, moduleToCatalogs, catalogs, perksById, astralCores])
+  }, [getTemplateRequirements, data?.modules, ownedRestrictions, catalogs, perksById, astralCores])
 
   const syncAfterChange = useCallback(() => {
     if (!ownerId) return
@@ -475,9 +477,11 @@ export default function CharacterSkills() {
 
     const modules = payload.moduleIds.flatMap((moduleId, position) => {
       if (!moduleId) return []
-      const module = modulesById[moduleId]
-      if (!module || !ownedModules.some((owned) => owned.id === moduleId)) throw new Error("A selected module is no longer in this character's Self Core.")
-      return [{ id: crypto.randomUUID(), module_id: moduleId, position, sp_cost: module.tier }]
+      const base = modulesById[moduleId]
+      if (!base || !ownedModules.some((owned) => owned.id === moduleId)) throw new Error("A selected module is no longer in this character's Self Core.")
+      const catalogId = payload.moduleCatalogIds?.[position] ?? null
+      const module = resolveModuleVariant(base, catalogId)
+      return [{ id: crypto.randomUUID(), module_id: moduleId, position, sp_cost: module.tier, catalog_id: catalogId }]
     })
     const missingRestriction = payload.restrictionIds.find((id) => !ownedRestrictions.some((restriction) => restriction.id === id))
     if (missingRestriction) throw new Error("A selected restriction is no longer in this character's Self Core.")
@@ -503,7 +507,7 @@ export default function CharacterSkills() {
     const oldRestrictions = data.skillRestrictions.filter((row) => row.character_skill_id === characterSkillId)
     for (const row of oldModules) await removeSkillModule(row.id)
     for (const row of oldRestrictions) await removeSkillRestriction(row.id)
-    for (const entry of modules) await addSkillModule({ character_skill_id: characterSkillId, module_id: entry.module_id, position: entry.position, sp_cost: entry.sp_cost })
+    for (const entry of modules) await addSkillModule({ character_skill_id: characterSkillId, module_id: entry.module_id, position: entry.position, sp_cost: entry.sp_cost, catalog_id: entry.catalog_id ?? null })
     for (const restrictionId of payload.restrictionIds) await addSkillRestriction({ character_skill_id: characterSkillId, restriction_id: restrictionId })
     await updateSecondaryStats({ sp: nextSP })
     await handleClearDraft(existingCharacterSkill?.id ?? null)
