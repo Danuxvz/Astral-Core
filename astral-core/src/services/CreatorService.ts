@@ -2,7 +2,10 @@ import { supabase } from "../db/Supabase"
 import type { Session } from "@supabase/supabase-js"
 import type { DraftContentType } from "../types/Types"
 
-const TABLES: Record<DraftContentType, string> = {
+// character_skill is a local draft category, not creator-owned catalog content.
+// Keeping it as null lets the counts shape remain exhaustive without querying a
+// remote table that does not have a created_by column.
+const TABLES: Record<DraftContentType, string | null> = {
   module: "modules",
   skill: "skills",
   perk: "perks",
@@ -11,6 +14,7 @@ const TABLES: Record<DraftContentType, string> = {
   job: "jobs",
   tag: "tags",
   astral_core: "astral_cores",
+  character_skill: null,
 }
 
 export function isAdminSession(session: Session | null): boolean {
@@ -42,8 +46,10 @@ export async function fetchContentCounts(
   identity: string
 ): Promise<Record<DraftContentType, number>> {
   const entries = await Promise.all(
-    (Object.entries(TABLES) as [DraftContentType, string][]).map(
+    (Object.entries(TABLES) as [DraftContentType, string | null][]).map(
       async ([type, table]) => {
+        if (!table) return [type, 0] as const
+
         const { count, error } = await supabase
           .from(table)
           .select("*", { count: "exact", head: true })

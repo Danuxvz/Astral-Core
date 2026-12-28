@@ -1,4 +1,4 @@
-import type { BaseContent } from "./Content"
+import type { BaseContent, ContentStatus } from "./Content"
 
 export type ModuleCategory = "effect" | "range" | "special"
 export type RangeDefenseType = "magical_req" | "physical_req" | "mixed_req"
@@ -35,7 +35,7 @@ export interface ModuleVariantOverrides {
   duration?: string | null
   element?: Element | null
   timing?: ModuleTiming | null
-  status?: string
+  status?: ContentStatus
 }
 
 /** A constellation-specific overlay; it never creates another modules row. */

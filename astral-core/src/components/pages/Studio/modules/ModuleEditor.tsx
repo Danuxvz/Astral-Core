@@ -155,10 +155,6 @@ export default function ModuleEditor({ initialData, draftPayload, originId, onSa
     if (moduleType === "special") { next.push("special_category"); if (timing) next.push(timing) }
     return Array.from(new Set(next))
   }
-  function addTag(slug: string) {
-    if (moduleType === "range" && isRangeDefenseTag(slug)) { setRangeDefenseType(slug); return }
-    setTags((current) => current.includes(slug) ? current : [...current, slug])
-  }
 
   async function handleSave() {
     if (!name.trim()) { setError("El nombre es obligatorio."); return }
