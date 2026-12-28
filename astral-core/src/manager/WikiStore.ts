@@ -53,7 +53,7 @@ export const useWikiStore = create<WikiStore>((set) => ({
   fetchSingle: async (collection, id) => {
     // Try local first
     const table = (db as any)[collection]
-    let item = await table.get(id)
+    const item = await table.get(id)
     if (item) return item
 
     const { data, error } = await supabase.from(collection).select('*').eq('id', id).single()

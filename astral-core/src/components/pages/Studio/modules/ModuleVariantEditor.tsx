@@ -42,7 +42,7 @@ export default function ModuleVariantEditor({ module }: Props) {
     setMessage(null)
     setSavedVariant(Boolean(catalogId && getModuleVariant(variantModule, catalogId)))
     // The base editor creates a fresh preview object on each render; only re-seed when the selected constellation changes.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+     
   }, [catalogId, module.id, variantModule])
 
   const set = <K extends keyof Editable>(key: K, value: Editable[K]) => setForm((current) => ({ ...current, [key]: value }))

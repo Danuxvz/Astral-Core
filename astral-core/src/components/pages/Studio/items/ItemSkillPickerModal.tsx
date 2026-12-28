@@ -32,7 +32,7 @@ export default function ItemSkillPickerModal({ selectedIds, userId, onChange, on
   }
   useEffect(() => {
     void refreshSkills()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+     
   }, [])
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => { if (event.key === "Escape") { if (creating) setCreating(false); else onClose() } }
