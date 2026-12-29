@@ -49,7 +49,7 @@ export default function ItemSkillPickerModal({ selectedIds, userId, onChange, on
       <div className={`item-skill-picker-modal${creating ? " is-creating" : ""}`} onMouseDown={(event) => event.stopPropagation()}>
         {creating ? <>
           <header className="item-skill-picker-header"><div><h3>Create a skill</h3><p>Build and publish a skill, then link it to this item.</p></div><button type="button" className="item-skill-picker-close" onClick={() => setCreating(false)} aria-label="Back to skill search">×</button></header>
-          <div className="item-skill-create-scroll"><SkillEditor originId={null} onSaved={async (id) => {
+          <div className="item-skill-create-scroll"><SkillEditor originId={null} onDeleted={() => {}} onSaved={async (id) => {
             const refreshed = await refreshSkills()
             const created = refreshed.find((skill) => skill.id === id)
             if (created) onSkillCreated(created)
