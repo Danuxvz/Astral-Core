@@ -740,7 +740,6 @@ export default function AstralCoreStudioPage() {
       <header className="catalog-browser-header">
         <div className="acs-eyebrow">ADMINISTRATION WORKSPACE</div>
         <h1>Astral Core Studio</h1>
-        <p>Gestiona constelaciones, Astral Cores, progresión y asociaciones de contenido.</p>
       </header>
 
       <div className="acs-mode-switch" role="tablist" aria-label="Tipo de contenido">
@@ -833,7 +832,6 @@ export default function AstralCoreStudioPage() {
             <div className="detail-panel is-empty acs-empty-editor">
               <span className="acs-empty-symbol">✧</span>
               <h2>Selecciona un registro</h2>
-              <p>Elige un Astral Core o una constelación, o crea uno nuevo para editar su configuración.</p>
             </div>
           ) : mode === "cores" ? (
             <div className="acs-form">
@@ -937,7 +935,6 @@ export default function AstralCoreStudioPage() {
                 <div className="acs-subsection-heading"><div><span className="acs-section-kicker">UNLOCK REWARDS</span></div></div>
                 <div className="acs-unlock-slot-field">
                   <span className="acs-row-label">Módulos iniciales</span>
-                  <p className="acs-association-help">Módulos adicionales que se desbloquean automáticamente al crear un personaje con este Core.</p>
                   <SlotGrid
                     slots={creationModuleSlots}
                     mode="edit"
@@ -951,7 +948,6 @@ export default function AstralCoreStudioPage() {
                 </div>
                 <div className="acs-unlock-slot-field">
                   <span className="acs-row-label">Módulos al desbloquear</span>
-                  <p className="acs-association-help">Contenido concedido al desbloquear este Astral Core.</p>
                   <SlotGrid
                     slots={unlockModuleSlots}
                     mode="edit"
@@ -963,7 +959,6 @@ export default function AstralCoreStudioPage() {
                   />
                 </div>
                 <label className="acs-field acs-field--block acs-unlock-description">
-                  <span>Descripción de recompensas de desbloqueo</span>
                   <RichTextEditor
                     value={coreForm.unlockRewards}
                     onChange={(value) => setCoreForm((form) => ({ ...form, unlockRewards: value }))}
@@ -1019,7 +1014,7 @@ export default function AstralCoreStudioPage() {
 
               <AssociationPicker
                 title="Perks asociados a este Core"
-                help="Estos perks aparecen al abrir el Astral Core. Un perk seleccionado se moverá desde cualquier otro Core al guardar."
+                help=""
                 options={corePerkOptions}
                 selectedIds={coreForm.perkIds}
                 onToggle={(id) => setCoreForm((form) => ({ ...form, perkIds: toggleId(form.perkIds, id) }))}
@@ -1068,7 +1063,6 @@ export default function AstralCoreStudioPage() {
                     <option value="">— Sin posición —</option>
                     {[1, 2, 3, 4, 5, 6].map((position) => <option key={position} value={String(position)}>{position}{data.catalogs.some((item) => item.id !== catalogForm.id && !item.is_central && item.alignment_position === position) ? " · ocupada" : ""}</option>)}
                   </select>
-                  <small className="acs-field-help">Posición lineal: 3 queda junto a 2 y 4, a distancia 2 de 1 y 5, y en el extremo opuesto de 6. Cada posición solo puede pertenecer a una constelación.</small>
                 </label>
               </div>
 
@@ -1085,12 +1079,11 @@ export default function AstralCoreStudioPage() {
               </div>
 
               <div className="acs-module-sort-row">
-                <span>Orden de módulos</span>
                 <SortToggle modes={[{ key: "type", label: "Tipo" }, { key: "catalog", label: "Catálogo" }, { key: "alpha", label: "Alfabético" }]} currentKey={moduleSort} onChange={setModuleSort} />
               </div>
               <AssociationPicker
                 title="Módulos de la constelación"
-                help={(catalogForm.isCentral || catalogForm.name.trim().toLowerCase() === "abismo") ? "Abismo es un catálogo especial: contiene una copia de todos los módulos y no los retira de sus constelaciones originales." : "Los módulos asignados a otras constelaciones siguen visibles aquí. Al guardar, su asociación normal se moverá a esta constelación; Abismo conserva siempre su copia."}
+                help= ""
                 options={catalogModuleOptions}
                 catalogContext={data.catalogs.find((catalog) => catalog.id === catalogForm.id)}
                 selectedIds={catalogForm.moduleIds}
@@ -1102,7 +1095,7 @@ export default function AstralCoreStudioPage() {
 
               <AssociationPicker
                 title="Perks del catálogo"
-                help="Esta lista mantiene la asociación almacenada en catalogs.perks. La relación visible bajo cada Core se administra desde el editor de Astral Cores."
+                help=""
                 options={catalogPerkOptions}
                 selectedIds={catalogForm.perkIds}
                 onToggle={(id) => setCatalogForm((form) => ({ ...form, perkIds: toggleId(form.perkIds, id) }))}
@@ -1112,7 +1105,7 @@ export default function AstralCoreStudioPage() {
               />
 
               <footer className="acs-form-footer">
-                <span className="acs-footer-hint">{data.astralCores.filter((core) => core.catalog_id === catalogForm.id).length} Astral Cores vinculados</span>
+                <span className="acs-footer-hint">{data.astralCores.filter((core) => core.catalog_id === catalogForm.id).length} Cores vinculados</span>
                 {!isNew && <button type="button" className="acs-delete-btn" onClick={() => setConfirmDelete(true)}>Eliminar constelación</button>}
                 <button type="button" className="acs-save-btn" onClick={handleSaveCatalog} disabled={saving}>{saving ? "Guardando…" : "Guardar constelación"}</button>
               </footer>

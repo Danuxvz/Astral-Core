@@ -65,7 +65,7 @@ async function loadCatalogSkills(): Promise<SkillWithModules[]> {
 export const catalogSkillsConfig: CatalogBrowserConfig<SkillWithModules> = {
   collection: "skills",
   title: "Skills",
-  subtitle: "Habilidades creadas por la comunidad de Astral Core.",
+  subtitle: "",
   load: loadCatalogSkills,
   getId: (skill) => skill.id,
   searchMatch: (skill, query) =>

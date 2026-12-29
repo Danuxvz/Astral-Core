@@ -119,8 +119,7 @@ export default function ConstellationWheel({
             }}
           >
             <circle cx={CENTER} cy={CENTER} r={HUB_RADIUS} fill={central.color || "#4b5563"} fillOpacity={0.35} stroke={central.color || "#4b5563"} strokeWidth={2} strokeOpacity={0.85} />
-            <text x={CENTER} y={CENTER - 6} textAnchor="middle" fontSize={11} fill="#e0e8ff" fontWeight={700} pointerEvents="none">{central.name}</text>
-            <text x={CENTER} y={CENTER + 10} textAnchor="middle" fontSize={9} fill="#9ab4e6" pointerEvents="none">central</text>
+            <text x={CENTER} y={CENTER} textAnchor="middle" fontSize={11} fill="#e0e8ff" fontWeight={700} pointerEvents="none">{central.name}</text>
           </g>
         )}
       </svg>

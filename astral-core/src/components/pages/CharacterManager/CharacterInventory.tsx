@@ -445,7 +445,7 @@ export default function CharacterInventory() {
   return (
     <div className="character-inventory-page">
       <header className="character-inventory-header">
-        <div><span className="character-section-eyebrow">Character equipment</span><h2>Inventory</h2></div>
+        <div></div>
         <CharacterValueStrip entries={[{ label: "EQUIP", value: `${equippedCount}/${equipmentSlots}` }]} ariaLabel="Equipped items and available equipment slots" />
       </header>
       {error && <p className="character-inventory-message is-error" role="alert">{error}</p>}

@@ -15,7 +15,7 @@ import { useModuleStore } from "../../../../db/store/ModuleStore"
 import { useSkillRestrictionStore } from "../../../../db/store/SkillRestrictionStore"
 import { useAdminModeStore } from "../../../../db/store/AdminModeStore"
 import { getCreatorIdentity } from "../../../../services/CreatorService"
-import { saveSkill } from "../../../../services/SkillService"
+import { deleteSkill, saveSkill } from "../../../../services/SkillService"
 import { clearDraftForOrigin } from "../../../../services/DraftService"
 import { resolveDraftUserId } from "../../../../services/DraftService"
 import {
@@ -37,8 +37,9 @@ interface SkillEditorProps {
   draftPayload?: SkillDraftPayload
   originId: string | null
   onSaved: (id: string) => void
+  onDeleted: (id: string) => void
   onDraftSave: (payload: SkillDraftPayload, originId: string | null) => void
-  onDraftClear: (originId: string | null) => void
+  onDraftClear: (originId: string | null) => void | Promise<void>
 }
 
 function RestrictionPill({
@@ -85,6 +86,7 @@ export default function SkillEditor({
   draftPayload,
   originId,
   onSaved,
+  onDeleted,
   onDraftSave,
   onDraftClear,
 }: SkillEditorProps) {
@@ -148,8 +150,11 @@ export default function SkillEditor({
   const [pickerIndex, setPickerIndex] = useState<number | null>(null)
   const [detailed, setDetailed] = useState(false)
   const [saving, setSaving] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+  const [confirmDelete, setConfirmDelete] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
   const [modulePickError, setModulePickError] = useState<string | null>(null)
+  const suppressDraftSaveRef = useRef(false)
 
   const loadModules = useModuleStore((s) => s.load)
   const modulesById = useModuleStore((s) => s.byId)
@@ -355,6 +360,9 @@ export default function SkillEditor({
 
   useEffect(() => {
     return () => {
+      // A deleted skill must not be recreated as a draft during unmount.
+      if (suppressDraftSaveRef.current) return
+
       const currentSnapshot = JSON.stringify({
         name: latestStateRef.current.name,
         description: latestStateRef.current.description,
@@ -442,6 +450,31 @@ export default function SkillEditor({
     }
   }
 
+  const handleDelete = async () => {
+    if (!initialData || deleting) return
+
+    setDeleting(true)
+    setSaveError(null)
+    // Prevent the autosave-on-close effect from recreating this skill as a draft.
+    suppressDraftSaveRef.current = true
+
+    try {
+      await deleteSkill(skillId)
+      try {
+        await onDraftClear(originId)
+      } catch (draftError) {
+        console.error("Could not clear the deleted skill draft", draftError)
+      }
+      onDeleted(skillId)
+    } catch (err) {
+      suppressDraftSaveRef.current = false
+      console.error("Skill delete failed", err)
+      setSaveError(err instanceof Error ? err.message : "Error al eliminar. Inténtalo de nuevo.")
+    } finally {
+      setDeleting(false)
+    }
+  }
+
   return (
     <div className="skill-editor">
       <header className="skill-editor-header">
@@ -456,7 +489,7 @@ export default function SkillEditor({
         <span className="skill-editor-cost-pill">{totalSP} SP</span>
       </header>
 
-      {saveError && <div className="skill-editor-error">{saveError}</div>}
+      {saveError && <div className="skill-editor-error" role="alert">{saveError}</div>}
       {modulePickError && <div className="skill-editor-error">{modulePickError}</div>}
 
       <div className="skill-editor-meta-row">
@@ -564,15 +597,51 @@ export default function SkillEditor({
       </section>
 
       <footer className="skill-editor-footer">
+        {initialData && (
+          <button
+            type="button"
+            className="skill-editor-delete"
+            onClick={() => setConfirmDelete(true)}
+            disabled={saving || deleting}
+          >
+            Eliminar
+          </button>
+        )}
         <button
           type="button"
           className="skill-editor-save"
           onClick={handleSave}
-          disabled={saving}
+          disabled={saving || deleting}
         >
           {saving ? "Saving…" : "Save"}
         </button>
       </footer>
+
+      {confirmDelete && (
+        <div className="skill-editor-confirm-backdrop" role="presentation">
+          <div
+            className="skill-editor-confirm"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="skill-editor-confirm-title"
+          >
+            <p id="skill-editor-confirm-title">¿Eliminar el skill “{name}”?</p>
+            <div className="skill-editor-confirm-btns">
+              <button type="button" onClick={() => setConfirmDelete(false)} disabled={deleting}>
+                Cancelar
+              </button>
+              <button
+                type="button"
+                className="skill-editor-confirm-danger"
+                onClick={() => void handleDelete()}
+                disabled={deleting}
+              >
+                {deleting ? "Eliminando…" : "Eliminar"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {pickerIndex !== null && (
         <ModulePickerModal

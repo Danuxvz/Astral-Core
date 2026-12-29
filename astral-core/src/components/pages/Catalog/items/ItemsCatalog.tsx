@@ -18,7 +18,7 @@ export default function ItemsCatalog() {
     ...itemsConfig,
     collection: `items-${activeTab}`,
     title: ITEM_TYPES.find((type) => type.value === activeTab)?.label ?? "Items",
-    subtitle: `Browse published ${activeTab} items in Astral Core.`,
+    subtitle:"",
     load: async (): Promise<Item[]> =>
       (await fetchItems()).filter((item) => item.item_type === activeTab),
   }), [activeTab])

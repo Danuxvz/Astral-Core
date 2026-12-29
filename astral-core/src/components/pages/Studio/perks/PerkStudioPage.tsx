@@ -251,8 +251,7 @@ export default function PerkStudioPage() {
   return (
     <main className="catalog-browser perk-studio">
       <header className="catalog-browser-header">
-        <h1>Mis Perks</h1>
-        <p>Perks que has creado.</p>
+        <h1>Perks Studio</h1>
       </header>
 
       <div className="catalog-browser-layout">

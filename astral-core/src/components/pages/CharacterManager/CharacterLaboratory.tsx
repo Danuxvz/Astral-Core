@@ -453,9 +453,6 @@ export default function CharacterLaboratory() {
     <div className="character-laboratory">
       <header className="laboratory-header">
         <div>
-          <span className="character-section-eyebrow">Character progression</span>
-          <h2>Laboratory</h2>
-          <p>{selectedCatalog ? `Exploring ${selectedCatalog.name}. Select an owned module to refund its CG.` : "Select a constellation to explore its modules and Astral Core classes."}</p>
         </div>
         <div className="laboratory-header-status">
           <div className="laboratory-currencies"><span>CG <strong>{cg}</strong></span><span>SP <strong>{sp}</strong></span></div>
@@ -504,7 +501,6 @@ export default function CharacterLaboratory() {
             anchorCatalogId={initialCatalogId}
             dimmedCatalogIds={dimmedCatalogIds}
           />
-          <p className="laboratory-wheel-note">Your starting constellation is fixed at the top. Dimmed constellations can still be opened and explored.</p>
         </section>
       )}
     </div>

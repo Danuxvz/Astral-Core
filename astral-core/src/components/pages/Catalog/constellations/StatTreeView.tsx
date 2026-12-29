@@ -78,7 +78,6 @@ export default function StatTreeView({
       <div className="stat-tree-stage-heading">
         <div>
           <span className="stat-tree-stage-kicker">CONSTELLATION PROGRESSION</span>
-          <h3>Stat constellation</h3>
         </div>
       </div>
       <div className="stat-tree-board-shell">
@@ -178,11 +177,6 @@ export default function StatTreeView({
             )
           })}
         </svg>
-      </div>
-      <div className="stat-tree-legend">
-        <span><i className="is-root" /> Astral Core unlocked</span>
-        <span><i className="is-owned" /> Stat progression taken</span>
-        <span><i className="is-locked" /> Not taken</span>
       </div>
     </section>
   )

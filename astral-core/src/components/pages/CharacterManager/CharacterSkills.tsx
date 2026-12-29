@@ -578,7 +578,7 @@ export default function CharacterSkills() {
     syncAfterChange()
   }
 
-  if (!data) return <p className="character-section-empty">Select a character to manage its skills.</p>
+  if (!data) return <p className="character-section-empty">Select a character first.</p>
   const skillTemplateList = catalogSkills.filter((skill) => skill.source === "core")
   const draftPreviews = characterSkillDrafts.map((record) => ({ record, skill: draftToSkill(record.payload as CharacterSkillDraftPayload, ownerId ?? "draft", modulesById) }))
 
@@ -592,8 +592,8 @@ export default function CharacterSkills() {
         </div>
       </div>
 
-      {perkGrantedSkills.length > 0 && <section className="character-skills-group"><header><h4>Skills from perks</h4></header><div className="character-skills-grid character-skills-grid--perks">
-        {perkGrantedSkills.map(({ perkId, skill }) => <div className="character-skill-card-wrap is-perk-skill" key={perkId}><SkillDetailView item={skill} restrictionDefinitions={restrictionDefinitions} showTags={false} iconOnlyModuleToggle showRestrictionTitle={false} /><span className="character-skill-card-origin">Granted by perk</span></div>)}
+      {perkGrantedSkills.length > 0 && <section className="character-skills-group"><header><h4></h4></header><div className="character-skills-grid character-skills-grid--perks">
+        {perkGrantedSkills.map(({ perkId, skill }) => <div className="character-skill-card-wrap is-perk-skill" key={perkId}><SkillDetailView item={skill} restrictionDefinitions={restrictionDefinitions} showTags={false} iconOnlyModuleToggle showRestrictionTitle={false} /><span className="character-skill-card-origin">perk</span></div>)}
       </div></section>}
 
       {draftPreviews.length > 0 && <section className="character-skills-group character-skills-draft-group">
@@ -602,15 +602,15 @@ export default function CharacterSkills() {
         <div className="character-skills-grid">
           {draftPreviews.map(({ record, skill }) => <article className="character-skill-card-wrap is-draft" key={record.id}>
             <div className="character-skill-card-content" draggable={false}><SkillDetailView item={skill} restrictionDefinitions={restrictionDefinitions} showTags={false} iconOnlyModuleToggle showRestrictionTitle={false} /></div>
-            <span className="character-skill-card-origin">Draft · not saved to character</span>
-            <div className="character-skill-card-actions"><button type="button" className="character-skill-edit-button" onClick={() => openDraftRecord(record)} aria-label={`Continue editing ${skill.name}`} title="Continue editing draft">Continue editing</button><button type="button" className="character-skill-delete-button character-skill-draft-discard" onClick={() => { void handleDiscardDraft(record.id) }} aria-label={`Discard ${skill.name} draft`} title="Discard draft">Discard</button></div>
+            <span className="character-skill-card-origin">Draft</span>
+            <div className="character-skill-card-actions"><button type="button" className="character-skill-edit-button" onClick={() => openDraftRecord(record)} aria-label={`Continue editing ${skill.name}`} title="Continue editing draft">Edit</button><button type="button" className="character-skill-delete-button character-skill-draft-discard" onClick={() => { void handleDiscardDraft(record.id) }} aria-label={`Discard ${skill.name} draft`} title="Discard draft">Discard</button></div>
           </article>)}
         </div>
       </section>}
 
       <section className="character-skills-group">
-        <header><h4>Character skills</h4><span>{orderedSkills.length} skill{orderedSkills.length === 1 ? "" : "s"}</span></header>
-        {orderedSkills.length === 0 ? <div className="character-skills-empty-state"><p>No character skills yet.</p><span>Create one from scratch or use a Compendium skill as a template.</span></div> : <div className="character-skills-grid">
+        <header><span>{orderedSkills.length} skill{orderedSkills.length === 1 ? "" : "s"}</span></header>
+        {orderedSkills.length === 0 ? <div className="character-skills-empty-state"><p>No skills yet.</p></div> : <div className="character-skills-grid">
           {orderedSkills.map(({ characterSkill, skill }, index) => <article className="character-skill-card-wrap" key={characterSkill.id}
             onDragOver={(event) => event.preventDefault()}
             onDrop={(event) => { event.preventDefault(); const from = Number(event.dataTransfer.getData("text/plain")); if (Number.isInteger(from)) void moveSkill(from, index); setDraggingSkillIndex(null) }}>

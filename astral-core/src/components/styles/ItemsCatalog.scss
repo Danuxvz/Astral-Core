@@ -76,8 +76,9 @@
   border-radius: 7px;
   background: rgba(16, 33, 57, 0.72);
   color: #dce8f8;
+  font-size: 0.75rem;
 }
-.item-detail-passive h4 { margin: 0 0 0.3rem; color: #e8f1ff; font-size: 0.82rem; }
+.item-detail-passive h4 { margin: 0 0 0.3rem; color: #e8f1ff; font-size: 0.82rem; font-weight: bold; }
 .item-detail-passive p,
 .item-detail-description p { margin: 0.25rem 0; }
 .item-detail-stat-modifiers { display: flex; flex-wrap: wrap; gap: 0.35rem; }

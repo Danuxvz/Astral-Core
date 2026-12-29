@@ -242,8 +242,7 @@ export default function JobStudioPage() {
   return (
     <main className="catalog-browser job-studio">
       <header className="catalog-browser-header">
-        <h1>Mis Oficios</h1>
-        <p>Oficios que has creado.</p>
+        <h1>Oficios</h1>
       </header>
 
       <div className="catalog-browser-layout">

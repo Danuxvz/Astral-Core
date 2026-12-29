@@ -218,7 +218,7 @@ export default function SkillStudioPage() {
   return (
     <main className="catalog-browser skill-studio">
       <header className="catalog-browser-header">
-        <h1>Mis Skills</h1>
+        <h1>Skills Studio</h1>
         <p>Habilidades que has creado.</p>
       </header>
       <div className="catalog-browser-layout">
@@ -262,6 +262,11 @@ export default function SkillStudioPage() {
                 setEditing({ kind: "none" })
                 await refreshAfterSave()
                 useToastStore.getState().push("¡Skill guardado!", "success")
+              }}
+              onDeleted={async () => {
+                setEditing({ kind: "none" })
+                await refreshAfterSave()
+                useToastStore.getState().push("Skill eliminado.", "success")
               }}
               onDraftSave={handleDraftSave}
               onDraftClear={handleDraftClear}

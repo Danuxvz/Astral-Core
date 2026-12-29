@@ -82,7 +82,7 @@ export function buildModuleFilters(): FilterDef<Module,Record<string,Catalog[]>>
 }
 
 export const modulesConfig: CatalogBrowserConfig<Module,Record<string,Catalog[]>> = {
-  collection:"módulos",title:"Módulos",subtitle:"Explora todos los módulos de Astral Core.",load:fetchModules,getId:(module)=>module.id,
+  collection:"módulos",title:"Módulos",subtitle:"",load:fetchModules,getId:(module)=>module.id,
   searchMatch:(module,query)=>searchValues(module).some((value)=>value.toLowerCase().includes(query)),
   sortModes:[
     {key:"type",label:"Tipo",sort:sortType,groupBy:(module)=>`Tier ${defaultVersion(module).tier}`},

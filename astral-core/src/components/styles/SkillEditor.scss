@@ -201,6 +201,8 @@
 .skill-editor-footer {
   display: flex;
   justify-content: flex-end;
+  align-items: center;
+  gap: 0.5rem;
   padding-top: 0.5rem;
   margin-top: auto;
 }
@@ -218,6 +220,74 @@
 
   &:hover:not(:disabled) { background: #14532d; }
   &:disabled { opacity: 0.6; cursor: not-allowed; }
+}
+
+.skill-editor-delete {
+  background: transparent;
+  border: 1px solid #991b1b;
+  color: #f87171;
+  border-radius: 6px;
+  padding: 0.55rem 1.1rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+
+  &:hover:not(:disabled) { background: rgba(153, 27, 27, 0.2); color: #ffffff; }
+  &:disabled { opacity: 0.6; cursor: not-allowed; }
+}
+
+.skill-editor-confirm-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.6);
+  z-index: 9000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem;
+}
+
+.skill-editor-confirm {
+  background: #0b1a2f;
+  border: 1px solid #3b5998;
+  border-radius: 12px;
+  padding: 1.5rem;
+  max-width: 320px;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  text-align: center;
+
+  p { margin: 0; color: #e0e8ff; }
+}
+
+.skill-editor-confirm-btns {
+  display: flex;
+  gap: 0.5rem;
+  justify-content: flex-end;
+
+  button {
+    padding: 0.45rem 0.9rem;
+    border-radius: 6px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+    font-family: inherit;
+    background: transparent;
+    border: 1px solid #4a6fa5;
+    color: #9ab4e6;
+
+    &:hover:not(:disabled) { background: #3b4f7a; color: #ffffff; }
+    &:disabled { opacity: 0.6; cursor: not-allowed; }
+  }
+
+  .skill-editor-confirm-danger {
+    border-color: #991b1b;
+    color: #f87171;
+
+    &:hover:not(:disabled) { background: #991b1b; color: #ffffff; }
+  }
 }
 
 .skill-editor-ep-chip {

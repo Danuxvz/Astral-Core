@@ -118,7 +118,9 @@ export default function ItemStudioPage() {
   if (!session) return <main className="catalog-browser"><div className="item-list-state">Inicia sesión para crear y editar tus items.</div></main>
 
   return <main className="catalog-browser item-studio">
-    <header className="catalog-browser-header"><h1>Items Studio</h1><p>Diseña equipos, consumibles y componentes.</p></header>
+    <header className="catalog-browser-header">
+      <h1>Items Studio</h1>
+    </header>
     <div className="catalog-browser-layout">
       <section className="catalog-browser-left">
         <div className="item-category-tabs" role="tablist" aria-label="Item category">

@@ -16,9 +16,7 @@ export default function PerksCatalog() {
     ...perksConfig,
     collection: activeTab === "Perk" ? "perks" : "restrictions",
     title: activeTab === "Perk" ? "Perks" : "Restricciones",
-    subtitle: activeTab === "Perk"
-      ? "Explora los perks disponibles en Astral Core."
-      : "Explora las restricciones disponibles en Astral Core.",
+    subtitle: "",
     load: async (): Promise<Perk[]> =>
       (await fetchPerks()).filter((perk) => perk.perk_type === activeTab),
     filters: perksConfig.filters.filter((filter) => filter.key !== "perk_type"),

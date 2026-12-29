@@ -10,7 +10,7 @@ function alphabetical(a: Item, b: Item): number {
 export const itemsConfig: CatalogBrowserConfig<Item> = {
   collection: "items",
   title: "Items",
-  subtitle: "Browse published items in Astral Core.",
+  subtitle: "",
   load: fetchItems,
   getId: (item) => item.id,
   searchMatch: (item, query) => {

@@ -203,7 +203,7 @@
   border: 1px solid #405a79;
   border-top: 0;
 }
-.character-section-heading { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-top: 0.85rem; }
+.character-section-heading { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.3rem; }
 .character-section-heading h2 { margin: 0.2rem 0 0; color: var(--cm-text); font-size: 1.35rem; }
 .character-secondary-action { padding: 0.45rem 0.75rem; font-size: 0.8rem; }
 .character-summary-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.55rem; }
@@ -364,9 +364,9 @@
 }
 .character-summary-block {
   min-width: 0;
-  padding: 0.9rem 1rem;
-  border: 1px solid #506986;
-  background: #1b2b40;
+  padding: 0.2rem 1rem;
+  // border: 1px solid #506986;
+  // background: #1b2b40;
 }
 .character-summary-block-heading {
   display: flex;

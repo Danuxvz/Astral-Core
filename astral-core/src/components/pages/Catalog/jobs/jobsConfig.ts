@@ -89,7 +89,7 @@ export function buildJobFilters(): FilterDef<Job, CatalogById>[] {
 export const jobsConfig: CatalogBrowserConfig<Job, CatalogById> = {
   collection: "jobs",
   title: "Oficios",
-  subtitle: "Explora todos los oficios disponibles en Astral Core.",
+  subtitle: "",
 
   load: fetchJobs,
   getId: (j) => j.id,

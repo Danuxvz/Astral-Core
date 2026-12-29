@@ -32,7 +32,9 @@ export default function CharacterSectionContent({ section, onPublishableChange }
   else if (section === "stats") content = (
     <section className="character-section-content">
       <div className="character-section-heading character-stats-page-heading">
-        <div><span className="character-section-eyebrow">{""}</span><h3>Stat modifiers</h3></div>
+        <div>
+          <span className="character-section-eyebrow">{""}</span>
+        </div>
         {characterData && <div className="character-stats-currency-boxes" aria-label="Character currencies">
           {(["cg", "sp"] as const).map((currency) => <label className={`character-stats-currency-box is-${currency}`} key={currency}>
             <span>{currency.toUpperCase()}</span>
@@ -46,9 +48,10 @@ export default function CharacterSectionContent({ section, onPublishableChange }
       <CharacterStatsEditor />
     </section>
   )
-  else if (section === "laboratory") content = <section className="character-section-content character-section-content-laboratory"><CharacterLaboratory /></section>
+  else if (section === "laboratory") content = 
+    <section className="character-section-content character-section-content-laboratory"><CharacterLaboratory /></section>
   else if (section === "self-core") content = (
-    <section className="character-section-content"><div className="character-section-heading"><div><span className="character-section-eyebrow">Character identity</span><h2>Self Core</h2></div></div><CharacterSelfCore /></section>
+    <section className="character-section-content"><CharacterSelfCore /></section>
   )
   return <><CharacterEquipmentModifierSync />{content}</>
 }

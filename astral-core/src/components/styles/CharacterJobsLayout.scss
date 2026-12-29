@@ -156,8 +156,6 @@
 }
 .character-job-picker-trigger:hover { background: #314e70; border-color: #8bb8ff; }
 
-/* The Stats page uses an aligned 5 × 2 secondary-stat matrix. CG and SP are
-   compact balance controls in the page heading rather than regular stat tiles. */
 .character-stats-page-heading { align-items: center; }
 .character-stats-currency-boxes {
   display: flex;

@@ -52,6 +52,7 @@
   min-width: 0;
   margin: 0;
   font-size: 1.5rem;
+  font-weight: bold;
   color: #7aa2f7;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -151,7 +152,7 @@
 }
 
 .skill-detail-slots-title {
-  font-size: 0.75rem;
+  font-size: 0.85rem;
   font-weight: 600;
   letter-spacing: 0.05em;
   text-transform: uppercase;
@@ -174,21 +175,20 @@
 }
 
 .skill-detail-section-title {
-  font-size: 0.75rem;
+  font-size: 0.85rem;
   font-weight: 600;
   letter-spacing: 0.05em;
   text-transform: uppercase;
   color: #9ab4e6;
-  margin: 0 0 0.5rem;
+  margin: 0 0 0.3rem;
 }
 
 .skill-detail-section-text {
-  font-size: 0.75rem;
-  font-weight: 600;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  color: #9ab4e6;
+  font-size: 0.80rem;
   margin: 0 0 0.5rem;
+  font-size: 0.82rem;
+  color: #e0e8ff;
+  line-height: 1.5;
 }
 
 .skill-detail-restrictions {

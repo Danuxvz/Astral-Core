@@ -335,7 +335,7 @@ export default function StatTreeStudioPage() {
   return (
     <main className="stat-tree-studio-page">
       <header className="stat-tree-studio-header">
-        <div><span className="stat-tree-studio-kicker">ADMIN WORKSPACE</span><h1>Stat Tree Studio</h1><p>Build connected stat constellations inside each catalog. Drag roots and stars, then connect any points together.</p></div>
+        <div><span className="stat-tree-studio-kicker">ADMIN WORKSPACE</span><h1>Stat Tree Studio</h1></div>
         <button type="button" className="stat-tree-studio-save" onClick={() => void save()} disabled={!selectedCatalog || saving}>{saving ? "Saving…" : "Save constellation"}</button>
       </header>
 
@@ -435,17 +435,15 @@ export default function StatTreeStudioPage() {
                 })}
               </svg>
             )}
-            <div className="stat-tree-studio-board-footer">Drag any root or star to position it. Click a line to remove it. Connections can cross between Astral Core branches.</div>
           </section>
 
           <aside className="stat-tree-studio-inspector">
             {!selection ? (
-              <div className="stat-tree-inspector-empty"><span>✧</span><strong>Select a root or star</strong><p>Class roots grant their configured stats for free when unlocked. Each star costs one level.</p></div>
+              <div className="stat-tree-inspector-empty"><span>✧</span><strong>Select a root or star</strong></div>
             ) : selectedRoot && selectedCore ? (
               <>
                 <span className="stat-tree-studio-kicker">ASTRAL CORE ROOT</span>
                 <h2>{selectedCore.name}</h2>
-                <p className="stat-tree-inspector-copy">These bonuses are granted automatically when this class is unlocked. The initial class receives them during character creation.</p>
                 <div className="stat-tree-rewards-heading"><strong>Unlock stat rewards</strong><button type="button" onClick={addRootReward}>+ Add stat</button></div>
                 {selectedRoot.rewards.map((reward, index) => (
                   <div className="stat-tree-reward-row" key={`${reward.stat}-${index}`}>
@@ -478,7 +476,6 @@ export default function StatTreeStudioPage() {
                 <label>Increase
                   <input type="number" min="1" value={selectedNode.value} onChange={(event) => updateNode(selectedNode.id, { value: Math.max(1, Number(event.target.value) || 1) })} />
                 </label>
-                <p className="stat-tree-inspector-copy">This upgrade becomes available when it is connected to an unlocked Astral Core root or a stat star the character already owns. Its numeric increase does not change its one-level cost.</p>
                 <button type="button" className="stat-tree-delete-node" onClick={deleteSelectedNode}>Delete stat star</button>
               </>
             ) : (

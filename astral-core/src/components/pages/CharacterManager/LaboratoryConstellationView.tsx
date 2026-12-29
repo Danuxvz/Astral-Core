@@ -170,7 +170,7 @@ export default function LaboratoryConstellationView({
         </svg>
         <header className="cv-header">
           {!isCentral && <button type="button" className="cv-arrow cv-arrow--left" onClick={onPrevious} aria-label="Previous constellation"><ArrowIcon direction="left" /></button>}
-          <div className="cv-title"><h1 style={{ color }}>{catalog.name}</h1>{catalog.description && <p className="cv-subtitle"><RichText text={catalog.description} /></p>}<span className="laboratory-constellation-alignment">Alignment {catalog.alignment_position ?? "—"} · Perk levels {levelsUsed}/{totalLevels} · Stat progressions {statProgressionsUsed}/{totalLevels}</span></div>
+          <div className="cv-title"><h1 style={{ color }}>{catalog.name}</h1>{catalog.description && <p className="cv-subtitle"><RichText text={catalog.description} /></p>}<span className="laboratory-constellation-alignment">Level {levelsUsed}/{totalLevels}</span></div>
           {!isCentral && <button type="button" className="cv-arrow cv-arrow--right" onClick={onNext} aria-label="Next constellation"><ArrowIcon direction="right" /></button>}
         </header>
         <div className="cv-body">
@@ -192,7 +192,7 @@ export default function LaboratoryConstellationView({
             <StatTreeView catalog={catalog} cores={cores} interactive initialAstralCoreId={initialAstralCoreId} unlockedCoreIds={ownedCoreIds} ownedNodeIds={ownedStatNodeIds} ownedStatByNodeId={ownedStatByNodeId} levelsUsed={statProgressionsUsed} totalLevels={totalLevels} busyNodeId={busyStatNodeId} onNodeClick={handleStatNodeClick} />
           )}
 
-          {cores.length > 0 && <section className="cv-cores"><div className="cv-cores-label">Astral Core classes · unlock a class to earn its perks</div><div className="cv-cores-list">{cores.map((core) => {
+          {cores.length > 0 && <section className="cv-cores"><div className="cv-cores-label">Astral Cores</div><div className="cv-cores-list">{cores.map((core) => {
             const unlocked = classIsUnlocked(core)
             return <button key={core.id} type="button" className={`astral-core-chip${unlocked ? " is-owned" : " is-unowned"}`} style={{ "--core-color": color } as React.CSSProperties} onClick={() => openCoreWithPerks(core)}><span className="astral-core-chip-icon">{core.icon ? <ModuleIcon icon={core.icon} alt="" size={20} /> : "◆"}</span><span className="astral-core-chip-name">{core.name}</span></button>
           })}</div></section>}

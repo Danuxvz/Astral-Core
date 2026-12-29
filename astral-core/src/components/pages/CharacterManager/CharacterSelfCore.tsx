@@ -366,8 +366,8 @@ export default function CharacterSelfCore() {
   return (
     <div className="character-self-core">
       <section className="self-core-modules-section">
-        <header className="self-core-section-heading"><div><h3>Modules</h3><span>Modules learned by this character, grouped by tier.</span></div></header>
-        {ownedModules.length === 0 ? <p className="self-core-empty">No modules in this character's inventory.</p> : (
+        <header className="self-core-section-heading"><div><h3>Modules</h3></div></header>
+        {ownedModules.length === 0 ? <p className="self-core-empty">No modules yet.</p> : (
           <div className="self-core-module-tiers">{[1, 2, 3, 4, 5].map((tier) => {
             const tierModules = ownedModules.filter((entry) => entry.module.tier === tier)
             return <section className="self-core-module-tier" key={tier}><h4>Tier {tier}</h4><div className="self-core-module-grid">
@@ -383,7 +383,7 @@ export default function CharacterSelfCore() {
 
       <section className="self-core-perks-section">
         <header className="self-core-section-heading self-core-perks-heading">
-          <div><h3>Perks and restrictions</h3><span>Acquired from the character's Origin and unlocked Astral Core classes.</span></div>
+          <div><h3>Perks and restrictions</h3></div>
           <div className="self-core-tab-switch" role="tablist" aria-label="Perks and restrictions">
             <button type="button" role="tab" aria-selected={activeTab === "perks"} className={activeTab === "perks" ? "is-active" : ""} onClick={() => setActiveTab("perks")}>Perks</button>
             <button type="button" role="tab" aria-selected={activeTab === "restrictions"} className={activeTab === "restrictions" ? "is-active" : ""} onClick={() => setActiveTab("restrictions")}>Restrictions</button>
@@ -442,7 +442,7 @@ export default function CharacterSelfCore() {
         )}
       </section>
 
-      <section className="self-core-notes-section"><header className="self-core-section-heading"><div><h3>Character notes</h3><span>Rich text notes and module references for this character.</span></div></header><RichTextEditor value={character?.characterNotes ?? ""} onChange={handleNoteChange} placeholder="Write notes about this character…" minHeight={170} availableModules={references.modules.length > 0 ? references.modules : undefined} /></section>
+      <section className="self-core-notes-section"><header className="self-core-section-heading"><div><h3>Character notes</h3></div></header><RichTextEditor value={character?.characterNotes ?? ""} onChange={handleNoteChange} placeholder="Write a note here..." minHeight={170} availableModules={references.modules.length > 0 ? references.modules : undefined} /></section>
       {message && <p className="self-core-message" role="status">{message}</p>}
       {error && <p className="self-core-message is-error" role="alert">{error}</p>}
 

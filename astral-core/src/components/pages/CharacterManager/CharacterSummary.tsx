@@ -192,8 +192,8 @@ export default function CharacterSummary({ onPublishableChange }: CharacterSumma
       </div>
     </section>
 
-    {referencesLoaded && perkGroups.length > 0 && <section className="character-summary-perks">
-      <div className="character-summary-block-heading"><h3>Perks by Astral Core</h3></div>
+    {referencesLoaded && perkGroups.length > 0 && <section className="character-summary-block">
+      <div className="character-summary-block-heading"><h3>Perks</h3></div>
       <div className="character-summary-perk-groups">
         {perkGroups.map((group) => <div className="character-summary-perk-group" key={group.coreId}><h4>{group.coreName}</h4><div className="character-summary-perk-list">{group.perks.map((perk) => <div className="character-summary-perk" key={perk.id}>{perk.icon && <span className="character-summary-perk-icon">{perk.icon}</span>}<span>{perk.name}</span></div>)}</div></div>)}
       </div>

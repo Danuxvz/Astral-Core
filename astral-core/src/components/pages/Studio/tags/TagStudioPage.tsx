@@ -233,7 +233,6 @@ export default function TagStudioPage() {
     <main className="catalog-browser tag-studio">
       <header className="catalog-browser-header">
         <h1>Etiquetas</h1>
-        <p>Etiquetas que has creado.</p>
       </header>
 
       <div className="catalog-browser-layout">
