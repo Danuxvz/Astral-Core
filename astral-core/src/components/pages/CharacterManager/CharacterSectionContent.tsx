@@ -1,15 +1,19 @@
-import type { ReactNode } from "react"
+import { lazy, Suspense, type ReactNode } from "react"
 import type { CharacterSectionContentProps } from "../../../types/Types"
-import CharacterSummary from "./CharacterSummary"
-import CharacterSkills from "./CharacterSkills"
-import CharacterItemSkills from "./CharacterItemSkills"
 import CharacterEquipmentModifierSync from "./CharacterEquipmentModifierSync"
-import CharacterStatsEditor from "./CharacterStatsEditor"
-import CharacterLaboratory from "./CharacterLaboratory"
-import CharacterSelfCore from "./CharacterSelfCore"
-import CharacterInventory from "./CharacterInventory"
 import { useCharacterStore } from "../../../manager/CharacterStore"
 import { FormInput } from "../../ui/FormControls"
+
+// These sections are feature-sized code paths. Load only the one that is open
+// so Character Manager's initial Summary view does not parse the laboratory,
+// inventory editor, drag-and-drop skill editor, and self-core UI up front.
+const CharacterSummary = lazy(() => import("./CharacterSummary"))
+const CharacterSkills = lazy(() => import("./CharacterSkills"))
+const CharacterItemSkills = lazy(() => import("./CharacterItemSkills"))
+const CharacterStatsEditor = lazy(() => import("./CharacterStatsEditor"))
+const CharacterLaboratory = lazy(() => import("./CharacterLaboratory"))
+const CharacterSelfCore = lazy(() => import("./CharacterSelfCore"))
+const CharacterInventory = lazy(() => import("./CharacterInventory"))
 
 export default function CharacterSectionContent({ section, onPublishableChange }: CharacterSectionContentProps) {
   const characterData = useCharacterStore((state) => state.data)
@@ -53,5 +57,10 @@ export default function CharacterSectionContent({ section, onPublishableChange }
   else if (section === "self-core") content = (
     <section className="character-section-content"><CharacterSelfCore /></section>
   )
-  return <><CharacterEquipmentModifierSync />{content}</>
+  return <>
+    <CharacterEquipmentModifierSync />
+    <Suspense fallback={<div className="character-section-empty" role="status">Loading section…</div>}>
+      {content}
+    </Suspense>
+  </>
 }

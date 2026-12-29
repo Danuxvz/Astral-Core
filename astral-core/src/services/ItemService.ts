@@ -8,8 +8,8 @@ import type {
   Module,
   SkillWithModules,
 } from "../types/Types"
-import { fetchModules } from "./ModuleService"
-import { fetchAllSkillsFull } from "./SkillService"
+import { fetchModulesByIds } from "./ModuleService"
+import { fetchSkillsByIdsFull } from "./SkillService"
 
 // Bump the key when a new item relation is introduced so stale local catalogs refresh.
 const CACHE_KEY = "astral_items_last_fetch_v2"
@@ -55,13 +55,14 @@ function mapItemRow(
 async function hydrateItems(rows: any[]): Promise<Item[]> {
   if (!rows.length) return []
   const ids = rows.map((row) => String(row.id))
-  const [effectsRes, skillsRes, modulesRes, statModifiersRes, skills, modules] = await Promise.all([
+  // Fetch just the item relations first. Character Manager usually resolves a
+  // handful of equipped items; loading every active skill and module for one
+  // item was an avoidable full-catalog download on every character open.
+  const [effectsRes, skillsRes, modulesRes, statModifiersRes] = await Promise.all([
     supabase.from("item_passive_effects").select("id, item_id, title, description, position").in("item_id", ids).order("position", { ascending: true }),
     supabase.from("item_skills").select("item_id, skill_id, position").in("item_id", ids).order("position", { ascending: true }),
     supabase.from("item_modules").select("item_id, module_id, position").in("item_id", ids).order("position", { ascending: true }),
     supabase.from("item_stat_modifiers").select("id, item_id, stat, value, position").in("item_id", ids).order("position", { ascending: true }),
-    fetchAllSkillsFull(),
-    fetchModules(),
   ])
   for (const result of [effectsRes, skillsRes, modulesRes, statModifiersRes]) {
     if (result.error) throw result.error
@@ -83,6 +84,17 @@ async function hydrateItems(rows: any[]): Promise<Item[]> {
   for (const row of (statModifiersRes.data ?? []) as ItemStatModifierRow[]) {
     ;(statModifiersByItem[row.item_id] ??= []).push({ id: row.id, stat: row.stat, value: Number(row.value) })
   }
+
+  const referencedSkillIds = [...new Set([
+    ...Object.values(skillIdsByItem).flat(),
+    ...rows.map((row) => row.skill_id ? String(row.skill_id) : "").filter(Boolean),
+  ])]
+  const referencedModuleIds = [...new Set(Object.values(moduleIdsByItem).flat())]
+  const [skills, modules] = await Promise.all([
+    referencedSkillIds.length ? fetchSkillsByIdsFull(referencedSkillIds) : Promise.resolve([]),
+    referencedModuleIds.length ? fetchModulesByIds(referencedModuleIds) : Promise.resolve([]),
+  ])
+
   const skillById: Record<string, SkillWithModules> = {}
   const moduleById: Record<string, Module> = {}
   skills.forEach((skill) => { skillById[skill.id] = skill })
@@ -118,21 +130,34 @@ export async function fetchItems(): Promise<Item[]> {
   return items
 }
 
+const itemsByIdsInFlight = new Map<string, Promise<Item[]>>()
+
 /** Loads current item relations as well as the base rows; this avoids stale cached stat bonuses. */
-export async function fetchItemsByIds(ids: string[]): Promise<Item[]> {
-  const uniqueIds = [...new Set(ids.filter(Boolean))]
-  if (!uniqueIds.length) return []
-  const cached = await db.items.where("id").anyOf(uniqueIds).toArray() as unknown as Item[]
-  const { data, error } = await supabase.from("items").select("*").in("id", uniqueIds)
-  if (error) {
-    if (cached.length === uniqueIds.length) return cached
-    throw error
-  }
-  const resolved = await hydrateItems(data ?? [])
-  if (resolved.length) await db.items.bulkPut(resolved as any[])
-  const byId = new Map(cached.map((item) => [item.id, item]))
-  resolved.forEach((item) => byId.set(item.id, item))
-  return uniqueIds.map((id) => byId.get(id)).filter((item): item is Item => Boolean(item))
+export function fetchItemsByIds(ids: string[]): Promise<Item[]> {
+  const uniqueIds = [...new Set(ids.filter(Boolean))].sort()
+  if (!uniqueIds.length) return Promise.resolve([])
+  const cacheKey = uniqueIds.join("|")
+  const active = itemsByIdsInFlight.get(cacheKey)
+  if (active) return active
+
+  const request = (async () => {
+    const cached = await db.items.where("id").anyOf(uniqueIds).toArray() as unknown as Item[]
+    const { data, error } = await supabase.from("items").select("*").in("id", uniqueIds)
+    if (error) {
+      if (cached.length === uniqueIds.length) return cached
+      throw error
+    }
+    const resolved = await hydrateItems(data ?? [])
+    if (resolved.length) await db.items.bulkPut(resolved as any[])
+    const byId = new Map(cached.map((item) => [item.id, item]))
+    resolved.forEach((item) => byId.set(item.id, item))
+    return uniqueIds.map((id) => byId.get(id)).filter((item): item is Item => Boolean(item))
+  })().finally(() => {
+    if (itemsByIdsInFlight.get(cacheKey) === request) itemsByIdsInFlight.delete(cacheKey)
+  })
+
+  itemsByIdsInFlight.set(cacheKey, request)
+  return request
 }
 
 /** User's own items — includes hidden rows and bypasses the public catalog cache. */

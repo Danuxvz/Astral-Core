@@ -25,10 +25,16 @@ const DIRECT_CHARACTER_TABLES = [
 const SKILL_SCOPED_TABLES = ["character_skill_modules", "character_skill_restrictions"] as const
 
 export async function pushCharacterData(userId: string) {
-  const pendingGroups = await db.character_groups
-    .where({ user_id: userId })
-    .and((row) => row.sync_status === "pending" || row.sync_status === "error")
-    .toArray()
+  // Read the two independent roster sets together. Keep writes ordered below:
+  // characters may reference groups, and character-owned records must wait for
+  // their owning character to exist remotely.
+  const [pendingGroups, characters] = await Promise.all([
+    db.character_groups
+      .where({ user_id: userId })
+      .and((row) => row.sync_status === "pending" || row.sync_status === "error")
+      .toArray(),
+    db.characters.where({ user_id: userId }).toArray(),
+  ])
 
   for (const group of pendingGroups) {
     try {
@@ -42,17 +48,15 @@ export async function pushCharacterData(userId: string) {
     }
   }
 
-  const characters = await db.characters.where({ user_id: userId }).toArray()
   // Only push child rows after their owning character is confirmed on Supabase.
   // This prevents a failed parent insert (for example, roster_order overflow)
   // from producing a cascade of child-table RLS failures.
   const readyCharacterIds = new Set(
     characters.filter((character) => character.sync_status === "synced").map((character) => character.id),
   )
-  const pendingChars = await db.characters
-    .where({ user_id: userId })
-    .and((row) => row.sync_status === "pending" || row.sync_status === "error")
-    .toArray()
+  const pendingChars = characters.filter((row) =>
+    row.sync_status === "pending" || row.sync_status === "error",
+  )
 
   for (const character of pendingChars) {
     try {
@@ -72,27 +76,38 @@ export async function pushCharacterData(userId: string) {
   }
 
   const characterIds = [...readyCharacterIds]
-  for (const tableName of DIRECT_CHARACTER_TABLES) {
-    const table = (db as any)[tableName] as Table<LocalContent<any>>
-    const pendingRows = characterIds.length === 0 ? [] : await table
-      .where("character_id")
-      .anyOf(characterIds)
-      .and((row) => row.sync_status === "pending" || row.sync_status === "error")
-      .toArray()
-    await pushRows(tableName, table, pendingRows)
-  }
-
   if (characterIds.length > 0) {
-    const allSkills = await db.character_skills.where("character_id").anyOf(characterIds).toArray()
-    const skillIds = allSkills.map((skill) => skill.id)
-    for (const tableName of SKILL_SCOPED_TABLES) {
+    // IndexedDB reads are independent, so collect every pending table in one
+    // parallel pass. Keep the actual pushes in the original order to preserve
+    // parent/child foreign-key dependencies (especially perks and perk slots).
+    const pendingByTable = await Promise.all(DIRECT_CHARACTER_TABLES.map(async (tableName) => {
       const table = (db as any)[tableName] as Table<LocalContent<any>>
       const pendingRows = await table
-        .where("character_skill_id")
-        .anyOf(skillIds)
+        .where("character_id")
+        .anyOf(characterIds)
         .and((row) => row.sync_status === "pending" || row.sync_status === "error")
         .toArray()
+      return { tableName, table, pendingRows }
+    }))
+    for (const { tableName, table, pendingRows } of pendingByTable) {
       await pushRows(tableName, table, pendingRows)
+    }
+
+    const allSkills = await db.character_skills.where("character_id").anyOf(characterIds).toArray()
+    const skillIds = allSkills.map((skill) => skill.id)
+    if (skillIds.length > 0) {
+      const pendingBySkillTable = await Promise.all(SKILL_SCOPED_TABLES.map(async (tableName) => {
+        const table = (db as any)[tableName] as Table<LocalContent<any>>
+        const pendingRows = await table
+          .where("character_skill_id")
+          .anyOf(skillIds)
+          .and((row) => row.sync_status === "pending" || row.sync_status === "error")
+          .toArray()
+        return { tableName, table, pendingRows }
+      }))
+      for (const { tableName, table, pendingRows } of pendingBySkillTable) {
+        await pushRows(tableName, table, pendingRows)
+      }
     }
   }
 

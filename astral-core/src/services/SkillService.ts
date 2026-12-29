@@ -57,9 +57,20 @@ async function fetchSkillsFull(userId?: string, status?: string, requestedIds?: 
 }
 export function fetchUserSkillsFull(userId: string): Promise<SkillWithModules[]> { return fetchSkillsFull(userId) }
 export function fetchAllSkillsFull(): Promise<SkillWithModules[]> { return fetchSkillsFull(undefined, "active") }
+const skillsByIdsInFlight = new Map<string, Promise<SkillWithModules[]>>()
+
 export function fetchSkillsByIdsFull(ids: string[]): Promise<SkillWithModules[]> {
-  const unique = [...new Set(ids.filter((id) => typeof id === "string" && id.length > 0))]
-  return unique.length ? fetchSkillsFull(undefined, undefined, unique) : Promise.resolve([])
+  const unique = [...new Set(ids.filter((id) => typeof id === "string" && id.length > 0))].sort()
+  if (!unique.length) return Promise.resolve([])
+  const cacheKey = unique.join("|")
+  const active = skillsByIdsInFlight.get(cacheKey)
+  if (active) return active
+
+  const request = fetchSkillsFull(undefined, undefined, unique).finally(() => {
+    if (skillsByIdsInFlight.get(cacheKey) === request) skillsByIdsInFlight.delete(cacheKey)
+  })
+  skillsByIdsInFlight.set(cacheKey, request)
+  return request
 }
 
 export async function saveSkill(payload: {

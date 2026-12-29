@@ -1,31 +1,35 @@
+import { lazy, Suspense } from "react"
 import { BrowserRouter, Routes, Route, useLocation } from "react-router-dom"
 import "./App.css"
 import Background from "./components/Background"
 import Header from "./components/pages/Header"
-import Landing from "./components/pages/Landing/Landing"
-import CatalogPage from "./components/pages/Catalog/Catalog"
-import ConstellationsCatalog from "./components/pages/Catalog/constellations/ConstellationsCatalog"
-import ModulesCatalog from "./components/pages/Catalog/modules/ModulesCatalog"
-import PerksCatalog from "./components/pages/Catalog/perks/PerksCatalog"
-import JobsCatalog from "./components/pages/Catalog/jobs/JobsCatalog"
-import SkillListPage from "./components/pages/Catalog/skills/SkillListPage"
-import ItemListPage from "./components/pages/Catalog/items/ItemsCatalog"
-import CatalogPlaceholder from "./components/pages/Catalog/pages/CatalogPlaceholder"
-import CreatorHub from "./components/pages/Studio/CreatorHub"
-import ModuleStudioPage from "./components/pages/Studio/modules/ModuleStudioPage"
-import SkillStudioPage from "./components/pages/Studio/skills/SkillStudioPage"
-import JobStudioPage from "./components/pages/Studio/jobs/JobStudioPage"
-import TagStudioPage from "./components/pages/Studio/tags/TagStudioPage"
-import PerkStudioPage from "./components/pages/Studio/perks/PerkStudioPage"
-import ItemStudioPage from "./components/pages/Studio/items/ItemStudioPage"
-import AstralCoreStudioPage from "./components/pages/Studio/astral-cores/AstralCoreStudioPage"
-import StatTreeStudioPage from "./components/pages/Studio/stat-trees/StatTreeStudioPage"
-import ComingSoon from "./components/pages/ComingSoon"
-import CharacterManagerPage from "./components/pages/CharacterManager/CharacterManagerPage"
-import TagTest from "./components/dev/TagTest"
 import ToastContainer from "./components/ui/ToastContainer"
 import { installDevRefresh } from "./db/devRefresh"
 
+// Keep the application shell small. Route-specific screens are downloaded only
+// when visited instead of making the browser parse every studio/catalog page
+// before the user can open Character Manager.
+const Landing = lazy(() => import("./components/pages/Landing/Landing"))
+const CatalogPage = lazy(() => import("./components/pages/Catalog/Catalog"))
+const ConstellationsCatalog = lazy(() => import("./components/pages/Catalog/constellations/ConstellationsCatalog"))
+const ModulesCatalog = lazy(() => import("./components/pages/Catalog/modules/ModulesCatalog"))
+const PerksCatalog = lazy(() => import("./components/pages/Catalog/perks/PerksCatalog"))
+const JobsCatalog = lazy(() => import("./components/pages/Catalog/jobs/JobsCatalog"))
+const SkillListPage = lazy(() => import("./components/pages/Catalog/skills/SkillListPage"))
+const ItemListPage = lazy(() => import("./components/pages/Catalog/items/ItemsCatalog"))
+const CatalogPlaceholder = lazy(() => import("./components/pages/Catalog/pages/CatalogPlaceholder"))
+const CreatorHub = lazy(() => import("./components/pages/Studio/CreatorHub"))
+const ModuleStudioPage = lazy(() => import("./components/pages/Studio/modules/ModuleStudioPage"))
+const SkillStudioPage = lazy(() => import("./components/pages/Studio/skills/SkillStudioPage"))
+const JobStudioPage = lazy(() => import("./components/pages/Studio/jobs/JobStudioPage"))
+const TagStudioPage = lazy(() => import("./components/pages/Studio/tags/TagStudioPage"))
+const PerkStudioPage = lazy(() => import("./components/pages/Studio/perks/PerkStudioPage"))
+const ItemStudioPage = lazy(() => import("./components/pages/Studio/items/ItemStudioPage"))
+const AstralCoreStudioPage = lazy(() => import("./components/pages/Studio/astral-cores/AstralCoreStudioPage"))
+const StatTreeStudioPage = lazy(() => import("./components/pages/Studio/stat-trees/StatTreeStudioPage"))
+const ComingSoon = lazy(() => import("./components/pages/ComingSoon"))
+const CharacterManagerPage = lazy(() => import("./components/pages/CharacterManager/CharacterManagerPage"))
+const TagTest = lazy(() => import("./components/dev/TagTest"))
 if (import.meta.env.DEV) installDevRefresh()
 
 function Shell() {
@@ -37,6 +41,7 @@ function Shell() {
       {!isCharacterManager && <Background />}
       {!isCharacterManager && <Header />}
       <div className={isCharacterManager ? "app-main app-main-character-manager" : "app-main"}>
+        <Suspense fallback={<div className={isCharacterManager ? "character-manager-route-loading" : "app-route-loading"} role="status">Loading…</div>}>
         <Routes>
           <Route path="/" element={<Landing />} />
           <Route path="/catalogs" element={<CatalogPage />} />
@@ -63,6 +68,7 @@ function Shell() {
           {import.meta.env.DEV && <Route path="/dev/tags" element={<TagTest />} />}
           <Route path="*" element={<ComingSoon title="Not Found" />} />
         </Routes>
+        </Suspense>
       </div>
       <ToastContainer />
     </div>

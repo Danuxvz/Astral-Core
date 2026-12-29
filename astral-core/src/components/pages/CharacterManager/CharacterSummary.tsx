@@ -88,13 +88,23 @@ export default function CharacterSummary({ onPublishableChange }: CharacterSumma
         itemIdsKey ? fetchItemsByIds(itemIdsKey.split("|")) : Promise.resolve([]),
         loadCharacterPerkModules(characterId, perkRowIds),
       ])
-      const skillDefinitionModuleIds = skillDefinitions.flatMap((skill) => skill.modules.map((slot) => slot?.module_id).filter((id): id is string => Boolean(id)))
-      const referencedModuleIds = [...new Set([...(moduleIdsKey ? moduleIdsKey.split("|") : []), ...characterPerkModules.map((row) => row.module_id), ...skillDefinitionModuleIds])]
+      // Skill definitions already contain the fully resolved module definitions.
+      // Reuse those records and only request learned/perk modules not covered by
+      // that first lookup instead of issuing the same module query twice.
+      const embeddedSkillModules = skillDefinitions.flatMap((skill) =>
+        skill.modules.map((slot) => slot?.module).filter((module): module is Module => Boolean(module)),
+      )
+      const embeddedModuleIds = new Set(embeddedSkillModules.map((module) => module.id))
+      const referencedModuleIds = [...new Set([
+        ...(moduleIdsKey ? moduleIdsKey.split("|") : []),
+        ...characterPerkModules.map((row) => row.module_id),
+      ])].filter((id) => !embeddedModuleIds.has(id))
       const coreIds = [...new Set(perkDefinitions.map((perk) => perk.astral_core_id).filter((id): id is string => Boolean(id)))]
-      const [referencedModules, referencedCores] = await Promise.all([
+      const [additionalModules, referencedCores] = await Promise.all([
         referencedModuleIds.length ? fetchModulesByIds(referencedModuleIds) : Promise.resolve([]),
         coreIds.length ? fetchAstralCoresByIds(coreIds) : Promise.resolve([]),
       ])
+      const referencedModules = mergeById(embeddedSkillModules, additionalModules)
       if (cancelled) return
       setSkills(skillDefinitions); setModules(referencedModules); setPerks(perkDefinitions); setCores(referencedCores); setItems(equippedItems); setPerkModuleRows(characterPerkModules); setReferencesLoaded(true)
     })().catch((error) => { console.error("Failed to load character summary references", error); if (!cancelled) setReferencesLoaded(true) })

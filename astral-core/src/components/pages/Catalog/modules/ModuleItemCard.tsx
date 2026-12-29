@@ -19,7 +19,9 @@ export default function ModuleItemCard({ item, selected, onClick }: ItemCardProp
     ?? memberships[0]
     ?? null
   const displayed = resolveModuleVariant(item, origin?.id ?? null)
-  const label = memberships.map((catalog) => catalog.name).join(", ")
+  // The central/Abismo constellation mirrors every module, so it should not appear as a visible association.
+  // Keep it in memberships above because origin selection and tint resolution still need the full list.
+  const label = memberships.filter((catalog) => !catalog.is_central).map((catalog) => catalog.name).join(", ")
 
   return <button type="button" className={`module-card${selected ? " is-selected" : ""}`} onClick={onClick}>
     <div className="module-card-top">

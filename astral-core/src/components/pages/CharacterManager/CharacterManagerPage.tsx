@@ -75,12 +75,21 @@ export default function CharacterManagerPage() {
       // the roster and selected sheet silently after any remote rows arrive.
       await loadCharacters(userId)
       if (cancelled) return
+      // Remember which characters were already cached before the remote refresh.
+      // If this is a first-time sync, the selection created after the pull will
+      // load once through the selectedCharacterId effect below; loading it again
+      // here caused a second full Dexie read immediately after the first one.
+      const initiallyCachedCharacterIds = new Set(
+        useCharacterManagerStore.getState().characters.map((character) => character.id),
+      )
       setHasLoadedLocalRoster(true)
       void runSync(userId).then(async () => {
         if (cancelled) return
         await loadCharacters(userId)
         const selectedId = useCharacterManagerStore.getState().selectedCharacterId
-        if (selectedId && !cancelled) await loadCharacter(selectedId, true)
+        if (selectedId && initiallyCachedCharacterIds.has(selectedId) && !cancelled) {
+          await loadCharacter(selectedId, true)
+        }
       }).catch((error) => {
         console.error("Character sync failed", error)
         if (!cancelled) setSyncError("Could not sync character data. Showing any locally available characters.")

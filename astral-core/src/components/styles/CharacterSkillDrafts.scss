@@ -10,10 +10,19 @@
 .character-skill-card-wrap.is-draft .character-skill-edit-button { min-width: 120px; }
 
 .character-skill-card-wrap.is-draft .character-skill-card-actions .character-skill-draft-discard {
-  display: inline-flex;
-  width: auto;
-  min-width: 0;
-  height: auto;
+  display: grid;
+  flex: 0 0 28px;
+  width: 28px;
+  min-width: 28px;
+  height: 28px;
   min-height: 28px;
-  padding: 0.25rem 0.6rem;
+  padding: 0;
+  border-color: #a34d58;
+  background: #4a2029;
+  color: #ffd9de;
+}
+.character-skill-card-wrap.is-draft .character-skill-card-actions .character-skill-draft-discard:hover {
+  border-color: #d16b78;
+  background: #682b36;
+  color: #fff0f2;
 }

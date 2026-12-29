@@ -211,3 +211,17 @@
 .app-main > * {
   flex-shrink: 0;
 }
+/* Lightweight placeholders for route-level code splitting. */
+.app-route-loading,
+.character-manager-route-loading {
+  display: grid;
+  place-items: center;
+  min-height: 100%;
+  width: 100%;
+  color: var(--cm-muted, #bdcce0);
+  font-size: 0.9rem;
+}
+.character-manager-route-loading {
+  min-height: 260px;
+  flex: 1 1 auto;
+}

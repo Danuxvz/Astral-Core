@@ -1,0 +1,37 @@
+/*
+ * Mobile-only character portrait placement.
+ * Reserve space at the top-right for the fixed roster/burger toggle, and
+ * align the portrait and name field to the right within the remaining area.
+ */
+@media (max-width: 640px) {
+  .character-overview-identity {
+    display: flex;
+    justify-content: flex-end;
+    min-width: 0;
+    padding-right: 3.25rem;
+  }
+
+  .character-overview-portrait-column {
+    display: flex;
+    flex: 0 1 260px;
+    flex-direction: column;
+    align-items: flex-end;
+    min-width: 0;
+    margin-left: auto;
+  }
+
+  .character-portrait-upload {
+    display: flex;
+    justify-content: flex-end;
+    width: 100%;
+  }
+
+  .character-portrait-upload .icon-uploader-clear {
+    display: none !important;
+  }
+
+  .character-overview-name-input {
+    width: 100%;
+    max-width: 100%;
+  }
+}
