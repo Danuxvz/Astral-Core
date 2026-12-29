@@ -1,6 +1,6 @@
 import type { Module } from "../../types/core/Module"
 import { getSkillDamageType } from "../../services/skillModuleRules"
-import PhysicalSkillIcon from "../../assets/icons/PhysicalSkillIcon"
+import PhysicalSkillIcon from "../../assets/icons/PhysicalSkillIcon.svg"
 import MagicalSkillIcon from "../../assets/icons/MagicalSkillIcon"
 import "../styles/SkillTypeIcon.scss"
 
