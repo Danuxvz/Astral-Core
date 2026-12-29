@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { db } from "../../../db/Dexie"
 import { useCharacterStore } from "../../../manager/CharacterStore"
 import { useSession } from "../../../db/useSession"
 import { useSkillStore } from "../../../db/store/SkillStore"
@@ -69,6 +70,10 @@ interface SkillSpReconciliation {
   completed: boolean
   retryCount: number
 }
+
+type CharacterSkillListEntry =
+  | { kind: "skill"; key: string; sortOrder: number; characterSkill: CharacterSkill; skill: SkillWithModules }
+  | { kind: "draft"; key: string; sortOrder: number; record: DraftRecord; characterSkill: CharacterSkill | null; skill: SkillWithModules }
 
 function mergeById<T extends { id: string }>(...lists: T[][]): T[] {
   return [...new Map(lists.flat().map((item) => [item.id, item])).values()]
@@ -273,6 +278,38 @@ export default function CharacterSkills() {
   const restrictionDefinitions = useMemo(() => mergeById(skillRestrictionDefs, perks.filter((perk) => perk.perk_type === "Restricción").map(toRestrictionDef)), [skillRestrictionDefs, perks])
   const perkGrantedSkills: PerkGrantedSkill[] = useMemo(() => data ? buildPerkGrantedSkills({ data, perks, perkModuleRows, modulesById, restrictionDefinitions }) : [], [data, perks, perkModuleRows, modulesById, restrictionDefinitions])
   const orderedSkills = useMemo(() => characterSkillViews.map(({ characterSkill, skill }) => ({ characterSkill, skill: { ...skill, spCost: calculateSkillSPCost(skill, restrictionDefinitions) } })), [characterSkillViews, restrictionDefinitions])
+  const skillListEntries = useMemo<CharacterSkillListEntry[]>(() => {
+    if (!characterId) return []
+
+    const draftByOrigin = new Map(characterSkillDrafts.map((record) => [record.published_id, record]))
+    const savedEntries: CharacterSkillListEntry[] = orderedSkills
+      .filter(({ characterSkill }) => !draftByOrigin.has(getCharacterSkillDraftOrigin(characterId, characterSkill.id)))
+      .map(({ characterSkill, skill }, index) => ({
+        kind: "skill",
+        key: `skill:${characterSkill.id}`,
+        sortOrder: characterSkill.sort_order ?? index,
+        characterSkill,
+        skill,
+      }))
+
+    const highestSavedOrder = Math.max(-1, ...orderedSkills.map(({ characterSkill }, index) => characterSkill.sort_order ?? index))
+    const draftEntries: CharacterSkillListEntry[] = characterSkillDrafts.map((record, index) => {
+      const origin = String(record.published_id ?? "")
+      const prefix = `${characterId}::`
+      const suffix = origin.startsWith(prefix) ? origin.slice(prefix.length) : "new"
+      const characterSkill = suffix !== "new" ? data?.skills.find((entry) => entry.id === suffix) ?? null : null
+      return {
+        kind: "draft",
+        key: `draft:${record.id}`,
+        sortOrder: record.sort_order ?? characterSkill?.sort_order ?? highestSavedOrder + index + 1,
+        record,
+        characterSkill,
+        skill: draftToSkill(record.payload as CharacterSkillDraftPayload, ownerId ?? "draft", modulesById),
+      }
+    })
+
+    return [...savedEntries, ...draftEntries].sort((a, b) => a.sortOrder - b.sortOrder || a.key.localeCompare(b.key))
+  }, [characterId, characterSkillDrafts, orderedSkills, data?.skills, ownerId, modulesById])
 
   const getTemplateRequirements = useCallback((skill: SkillWithModules): CharacterSkillTemplateRequirements => {
     const blockingReasons: string[] = []
@@ -436,9 +473,13 @@ export default function CharacterSkills() {
   const handleAutoDraftSave = useCallback(async (payload: CharacterSkillDraftPayload, characterSkillId: string | null) => {
     if (!characterId) return
     const origin = getCharacterSkillDraftOrigin(characterId, characterSkillId)
-    await saveDraft("character_skill", draftUserId, origin, payload)
+    const existingRecord = characterSkillDrafts.find((record) => record.published_id === origin)
+    const linkedSkill = characterSkillId ? data?.skills.find((entry) => entry.id === characterSkillId) : null
+    const nextOrder = existingRecord?.sort_order ?? linkedSkill?.sort_order ?? Math.max(-1, ...skillListEntries.map((entry) => entry.sortOrder)) + 1
+    const draftId = await saveDraft("character_skill", draftUserId, origin, payload)
+    await db.drafts.update(draftId, { sort_order: nextOrder })
     await refreshCharacterDrafts()
-  }, [characterId, draftUserId, refreshCharacterDrafts])
+  }, [characterId, characterSkillDrafts, data?.skills, draftUserId, skillListEntries, refreshCharacterDrafts])
 
   const handleClearDraft = useCallback(async (characterSkillId: string | null) => {
     if (!characterId) return
@@ -512,7 +553,8 @@ export default function CharacterSkills() {
       characterSkillId = existingCharacterSkill.id
       await updateSkill(existingCharacterSkill.id, { base_skill_id: payload.skillId, sp_cost: payload.spCost })
     } else {
-      const nextOrder = Math.max(-1, ...data.skills.map((skill) => skill.sort_order ?? -1)) + 1
+      const newSkillDraft = characterSkillDrafts.find((record) => record.published_id === getCharacterSkillDraftOrigin(characterId, null))
+      const nextOrder = newSkillDraft?.sort_order ?? Math.max(-1, ...skillListEntries.map((entry) => entry.sortOrder)) + 1
       characterSkillId = await addSkill({ character_id: characterId, base_skill_id: payload.skillId, sort_order: nextOrder, sp_cost: payload.spCost })
     }
 
@@ -570,17 +612,24 @@ export default function CharacterSkills() {
   }
 
   const moveSkill = async (from: number, to: number) => {
-    if (to < 0 || to >= orderedSkills.length) return
-    const next = [...orderedSkills]
+    if (to < 0 || to >= skillListEntries.length) return
+    const next = [...skillListEntries]
     const [moved] = next.splice(from, 1)
     next.splice(to, 0, moved)
-    for (const [index, entry] of next.entries()) await updateSkill(entry.characterSkill.id, { sort_order: index })
+    await Promise.all(next.map(async (entry, index) => {
+      if (entry.kind === "skill") {
+        await updateSkill(entry.characterSkill.id, { sort_order: index })
+        return
+      }
+      await db.drafts.update(entry.record.id, { sort_order: index })
+      if (entry.characterSkill) await updateSkill(entry.characterSkill.id, { sort_order: index })
+    }))
+    await refreshCharacterDrafts()
     syncAfterChange()
   }
 
   if (!data) return <p className="character-section-empty">Select a character first.</p>
   const skillTemplateList = catalogSkills.filter((skill) => skill.source === "core")
-  const draftPreviews = characterSkillDrafts.map((record) => ({ record, skill: draftToSkill(record.payload as CharacterSkillDraftPayload, ownerId ?? "draft", modulesById) }))
 
   return (
     <div className="character-skills-page">
@@ -592,37 +641,36 @@ export default function CharacterSkills() {
         </div>
       </div>
 
-      {perkGrantedSkills.length > 0 && <section className="character-skills-group"><header><h4></h4></header><div className="character-skills-grid character-skills-grid--perks">
-        {perkGrantedSkills.map(({ perkId, skill }) => <div className="character-skill-card-wrap is-perk-skill" key={perkId}><SkillDetailView item={skill} restrictionDefinitions={restrictionDefinitions} showTags={false} iconOnlyModuleToggle showRestrictionTitle={false} /><span className="character-skill-card-origin">perk</span></div>)}
-      </div></section>}
-
-      {draftPreviews.length > 0 && <section className="character-skills-group character-skills-draft-group">
-        <header><h4>Drafts</h4><span>{draftPreviews.length} unsaved draft{draftPreviews.length === 1 ? "" : "s"}</span></header>
-        {draftActionError && <p className="character-skills-message is-error" role="alert">{draftActionError}</p>}
-        <div className="character-skills-grid">
-          {draftPreviews.map(({ record, skill }) => <article className="character-skill-card-wrap is-draft" key={record.id}>
-            <div className="character-skill-card-content" draggable={false}><SkillDetailView item={skill} restrictionDefinitions={restrictionDefinitions} showTags={false} iconOnlyModuleToggle showRestrictionTitle={false} /></div>
-            <span className="character-skill-card-origin">Draft</span>
-            <div className="character-skill-card-actions"><button type="button" className="character-skill-edit-button" onClick={() => openDraftRecord(record)} aria-label={`Continue editing ${skill.name}`} title="Continue editing draft">Edit</button><button type="button" className="character-skill-delete-button character-skill-draft-discard" onClick={() => { void handleDiscardDraft(record.id) }} aria-label={`Discard ${skill.name} draft`} title="Discard draft">Discard</button></div>
-          </article>)}
-        </div>
-      </section>}
-
       <section className="character-skills-group">
-        <header><span>{orderedSkills.length} skill{orderedSkills.length === 1 ? "" : "s"}</span></header>
-        {orderedSkills.length === 0 ? <div className="character-skills-empty-state"><p>No skills yet.</p></div> : <div className="character-skills-grid">
-          {orderedSkills.map(({ characterSkill, skill }, index) => <article className="character-skill-card-wrap" key={characterSkill.id}
+        <header><span>{skillListEntries.length + perkGrantedSkills.length} skill{skillListEntries.length + perkGrantedSkills.length === 1 ? "" : "s"}</span></header>
+        {draftActionError && <p className="character-skills-message is-error" role="alert">{draftActionError}</p>}
+        {skillListEntries.length + perkGrantedSkills.length === 0 ? <div className="character-skills-empty-state"><p>No skills yet.</p></div> : <div className="character-skills-grid">
+          {skillListEntries.map((entry, index) => <article
+            className={`character-skill-card-wrap${entry.kind === "draft" ? " is-draft" : ""}`}
+            key={entry.key}
             onDragOver={(event) => event.preventDefault()}
-            onDrop={(event) => { event.preventDefault(); const from = Number(event.dataTransfer.getData("text/plain")); if (Number.isInteger(from)) void moveSkill(from, index); setDraggingSkillIndex(null) }}>
+            onDrop={(event) => { event.preventDefault(); const from = Number(event.dataTransfer.getData("text/plain")); if (Number.isInteger(from)) void moveSkill(from, index); setDraggingSkillIndex(null) }}
+          >
             <div className="character-skill-card-drag-surface" draggable onDragStart={(event) => {
               event.dataTransfer.setData("text/plain", String(index)); event.dataTransfer.effectAllowed = "move"
               const card = event.currentTarget.closest<HTMLElement>(".character-skill-card-wrap")
               if (card) event.dataTransfer.setDragImage(card, card.offsetWidth / 2, Math.min(28, card.offsetHeight / 2))
               setDraggingSkillIndex(index)
             }} onDragEnd={() => setDraggingSkillIndex(null)} aria-hidden="true" />
-            <div className={`character-skill-card-content${draggingSkillIndex === index ? " is-dragging" : ""}`} draggable={false}><SkillDetailView item={skill} restrictionDefinitions={restrictionDefinitions} showTags={false} iconOnlyModuleToggle showRestrictionTitle={false} /></div>
-            <div className="character-skill-card-actions"><button type="button" className="character-skill-edit-button" onClick={() => openExistingSkill(characterSkill, skill)} aria-label={`Edit ${skill.name}`} title="Edit skill"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" focusable="false"><path d="M12 20h9" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L8 18l-4 1 1-4Z" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg></button></div>
+            <div className={`character-skill-card-content${draggingSkillIndex === index ? " is-dragging" : ""}`} draggable={false}>
+              <SkillDetailView item={entry.skill} restrictionDefinitions={restrictionDefinitions} showTags={false} iconOnlyModuleToggle showRestrictionTitle={false} />
+            </div>
+            {entry.kind === "draft" ? <>
+              <span className="character-skill-card-origin">Draft</span>
+              <div className="character-skill-card-actions">
+                <button type="button" className="character-skill-edit-button" onClick={() => openDraftRecord(entry.record)} aria-label={`Continue editing ${entry.skill.name}`} title="Continue editing draft">Edit</button>
+                <button type="button" className="character-skill-delete-button character-skill-draft-discard" onClick={() => { void handleDiscardDraft(entry.record.id) }} aria-label={`Discard ${entry.skill.name} draft`} title="Discard draft">Discard</button>
+              </div>
+            </> : <div className="character-skill-card-actions">
+              <button type="button" className="character-skill-edit-button" onClick={() => openExistingSkill(entry.characterSkill, entry.skill)} aria-label={`Edit ${entry.skill.name}`} title="Edit skill"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" focusable="false"><path d="M12 20h9" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L8 18l-4 1 1-4Z" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg></button>
+            </div>}
           </article>)}
+          {perkGrantedSkills.map(({ perkId, skill }) => <div className="character-skill-card-wrap is-perk-skill" key={perkId}><div className="character-skill-card-content"><SkillDetailView item={skill} restrictionDefinitions={restrictionDefinitions} showTags={false} iconOnlyModuleToggle showRestrictionTitle={false} /></div><span className="character-skill-card-origin">perk</span></div>)}
         </div>}
       </section>
 

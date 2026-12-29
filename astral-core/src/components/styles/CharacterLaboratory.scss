@@ -43,12 +43,12 @@
   grid-template-columns: minmax(260px, 0.95fr) minmax(280px, 1.05fr);
   gap: 1rem;
   align-items: start;
-  margin-top: 0.8rem;
+  margin-top: 0.45rem;
 }
 .initial-core-wheel-panel { min-width: 0; padding: 0.4rem; background: #0d1725; }
 .initial-core-wheel-panel .constellation-wheel-wrap { max-width: 100%; }
 .initial-core-wheel-panel .constellation-wheel { display: block; width: 100%; height: auto; }
-.initial-core-choice-panel { min-width: 0; max-height: 540px; overflow: auto; }
+.initial-core-choice-panel { min-width: 0; max-height: 540px; margin-top: -0.2rem; overflow: auto; }
 .initial-core-choice-panel > h4 { margin: 0 0 0.55rem; font-size: 0.95rem; }
 .initial-core-constellation-description { margin-bottom: 0.75rem; color: #b8c9dc; font-size: 0.8rem; }
 .initial-core-options { display: flex; flex-direction: column; gap: 0.45rem; }
@@ -98,7 +98,66 @@
   border-bottom: 1px solid #49617e;
 }
 .laboratory-header h2 { margin: 0.15rem 0; font-size: 1.25rem; }
-.laboratory-header-status { display: flex; flex-direction: column; align-items: flex-end; gap: 0.4rem; }
+.laboratory-header-status { display: flex; flex: 0 0 auto; flex-direction: column; align-items: flex-end; gap: 0.4rem; margin-left: auto; }
+.laboratory-class-progress-list {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: flex-start;
+  gap: 0.55rem;
+  min-width: 0;
+  overflow-x: auto;
+  padding: 0.1rem 0.1rem 0.3rem;
+  scrollbar-width: thin;
+}
+.laboratory-class-progress {
+  display: flex;
+  flex: 0 0 112px;
+  flex-direction: column;
+  gap: 0.24rem;
+  min-width: 0;
+}
+.laboratory-class-progress-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.25rem;
+  min-width: 0;
+  color: #e7eef8;
+  font-size: 0.62rem;
+  line-height: 1.2;
+}
+.laboratory-class-progress-heading span {
+  min-width: 0;
+  overflow: hidden;
+  color: #c4d1e1;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.laboratory-class-progress-heading strong {
+  flex: 0 0 auto;
+  color: #f4f7fc;
+  font-size: 0.68rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.laboratory-class-progress-segments {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.18rem;
+  height: 8px;
+}
+.laboratory-class-progress-segments span {
+  border: 1px solid color-mix(in srgb, var(--laboratory-class-color) 65%, #263447);
+  border-radius: 2px;
+  background: rgba(12, 20, 31, 0.88);
+}
+.laboratory-class-progress-segments span.is-filled {
+  border-color: var(--laboratory-class-color);
+  background: var(--laboratory-class-color);
+  box-shadow: 0 0 7px color-mix(in srgb, var(--laboratory-class-color) 42%, transparent);
+}
 .laboratory-currencies { display: flex; align-items: center; gap: 0.45rem; }
 .laboratory-currencies > span {
   display: inline-flex;
@@ -207,9 +266,12 @@
 
 @media (max-width: 760px) {
   .initial-core-selector-layout { grid-template-columns: 1fr; }
+  .initial-core-choice-panel { margin-top: 0; }
   .initial-core-wheel-panel { max-width: 480px; margin: 0 auto; }
   .laboratory-header { align-items: flex-start; flex-direction: column; }
-  .laboratory-header-status { width: 100%; align-items: flex-start; }
+  .character-laboratory > .laboratory-header { align-items: center; flex-direction: row; }
+  .character-laboratory > .laboratory-header .laboratory-header-status { width: auto; align-items: flex-end; }
+  .character-laboratory > .laboratory-header .laboratory-class-progress-list { width: auto; flex: 1 1 auto; }
   .laboratory-constellation-view .cv-dome-wrapper { min-height: 480px; padding-inline: 0.25rem; }
   .laboratory-constellation-view .cv-body { padding-inline: 0.25rem; }
   .laboratory-wheel-stage { padding-inline: 0; }

@@ -429,7 +429,7 @@ export default function CharacterSelfCore() {
                     const displayed = module ? resolveModuleVariant(module, catalogId) : null
                     return <div className={`self-core-perk-slot${module ? " is-filled" : " is-empty"}`} key={position}>
                       {module && displayed ? <>
-                        <button type="button" className="self-core-perk-slot-module" onClick={() => openModuleDetail(module, ownership?.id)} title={displayed.name}><CatalogModuleIcon module={module} catalogContext={catalog} alt={displayed.name} size={25} /><span>{displayed.name}</span></button>
+                        <button type="button" className="self-core-perk-slot-module" onClick={() => openModuleDetail(module, ownership?.id)} aria-label={`View ${displayed.name}`}><CatalogModuleIcon module={module} catalogContext={catalog} alt="" size={25} /></button>
                         <button type="button" className="self-core-perk-slot-remove" onClick={() => { if (row) void handleRemoveModule(row) }} aria-label={`Remove ${displayed.name}`}>×</button>
                       </> : <button type="button" className="self-core-perk-slot-add" onClick={() => setOpenSlot({ perkId: entry.owned.id, position })} disabled={isGimmickPerk(entry.perk) && !entry.owned.selected_restriction_id} title={isGimmickPerk(entry.perk) && !entry.owned.selected_restriction_id ? "Choose a restriction first" : "Equip module"}>＋</button>}
                     </div>

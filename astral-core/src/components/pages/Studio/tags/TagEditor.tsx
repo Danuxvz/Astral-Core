@@ -281,6 +281,10 @@ export default function TagEditor({
         status: isPublished ? "active" : "hidden",
       })
 
+      // Keep the shared tag store current so newly-created duration tags are
+      // immediately available in the module editor without a page reload.
+      await loadTags(true)
+
       await clearDraftForOrigin("tag", resolveDraftUserId(session), originId)
       lastPersistedRef.current = stateSnapshot
       onDraftClear(originId)
@@ -300,6 +304,7 @@ export default function TagEditor({
   async function handleDelete() {
     try {
       await deleteTag(tagId)
+      await loadTags(true)
       onDeleted(tagId)
     } catch (err) {
       console.error("Delete failed", err)

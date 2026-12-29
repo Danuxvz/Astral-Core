@@ -344,7 +344,6 @@ function draftToModule(
     tags.push(payload.rangeType)
   }
   if (payload.moduleType === "special") {
-    tags.push("special_category")
     if (payload.timing) tags.push(payload.timing)
   }
 

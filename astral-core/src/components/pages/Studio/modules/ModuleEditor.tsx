@@ -35,7 +35,7 @@ const TYPE_LABELS: Record<ModuleCategory, string> = { effect: "Efecto", range: "
 
 function stripDerivedTags(tags: readonly string[] | null | undefined): string[] {
   const derived = new Set([...ELEMENT_DEFAULTS, ...RANGE_TYPE_DEFAULTS, ...TIMING_DEFAULTS, ...DURATION_DEFAULTS, "special_category", "ep_cost", "hp_cost"])
-  return (tags ?? []).filter((slug) => !derived.has(slug) && !isRangeDefenseTag(slug))
+  return (tags ?? []).filter((slug) => !derived.has(slug.trim().toLowerCase()) && !isRangeDefenseTag(slug))
 }
 
 export default function ModuleEditor({ initialData, draftPayload, originId, onSaved, onDeleted, onDraftSave, onDraftClear }: ModuleEditorProps) {
@@ -130,6 +130,13 @@ export default function ModuleEditor({ initialData, draftPayload, originId, onSa
   }, [initialData, catalogLoaded, moduleToCatalogs, catalogId])
 
   const tagLabel = (slug: string) => tagsBySlug[slug]?.name ?? slug
+  const durationOptions = useMemo(() => {
+    const configuredDurations = Object.values(tagsBySlug)
+      .filter((tag) => tag.category?.toLowerCase() === "duration")
+      .sort((a, b) => (a.sort_order ?? Number.MAX_SAFE_INTEGER) - (b.sort_order ?? Number.MAX_SAFE_INTEGER) || a.name.localeCompare(b.name))
+      .map((tag) => tag.slug)
+    return [...new Set([...DURATION_DEFAULTS, ...configuredDurations])]
+  }, [tagsBySlug])
   const selectedCatalog: Catalog | undefined = catalogId ? catalogById[catalogId] : undefined
   const previewTintColor = iconTint && selectedCatalog?.color ? selectedCatalog.color : undefined
 
@@ -149,10 +156,10 @@ export default function ModuleEditor({ initialData, draftPayload, originId, onSa
   }, [])
 
   function buildTags(): string[] {
-    const next = tags.filter((slug) => slug !== "ep_cost" && slug !== "hp_cost" && !isRangeDefenseTag(slug))
+    const next = tags.filter((slug) => !["special_category", "ep_cost", "hp_cost"].includes(slug.trim().toLowerCase()) && !isRangeDefenseTag(slug))
     if (moduleType === "effect" && element) next.push(element)
     if (moduleType === "range") { if (rangeType) next.push(rangeType); if (rangeDefenseType) next.push(rangeDefenseType) }
-    if (moduleType === "special") { next.push("special_category"); if (timing) next.push(timing) }
+    if (moduleType === "special" && timing) next.push(timing)
     return Array.from(new Set(next))
   }
 
@@ -216,7 +223,7 @@ export default function ModuleEditor({ initialData, draftPayload, originId, onSa
 
       {moduleType === "effect" && <div className="module-editor-fields">
         <label className="module-editor-field"><span>Elemento</span><select value={element} onChange={(event) => setElement(event.target.value)}><option value="">—</option>{ELEMENT_DEFAULTS.map((entry) => <option key={entry} value={entry}>{tagLabel(entry)}</option>)}</select></label>
-        <label className="module-editor-field"><span>Duración</span><input type="text" list="duration-options" value={duration} onChange={(event) => setDuration(event.target.value)} placeholder="instant" /><datalist id="duration-options">{DURATION_DEFAULTS.map((entry) => <option key={entry} value={entry}>{tagLabel(entry)}</option>)}</datalist></label>
+        <label className="module-editor-field"><span>Duración</span><input type="text" list="duration-options" value={duration} onChange={(event) => setDuration(event.target.value)} placeholder="instant" /><datalist id="duration-options">{durationOptions.map((entry) => <option key={entry} value={entry}>{tagLabel(entry)}</option>)}</datalist></label>
       </div>}
       {moduleType === "range" && <div className="module-editor-fields">
         <label className="module-editor-field"><span>Tipo de rango</span><input type="text" list="range-type-options" value={rangeType} onChange={(event) => setRangeType(event.target.value)} placeholder="projectile, area, …" /><datalist id="range-type-options">{RANGE_TYPE_DEFAULTS.map((entry) => <option key={entry} value={entry}>{tagLabel(entry)}</option>)}</datalist></label>

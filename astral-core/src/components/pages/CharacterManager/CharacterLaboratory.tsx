@@ -452,7 +452,19 @@ export default function CharacterLaboratory() {
   return (
     <div className="character-laboratory">
       <header className="laboratory-header">
-        <div>
+        <div className="laboratory-class-progress-list" aria-label="Class level progress">
+          {catalogs
+            .filter((catalog) => (levelInfoByCatalog[catalog.id]?.total ?? 0) > 0)
+            .map((catalog) => {
+              const classProgress = levelInfoByCatalog[catalog.id]
+              const cgTowardNextLevel = Math.max(0, classProgress.invested % 3)
+              return <div className="laboratory-class-progress" key={catalog.id} style={{ "--laboratory-class-color": catalog.color || "#7798bd" } as React.CSSProperties} title={catalog.name}>
+                <div className="laboratory-class-progress-heading"><span>{catalog.name}</span><strong>Lv. {classProgress.total}</strong></div>
+                <div className="laboratory-class-progress-segments" role="progressbar" aria-label={`${catalog.name} CG toward next level`} aria-valuemin={0} aria-valuemax={3} aria-valuenow={cgTowardNextLevel}>
+                  {[0, 1, 2].map((segment) => <span key={segment} className={segment < cgTowardNextLevel ? "is-filled" : ""} />)}
+                </div>
+              </div>
+            })}
         </div>
         <div className="laboratory-header-status">
           <div className="laboratory-currencies"><span>CG <strong>{cg}</strong></span><span>SP <strong>{sp}</strong></span></div>

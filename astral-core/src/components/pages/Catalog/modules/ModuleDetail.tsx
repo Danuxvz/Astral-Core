@@ -23,7 +23,6 @@ function deriveSubheaderTags(module: Module, tagsBySlug: Record<string, TagModel
     if (module.element) out.push({ slug: module.element })
     if (module.duration) out.push({ slug: module.duration, category: "duration" })
   } else if (module.module_type === "special") {
-    out.push({ slug: "special_category", category: "special" })
     if (module.timing) out.push({ slug: module.timing, category: "special" })
   }
   return out

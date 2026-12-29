@@ -1044,3 +1044,58 @@
 .character-job-fields {
   grid-template-columns: minmax(0, 1fr);
 }
+
+/* Keep the portrait upload hitbox inside its visible frame on narrow screens.
+   The uploader sets a desktop size inline, so these responsive overrides must
+   take precedence over that inline dimension. */
+@media (max-width: 900px) {
+  .character-overview-portrait-column {
+    flex-basis: 124px;
+    width: 124px;
+  }
+  .character-portrait-upload,
+  .character-portrait-upload .icon-uploader,
+  .character-portrait-upload .icon-uploader-box,
+  .character-portrait-upload .icon-uploader-preview {
+    width: 124px !important;
+    height: 124px !important;
+  }
+  .character-portrait-upload .icon-uploader-preview img {
+    width: 124px !important;
+    height: 124px !important;
+  }
+}
+
+@media (max-width: 640px) {
+  .character-overview-identity {
+    width: 100%;
+    align-items: stretch;
+  }
+  .character-overview-portrait-column {
+    display: grid;
+    flex: 1 1 100%;
+    grid-template-columns: 76px minmax(0, 1fr);
+    align-items: center;
+    gap: 0.35rem 0.7rem;
+    width: 100%;
+  }
+  .character-portrait-upload,
+  .character-portrait-upload .icon-uploader,
+  .character-portrait-upload .icon-uploader-box,
+  .character-portrait-upload .icon-uploader-preview {
+    flex-basis: 76px;
+    width: 76px !important;
+    height: 76px !important;
+  }
+  .character-portrait-upload .icon-uploader-preview img {
+    width: 76px !important;
+    height: 76px !important;
+  }
+  .character-overview-name-input.form-control-input {
+    align-self: center;
+    text-align: left;
+  }
+  .character-overview-stats {
+    width: 100%;
+  }
+}

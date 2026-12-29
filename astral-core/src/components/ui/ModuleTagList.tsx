@@ -33,7 +33,7 @@ export function getModuleTagEntries(module: Module): ModuleTagEntry[] {
 
   const slugs = [
     ...(module.tags ?? []).filter(
-      (slug) => !ignoredCostSlugs.has(slug.trim().toLowerCase())
+      (slug) => !ignoredCostSlugs.has(slug.trim().toLowerCase()) && slug.trim().toLowerCase() !== "special_category"
     ),
     ...extractRichTextTagSlugs(module.description),
   ]
@@ -44,7 +44,6 @@ export function getModuleTagEntries(module: Module): ModuleTagEntry[] {
   } else if (module.module_type === "range") {
     if (module.range_type) slugs.push(module.range_type)
   } else if (module.module_type === "special") {
-    slugs.push("special_category")
     if (module.timing) slugs.push(module.timing)
   }
 
@@ -84,7 +83,7 @@ export function getModuleTagEntries(module: Module): ModuleTagEntry[] {
       if (module.duration === slug) return "duration"
     }
     if (module.module_type === "special") {
-      if (slug === "special_category" || module.timing === slug) return "special"
+      if (module.timing === slug) return "special"
     }
     return undefined
   }

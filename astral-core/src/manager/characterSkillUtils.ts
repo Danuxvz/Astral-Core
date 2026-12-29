@@ -79,7 +79,7 @@ export function buildPerkGrantedSkills(input: { data: CharacterFullData; perks: 
     const requirements = getSkillStatRequirements(slotModules)
     const skill: SkillWithModules = {
       id: `perk-skill:${owned.id}`, created_by: data.character.created_by, creator_tag: data.character.creator_tag,
-      name: perk.name, description: perk.description, contentType: "skill", source: "core",
+      name: perk.name, description: "", contentType: "skill", source: "core",
       stat_a: requirements[0] ?? "mig", stat_b: requirements[1] ?? "dex", slots: slotCount,
       spCost: 0, epCost: Math.round(getSkillModuleEpCost(slotModules) * 100) / 100,
       modules: slots as SkillWithModules["modules"], restriction_ids: owned.selected_restriction_id ? [owned.selected_restriction_id] : [],

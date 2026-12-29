@@ -9,6 +9,8 @@ export interface DraftRecord {
   user_id: string
   payload: unknown
   published_id: string | null
+  /** Character-skill drafts share an ordering list with saved character skills. */
+  sort_order?: number
   created_at: string
   updated_at: string
 }

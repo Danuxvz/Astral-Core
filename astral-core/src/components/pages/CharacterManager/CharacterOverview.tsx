@@ -93,7 +93,7 @@ export default function CharacterOverview({ character, onCreateCharacter, onImag
       <div className="character-overview-identity">
         <div className="character-overview-portrait-column">
           <div className="character-portrait-upload">
-            <IconUploader value={character.image_url ?? ""} onChange={(imageUrl) => { void onImageChange(imageUrl) }} size={160} />
+            <IconUploader value={character.image_url ?? ""} onChange={(imageUrl) => { void onImageChange(imageUrl) }} size={160} processingPreset="portrait" />
           </div>
           <FormInput
             className="character-overview-name-input"
