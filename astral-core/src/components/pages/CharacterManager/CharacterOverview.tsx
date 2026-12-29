@@ -5,7 +5,7 @@ import { useCharacterStore } from "../../../manager/CharacterStore"
 import { useComputedSecondaryStats } from "../../../manager/DerivedStats"
 import type { Character, CharacterSecondaryStats } from "../../../types/Types"
 import type { LocalContent } from "../../../types/Types"
-import "../../../styles/CharacterOverviewMobile.scss"
+import "../../styles/CharacterOverviewMobile.scss"
 
 interface CharacterOverviewProps {
   character: LocalContent<Character> | null

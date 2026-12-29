@@ -1,14 +1,21 @@
 /*
- * Mobile-only character portrait placement.
- * Reserve space at the top-right for the fixed roster/burger toggle, and
- * align the portrait and name field to the right within the remaining area.
+ * Character portrait placement.
+ * The roster toggle is fixed in the upper-right corner, so on mobile the
+ * portrait is aligned to the right but starts below the toggle's hit area.
  */
+
+/* Character portraits are changed by clicking the image; no separate
+   remove control is shown for this uploader. */
+.character-portrait-upload .icon-uploader-clear {
+  display: none !important;
+}
+
 @media (max-width: 640px) {
   .character-overview-identity {
     display: flex;
     justify-content: flex-end;
     min-width: 0;
-    padding-right: 3.25rem;
+    padding: 2.9rem 0.35rem 0;
   }
 
   .character-overview-portrait-column {
@@ -24,10 +31,6 @@
     display: flex;
     justify-content: flex-end;
     width: 100%;
-  }
-
-  .character-portrait-upload .icon-uploader-clear {
-    display: none !important;
   }
 
   .character-overview-name-input {
