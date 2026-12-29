@@ -22,7 +22,7 @@ export default function SkillTypeIcon({ modules }: SkillTypeIconProps) {
       title={label}
     >
       {damageType === "physical" ? (
-        <PhysicalSkillIcon aria-hidden="true" />
+        <img src={PhysicalSkillIcon} alt="" aria-hidden="true" />
       ) : (
         <MagicalSkillIcon aria-hidden="true" />
       )}
