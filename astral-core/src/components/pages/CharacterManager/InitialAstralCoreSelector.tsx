@@ -23,7 +23,6 @@ export default function InitialAstralCoreSelector({ value, onChange }: InitialAs
   const catalogError = useCatalogStore((state) => state.error)
   const loadCatalogs = useCatalogStore((state) => state.loadCatalogs)
 
-  const modulesById = useModuleStore((state) => state.byId)
   const modulesLoaded = useModuleStore((state) => state.loaded)
   const modulesLoading = useModuleStore((state) => state.isLoading)
   const modulesError = useModuleStore((state) => state.error)
@@ -109,11 +108,8 @@ export default function InitialAstralCoreSelector({ value, onChange }: InitialAs
     <section className="initial-core-selector" aria-label="Choose an initial Astral Core">
       <header className="initial-core-selector-heading">
         <div>
-          <span className="character-section-eyebrow">Starting alignment</span>
-          <h3>Choose your initial Astral Core</h3>
-          <p>Your starting core determines your constellation alignment and grants its creation and unlock rewards.</p>
+          <h3>Astral Core inicial</h3>
         </div>
-        {selectedCatalog && <span className="initial-core-alignment">Alignment {selectedCatalog.alignment_position ?? "—"}</span>}
       </header>
 
       {catalogLoading || modulesLoading ? (
@@ -184,7 +180,6 @@ export default function InitialAstralCoreSelector({ value, onChange }: InitialAs
                             allowAbyssalTint={false}
                             colorless={selectedCatalog?.is_central === true}
                           />
-                          <span>{module.name}</span>
                         </div>
                       ))}
                     </div>
@@ -210,7 +205,6 @@ export default function InitialAstralCoreSelector({ value, onChange }: InitialAs
                             allowAbyssalTint={false}
                             colorless={selectedCatalog?.is_central === true}
                           />
-                          <span>{module.name}</span>
                         </div>
                       ))}
                     </div>
@@ -237,7 +231,6 @@ export default function InitialAstralCoreSelector({ value, onChange }: InitialAs
           </div>
         </div>
       )}
-      {!value && <p className="initial-core-required">An initial Astral Core is required to create the character.</p>}
     </section>
   )
 }
