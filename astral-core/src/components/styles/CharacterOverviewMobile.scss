@@ -15,7 +15,7 @@
     display: flex;
     justify-content: flex-end;
     min-width: 0;
-    padding: 2.9rem 0.35rem 0;
+    padding: 4.15rem 0.35rem 0;
   }
 
   .character-overview-portrait-column {
@@ -36,5 +36,7 @@
   .character-overview-name-input {
     width: 100%;
     max-width: 100%;
+    margin-top: 0.45rem;
+    text-align: right;
   }
 }

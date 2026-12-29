@@ -56,15 +56,15 @@ export default function ModuleEditor({ initialData, draftPayload, originId, onSa
       const draftTags = Array.isArray(draftPayload.tags) ? draftPayload.tags : []
       return {
         moduleId: draftPayload.moduleId,
-        name: draftPayload.name, icon: draftPayload.icon, iconTint: draftPayload.iconTint ?? true,
+        name: draftPayload.name, icon: draftPayload.icon, iconTint: true,
         moduleType: draftPayload.moduleType, tier: draftPayload.tier,
         rangeType: draftPayload.rangeType, rangeValue: draftPayload.rangeValue,
         rangeDefenseType: draftPayload.rangeDefenseType ?? (draftPayload.moduleType === "range" ? getRangeDefenseTag(draftTags) : ""),
         duration: draftPayload.duration, element: draftPayload.element, timing: draftPayload.timing,
         catalogId: draftPayload.catalogId ?? null,
         description: draftPayload.description, tags: stripDerivedTags(draftTags),
-        costTagSlug: draftPayload.costTagSlug === "ep_cost" || draftPayload.costTagSlug === "hp_cost" ? draftPayload.costTagSlug : "",
-        costValue: draftPayload.costValue ?? (draftPayload.costTagSlug && draftPayload.costTagSlug !== "ep_cost" && draftPayload.costTagSlug !== "hp_cost" ? draftPayload.costTagSlug : ""),
+        costTagSlug: draftPayload.costTagSlug === "hp_cost" ? "hp_cost" : draftPayload.costTagSlug === "other" || draftPayload.costTagSlug === "misc" ? "other" : "ep_cost",
+        costValue: draftPayload.costValue ?? (draftPayload.costTagSlug && !["ep_cost", "hp_cost", "other", "misc"].includes(draftPayload.costTagSlug) ? draftPayload.costTagSlug : ""),
         isPublished: draftPayload.isPublished,
       }
     }
@@ -72,15 +72,15 @@ export default function ModuleEditor({ initialData, draftPayload, originId, onSa
       const existingTags = initialData.tags ?? []
       return {
         moduleId: initialData.id,
-        name: initialData.name, icon: initialData.icon, iconTint: initialData.icon_tint ?? false,
+        name: initialData.name, icon: initialData.icon, iconTint: true,
         moduleType: initialData.module_type, tier: initialData.tier,
         rangeType: initialData.range_type ?? "", rangeValue: String(initialData.range_value ?? ""),
         rangeDefenseType: initialData.module_type === "range" ? getRangeDefenseTag(existingTags) : "",
         duration: initialData.duration ?? "", element: initialData.element ?? "", timing: initialData.timing ?? "",
         catalogId: initialData.origin_catalog_id ?? moduleToCatalogs[initialData.id]?.find((catalog) => !catalog.is_central)?.id ?? moduleToCatalogs[initialData.id]?.[0]?.id ?? null,
         description: initialData.description, tags: stripDerivedTags(existingTags),
-        costTagSlug: initialData.cost_tag === "ep_cost" || initialData.cost_tag === "hp_cost" ? initialData.cost_tag : "",
-        costValue: initialData.cost_value ?? (initialData.cost_tag && initialData.cost_tag !== "ep_cost" && initialData.cost_tag !== "hp_cost" ? initialData.cost_tag : ""),
+        costTagSlug: initialData.cost_tag === "hp_cost" ? "hp_cost" : initialData.cost_tag && !["ep_cost", "other", "misc"].includes(initialData.cost_tag) ? "other" : initialData.cost_tag === "other" || initialData.cost_tag === "misc" ? "other" : "ep_cost",
+        costValue: initialData.cost_value ?? (initialData.cost_tag && !["ep_cost", "hp_cost", "other", "misc"].includes(initialData.cost_tag) ? initialData.cost_tag : ""),
         isPublished: initialData.status !== "hidden",
       }
     }
@@ -89,14 +89,14 @@ export default function ModuleEditor({ initialData, draftPayload, originId, onSa
       moduleId: newId, name: "", icon: "", iconTint: true,
       moduleType: "effect" as ModuleCategory, tier: 1, rangeType: "", rangeValue: "",
       rangeDefenseType: "" as RangeDefenseType | "", duration: "instant", element: "", timing: "",
-      catalogId: null as string | null, description: "", tags: [] as string[], costTagSlug: "", costValue: "", isPublished: true,
+      catalogId: null as string | null, description: "", tags: [] as string[], costTagSlug: "ep_cost", costValue: "", isPublished: true,
     }
   }, [initialData, draftPayload, moduleToCatalogs])
 
   const [moduleId] = useState(seeded.moduleId)
   const [name, setName] = useState(seeded.name)
   const [icon, setIcon] = useState(seeded.icon)
-  const [iconTint] = useState(seeded.iconTint)
+  const [iconTint] = useState(true)
   const [moduleType, setModuleType] = useState<ModuleCategory>(seeded.moduleType)
   const [tier, setTier] = useState(seeded.tier)
   const [rangeType, setRangeType] = useState(seeded.rangeType)
@@ -135,8 +135,15 @@ export default function ModuleEditor({ initialData, draftPayload, originId, onSa
       .filter((tag) => tag.category?.toLowerCase() === "duration")
       .sort((a, b) => (a.sort_order ?? Number.MAX_SAFE_INTEGER) - (b.sort_order ?? Number.MAX_SAFE_INTEGER) || a.name.localeCompare(b.name))
       .map((tag) => tag.slug)
-    return [...new Set([...DURATION_DEFAULTS, ...configuredDurations])]
-  }, [tagsBySlug])
+    return [...new Set([...DURATION_DEFAULTS, ...configuredDurations, ...(duration ? [duration] : [])])]
+  }, [tagsBySlug, duration])
+  const timingOptions = useMemo(() => {
+    const configuredTimings = Object.values(tagsBySlug)
+      .filter((tag) => tag.category?.toLowerCase() === "special")
+      .sort((a, b) => (a.sort_order ?? Number.MAX_SAFE_INTEGER) - (b.sort_order ?? Number.MAX_SAFE_INTEGER) || a.name.localeCompare(b.name))
+      .map((tag) => tag.slug)
+    return [...new Set([...TIMING_DEFAULTS, ...configuredTimings, ...(timing ? [timing] : [])])]
+  }, [tagsBySlug, timing])
   const selectedCatalog: Catalog | undefined = catalogId ? catalogById[catalogId] : undefined
   const previewTintColor = iconTint && selectedCatalog?.color ? selectedCatalog.color : undefined
 
@@ -175,7 +182,7 @@ export default function ModuleEditor({ initialData, draftPayload, originId, onSa
         created_by: identity.created_by,
         creator_tag: identity.creator_tag,
         name: name.trim(), description, tags: buildTags(),
-        cost_tag: costValue.trim() ? costTagSlug || null : null,
+        cost_tag: costValue.trim() ? (costTagSlug || "ep_cost") : null,
         cost_value: costValue.trim() || null,
         tier, module_type: moduleType, icon, icon_tint: iconTint,
         range_type: moduleType === "range" ? rangeType || null : null,
@@ -217,19 +224,19 @@ export default function ModuleEditor({ initialData, draftPayload, originId, onSa
         {moduleType === "range" && <label className="module-editor-range-defense-field"><span>Defensa:</span><select value={rangeDefenseType} onChange={(event) => setRangeDefenseType(event.target.value as RangeDefenseType | "")} aria-label="Tipo de defensa que apunta el rango"><option value="magical_req">Magical</option><option value="physical_req">Physical</option><option value="mixed_req">Mixed</option></select></label>}
         <label className={`module-editor-cost-field${moduleType === "range" ? " module-editor-cost-field--after-defense" : ""}`}>
           <span>Requisito:</span><input type="text" value={costValue} onChange={(event) => setCostValue(event.target.value)} placeholder="Valor o requisito" aria-label="Valor del costo o texto del requisito" />
-          <select value={costTagSlug} onChange={(event) => setCostTagSlug(event.target.value)} aria-label="Tipo de requisito"><option value="">misc</option><option value="ep_cost">EP</option><option value="hp_cost">HP</option></select>
+          <select value={costTagSlug} onChange={(event) => setCostTagSlug(event.target.value)} aria-label="Tipo de requisito"><option value="ep_cost">EP</option><option value="hp_cost">HP</option><option value="other">Other</option></select>
         </label>
       </div>
 
       {moduleType === "effect" && <div className="module-editor-fields">
         <label className="module-editor-field"><span>Elemento</span><select value={element} onChange={(event) => setElement(event.target.value)}><option value="">—</option>{ELEMENT_DEFAULTS.map((entry) => <option key={entry} value={entry}>{tagLabel(entry)}</option>)}</select></label>
-        <label className="module-editor-field"><span>Duración</span><input type="text" list="duration-options" value={duration} onChange={(event) => setDuration(event.target.value)} placeholder="instant" /><datalist id="duration-options">{durationOptions.map((entry) => <option key={entry} value={entry}>{tagLabel(entry)}</option>)}</datalist></label>
+        <label className="module-editor-field"><span>Duración</span><select value={duration} onChange={(event) => setDuration(event.target.value)}><option value="">—</option>{durationOptions.map((entry) => <option key={entry} value={entry}>{tagLabel(entry)}</option>)}</select></label>
       </div>}
       {moduleType === "range" && <div className="module-editor-fields">
         <label className="module-editor-field"><span>Tipo de rango</span><input type="text" list="range-type-options" value={rangeType} onChange={(event) => setRangeType(event.target.value)} placeholder="projectile, area, …" /><datalist id="range-type-options">{RANGE_TYPE_DEFAULTS.map((entry) => <option key={entry} value={entry}>{tagLabel(entry)}</option>)}</datalist></label>
         <label className="module-editor-field"><span>Distancia</span><input type="text" value={rangeValue} onChange={(event) => setRangeValue(event.target.value)} placeholder="10, todo, …" /></label>
       </div>}
-      {moduleType === "special" && <div className="module-editor-fields"><label className="module-editor-field"><span>Timing</span><select value={timing} onChange={(event) => setTiming(event.target.value)}><option value="">—</option>{TIMING_DEFAULTS.map((entry) => <option key={entry} value={entry}>{tagLabel(entry)}</option>)}</select></label></div>}
+      {moduleType === "special" && <div className="module-editor-fields"><label className="module-editor-field"><span>Timing</span><select value={timing} onChange={(event) => setTiming(event.target.value)}><option value="">—</option>{timingOptions.map((entry) => <option key={entry} value={entry}>{tagLabel(entry)}</option>)}</select></label></div>}
 
       <div className="module-editor-fields">
         <div className="module-editor-tags"><span className="module-editor-label">Etiquetas</span><div className="module-editor-tag-list">

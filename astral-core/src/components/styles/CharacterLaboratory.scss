@@ -533,3 +533,25 @@
   .laboratory-tier-value { font-size: 0.55rem; }
 }
 .acm-perk-description { display: block; }
+
+
+@media (max-width: 640px) {
+  /* Class level progress: compact 2-by-2 cards instead of a horizontal strip. */
+  .laboratory-class-progress-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.35rem;
+    width: 100%;
+    overflow: visible;
+    padding: 0.05rem 0;
+  }
+  .laboratory-class-progress { flex: initial; width: 100%; gap: 0.16rem; }
+  .laboratory-class-progress-heading { font-size: 0.56rem; }
+  .laboratory-class-progress-heading strong { font-size: 0.6rem; }
+  .laboratory-class-progress-segments { height: 6px; gap: 0.12rem; }
+}
+@media (max-width: 640px) {
+  .character-laboratory > .laboratory-header { align-items: stretch; flex-direction: column; }
+  .character-laboratory > .laboratory-header .laboratory-class-progress-list { width: 100%; flex: initial; }
+  .character-laboratory > .laboratory-header .laboratory-header-status { width: 100%; align-items: flex-end; }
+}

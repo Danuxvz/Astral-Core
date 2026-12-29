@@ -357,7 +357,7 @@ function draftToModule(
     tier: payload.tier,
     module_type: payload.moduleType,
     icon: payload.icon,
-    icon_tint: payload.iconTint,
+    icon_tint: true,
     range_type: payload.rangeType || undefined,
     range_value: payload.rangeValue || undefined,
     duration: payload.duration || undefined,

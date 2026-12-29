@@ -4,7 +4,7 @@ export function resolveModuleVariant(module: Module, catalogId?: string | null):
   const variant = catalogId
     ? (module.variants ?? []).find((entry) => entry.catalog_id === catalogId)
     : undefined
-  if (!variant) return { ...module, source_catalog_id: catalogId ?? null }
+  if (!variant) return { ...module, icon_tint: true, source_catalog_id: catalogId ?? null }
 
   const removed = new Set(variant.removed_tags ?? [])
   const tags = [
@@ -14,6 +14,9 @@ export function resolveModuleVariant(module: Module, catalogId?: string | null):
   return {
     ...module,
     ...(variant.overrides ?? {}),
+    // Icon color is always inherited from the selected constellation. Legacy
+    // icon_tint values and per-constellation overrides are intentionally ignored.
+    icon_tint: true,
     tags: [...new Set(tags)],
     variants: module.variants,
     source_catalog_id: catalogId ?? null,
@@ -29,7 +32,7 @@ export function buildModuleVariantDiff(
   edited: Module,
 ): { overrides: ModuleVariantOverrides; extra_tags: string[]; removed_tags: string[] } {
   const fields: (keyof ModuleVariantOverrides)[] = [
-    "name", "description", "tier", "module_type", "icon", "icon_tint",
+    "name", "description", "tier", "module_type", "icon",
     "cost_tag", "cost_value", "range_type", "range_value", "duration",
     "element", "timing", "status",
   ]

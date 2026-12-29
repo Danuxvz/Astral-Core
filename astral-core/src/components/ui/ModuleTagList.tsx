@@ -60,9 +60,10 @@ export function getModuleTagEntries(module: Module): ModuleTagEntry[] {
 
   const costValue = module.cost_value?.trim() ?? ""
   const isTypedCost = module.cost_tag === "ep_cost" || module.cost_tag === "hp_cost"
+  const isOtherCost = module.cost_tag === "other" || module.cost_tag === "misc"
   const requirementSlug = isTypedCost
     ? (costValue ? module.cost_tag! : "")
-    : costValue || module.cost_tag || ""
+    : costValue || (!isOtherCost ? module.cost_tag || "" : "")
   const requirementValue = isTypedCost ? costValue || undefined : undefined
 
   const entries: ModuleTagEntry[] = []

@@ -109,7 +109,7 @@ async function mergeRemoteRows(
       db.sync_queue.where("table").equals(tableName).and((entry) => entry.action === "delete").toArray(),
     ])
     const deletedIds = new Set(queuedDeletes.map((entry) => entry.entity_id))
-    const accepted = rows.filter((row, index) => {
+    const accepted = rows.filter((_, index) => {
       const localKey = keys[index]
       if (deletedIds.has(localKey)) return false
       const local = localRows[index]

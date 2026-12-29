@@ -68,7 +68,7 @@ export default function ModuleDetail({ item, catalogContext, fixedCatalogId, fix
   return (
     <article className="module-detail">
       <header className="module-detail-header">
-        <div className="module-detail-icon"><CatalogModuleIcon module={activeModule} alt={activeModule.name} size={64} catalogContext={selectedCatalog} allowAbyssalTint /></div>
+        <div className="module-detail-icon"><CatalogModuleIcon module={activeModule} alt={activeModule.name} size={64} catalogContext={selectedCatalog} /></div>
         <h2 className="module-detail-name">{activeModule.name}</h2>
         <TierDots tier={activeModule.tier} size={8} />
       </header>

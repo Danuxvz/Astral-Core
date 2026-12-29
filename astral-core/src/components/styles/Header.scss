@@ -137,3 +137,8 @@
 .logout-btn:hover {
   background: #3b4f7a;
 }
+
+@media (max-width: 640px) {
+  /* Keep the account name and avatar clear of the mobile breadcrumb/navigation row. */
+  .app-header .header-right .user-info { transform: translateY(5px); }
+}

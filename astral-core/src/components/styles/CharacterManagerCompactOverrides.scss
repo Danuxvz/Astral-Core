@@ -384,3 +384,48 @@
   user-select: text;
   -webkit-user-select: text;
 }
+
+
+/* Mobile: the character skill manager intentionally uses one skill per row. */
+@media (max-width: 620px) {
+  .character-skills-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* The summary sheet should carry its panel background through the visible mobile viewport. */
+@media (max-width: 640px) {
+  .character-section-content:has(.character-summary-sheet) {
+    min-height: calc(100dvh - 240px);
+    background: var(--cm-panel-active);
+  }
+  .character-summary-sheet { min-height: 100%; }
+}
+
+/* Final mobile portrait placement override; this stylesheet loads after the base roster styles. */
+@media (max-width: 640px) {
+  .character-overview-identity {
+    display: flex;
+    justify-content: flex-end;
+    min-width: 0;
+    padding: 4.15rem 0.35rem 0;
+  }
+  .character-overview-portrait-column {
+    display: flex;
+    flex: 0 1 160px;
+    flex-direction: column;
+    align-items: flex-end;
+    width: 160px;
+    min-width: 0;
+    margin-left: auto;
+  }
+  .character-overview-portrait-column .character-portrait-upload {
+    display: flex;
+    justify-content: flex-end;
+    width: 100%;
+  }
+  .character-overview-name-input {
+    width: 100%;
+    max-width: 100%;
+    margin-top: 0.45rem;
+    text-align: right;
+  }
+}

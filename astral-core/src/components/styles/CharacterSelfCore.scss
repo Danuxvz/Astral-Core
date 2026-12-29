@@ -302,3 +302,13 @@
   background: rgba(45, 113, 101, 0.18); color: #a9dfd4;
   font-size: 0.88em; font-weight: 650; white-space: nowrap; vertical-align: middle;
 }
+
+
+@media (max-width: 640px) {
+  /* Put each tier panel on its own row and fit more module icons inside it. */
+  .self-core-module-tiers { grid-template-columns: minmax(0, 1fr); gap: 0.35rem; }
+  .self-core-module-tier { padding: 0.35rem 0.45rem; }
+  .self-core-module-tier h4 { margin-bottom: 0.25rem; }
+  .self-core-module-grid { grid-template-columns: repeat(auto-fill, minmax(30px, 1fr)); gap: 0.16rem; min-height: 1.8rem; }
+  .self-core-module-button { max-width: 36px; padding: 0.12rem; }
+}

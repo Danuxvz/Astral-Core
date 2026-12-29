@@ -45,7 +45,7 @@ const SORT_MODES: SortOption<Module, Record<string, Catalog[]>>[] = [
 function ModulePreview({ module, catalog, baseOnly = false }: { module: Module; catalog?: Catalog | null; baseOnly?: boolean }) {
   const effective = baseOnly ? module : resolveModuleVariant(module, catalog?.id ?? null)
   return <div className="module-picker-preview">
-    <div className="module-picker-preview-header"><CatalogModuleIcon module={module} alt="" size={22} catalogContext={catalog} allowAbyssalTint colorless={baseOnly} /><span className="module-picker-preview-name">{effective.name}</span><TierDots tier={effective.tier} size={7} /></div>
+    <div className="module-picker-preview-header"><CatalogModuleIcon module={module} alt="" size={22} catalogContext={catalog} colorless={baseOnly} /><span className="module-picker-preview-name">{effective.name}</span><TierDots tier={effective.tier} size={7} /></div>
     {effective.description && <div className="module-picker-preview-desc"><RichText text={effective.description} /></div>}
     <ModuleTagList module={effective} className="module-picker-preview-tags" />
   </div>
@@ -211,7 +211,7 @@ export default function ModulePickerModal({
                   if (needsManualSourceChoice && !baseOnlyMode) setSourceForModule(chooseSource ? null : module.id)
                   else selectModule(module, quickOption)
                 }} disabled={!isOwned} aria-label={isOwned ? module.name : `${module.name}, not owned`} aria-pressed={selected} title={module.name}>
-                  <CatalogModuleIcon module={module} alt="" size={28} catalogContext={quickOption} allowAbyssalTint colorless={baseOnlyMode} />
+                  <CatalogModuleIcon module={module} alt="" size={28} catalogContext={quickOption} colorless={baseOnlyMode} />
                 </button>
               </HoverPopup>
               {chooseSource && <div className="module-picker-source-choice">

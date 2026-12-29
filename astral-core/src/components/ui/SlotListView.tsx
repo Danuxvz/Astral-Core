@@ -3,11 +3,7 @@ import type { Module, SkillModule } from "../../types/Types"
 import CatalogModuleIcon from "./CatalogModuleIcon"
 import RichText from "./RichText"
 import ModuleTagList from "./ModuleTagList"
-import {
-  useCatalogsForModule,
-  useCatalogStore,
-  useIsModuleAbyssal,
-} from "../../db/store/CatalogStore"
+import { useCatalogsForModule, useCatalogStore } from "../../db/store/CatalogStore"
 import "../styles/SlotListView.scss"
 
 type GridSlot = (SkillModule & { module: Module }) | null
@@ -68,15 +64,12 @@ function SlotListRow({ node, depth, last }: { node: Node; depth: number; last: b
   const module = node.slot?.module
   const moduleId = module?.id ?? ""
   const catalogs = useCatalogsForModule(moduleId)
-  const isAbyssal = useIsModuleAbyssal(moduleId)
-  const abyssalCatalog = useCatalogStore((state) => state.abyssalCatalog)
-
   if (!module) return null
 
-  const catalogNames = [
-    ...catalogs.map((catalog) => catalog.name),
-    ...(isAbyssal && abyssalCatalog ? [abyssalCatalog.name] : []),
-  ].join(" · ")
+  const catalogNames = catalogs
+    .filter((catalog) => !catalog.is_central && !/abyss|abiss|abismo/i.test(catalog.name))
+    .map((catalog) => catalog.name)
+    .join(" · ")
 
   return (
     <div

@@ -19,8 +19,8 @@ export function getSkillDamageType(
   const tags = new Set(
     (firstRange.tags ?? []).map((tag) => tag.trim().toLowerCase())
   )
-  if (tags.has("physical")) return "physical"
-  if (tags.has("magical")) return "magical"
+  if (tags.has("physical_req") || tags.has("physical")) return "physical"
+  if (tags.has("magical_req") || tags.has("magical")) return "magical"
   return null
 }
 
