@@ -9,7 +9,6 @@ import { FormInput } from "../../ui/FormControls"
 // inventory editor, drag-and-drop skill editor, and self-core UI up front.
 const CharacterSummary = lazy(() => import("./CharacterSummary"))
 const CharacterSkills = lazy(() => import("./CharacterSkills"))
-const CharacterItemSkills = lazy(() => import("./CharacterItemSkills"))
 const CharacterStatsEditor = lazy(() => import("./CharacterStatsEditor"))
 const CharacterLaboratory = lazy(() => import("./CharacterLaboratory"))
 const CharacterSelfCore = lazy(() => import("./CharacterSelfCore"))
@@ -29,7 +28,6 @@ export default function CharacterSectionContent({ section, onPublishableChange }
   else if (section === "skills") content = (
     <section className="character-section-content character-section-content-skills">
       <CharacterSkills />
-      <CharacterItemSkills />
     </section>
   )
   else if (section === "inventory") content = <section className="character-section-content character-section-content-inventory"><CharacterInventory /></section>

@@ -8,7 +8,6 @@ import type {
   StatUpgrade,
   DraftRecord,
 } from "../../../../types/Types"
-import type { StatKey } from "../../../../types/character/Stats"
 import { useSession } from "../../../../db/useSession"
 import { isAdminSession } from "../../../../services/CreatorService"
 import {
@@ -38,7 +37,6 @@ import "../../../styles/CatalogBrowser.scss"
 import "../../../styles/AstralCoreStudio.scss"
 
 type StudioMode = "cores" | "catalogs"
-type StatChoice = StatKey | "any"
 
 type CoreForm = {
   id: string
@@ -75,23 +73,6 @@ type AssociationOption = {
   module?: Module
 }
 
-const STAT_OPTIONS: { value: StatChoice; label: string }[] = [
-  { value: "any", label: "Cualquiera" },
-  { value: "mig", label: "MIG" },
-  { value: "dex", label: "DEX" },
-  { value: "wlp", label: "WLP" },
-  { value: "int", label: "INT" },
-  { value: "stl", label: "STL" },
-  { value: "hp", label: "HP" },
-  { value: "ep", label: "EP" },
-  { value: "df", label: "DF" },
-  { value: "dm", label: "DM" },
-  { value: "impr", label: "IMPR" },
-  { value: "mov", label: "MOV" },
-  { value: "atk", label: "ATK" },
-  { value: "dmg", label: "DMG" },
-  { value: "equip", label: "EQUIP" },
-]
 
 const emptyCoreForm = (): CoreForm => ({
   id: crypto.randomUUID(),
@@ -500,40 +481,7 @@ export default function AstralCoreStudioPage() {
     }))
   }
 
-  function updateTierUpgrade(tier: number, index: number, patch: Partial<StatUpgrade>) {
-    setCoreForm((previous) => {
-      const key = String(tier)
-      const current = previous.statUpgrades[key] ?? []
-      const next = current.map((upgrade, upgradeIndex) =>
-        upgradeIndex === index ? { ...upgrade, ...patch } : upgrade
-      )
-      return { ...previous, statUpgrades: { ...previous.statUpgrades, [key]: next } }
-    })
-  }
 
-  function addTierUpgrade(tier: number) {
-    setCoreForm((previous) => {
-      const key = String(tier)
-      return {
-        ...previous,
-        statUpgrades: {
-          ...previous.statUpgrades,
-          [key]: [...(previous.statUpgrades[key] ?? []), { stat: "any", value: 1 }],
-        },
-      }
-    })
-  }
-
-  function removeTierUpgrade(tier: number, index: number) {
-    setCoreForm((previous) => {
-      const key = String(tier)
-      const next = (previous.statUpgrades[key] ?? []).filter((_, i) => i !== index)
-      const statUpgrades = { ...previous.statUpgrades }
-      if (next.length === 0) delete statUpgrades[key]
-      else statUpgrades[key] = next
-      return { ...previous, statUpgrades }
-    })
-  }
 
   async function refreshSharedStores() {
     invalidateAdminStudioCaches()
@@ -969,48 +917,6 @@ export default function AstralCoreStudioPage() {
                 <label className="acs-field acs-field--block"><span>Perk al desbloquear</span><select value={coreForm.unlockPerkId} onChange={(event) => setCoreForm((form) => ({ ...form, unlockPerkId: event.target.value }))}><option value="">— Ninguno —</option>{data.perks.map((perk) => <option key={perk.id} value={perk.id}>{perk.name}{perk.astral_core_id ? ` · ${data.astralCores.find((core) => core.id === perk.astral_core_id)?.name ?? "Asignado"}` : " · Sin Core"}</option>)}</select></label>
               </section>
 
-              <section className="acs-subsection">
-                <div className="acs-subsection-heading">
-                  <div>
-                    <span className="acs-section-kicker">PROGRESSION</span>
-                    <h3>Árbol de estadísticas</h3>
-                  </div>
-                  <span className="acs-muted">Mejoras por tier</span>
-                </div>
-                <div className="acs-tier-grid">
-                  {[1, 2, 3, 4, 5].map((tier) => {
-                    const upgrades = coreForm.statUpgrades[String(tier)] ?? []
-                    return (
-                      <div className="acs-tier-card" key={tier}>
-                        <div className="acs-tier-card-header">
-                          <strong>Tier {tier}</strong>
-                          <button type="button" onClick={() => addTierUpgrade(tier)}>+ Añadir</button>
-                        </div>
-                        {upgrades.length === 0 ? (
-                          <p className="acs-tier-empty">Sin mejoras</p>
-                        ) : upgrades.map((upgrade, index) => (
-                          <div className="acs-upgrade-row" key={`${tier}-${index}`}>
-                            <select
-                              value={upgrade.stat}
-                              onChange={(event) => updateTierUpgrade(tier, index, { stat: event.target.value as StatUpgrade["stat"] })}
-                              aria-label={`Stat para tier ${tier}`}
-                            >
-                              {STAT_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-                            </select>
-                            <input
-                              type="number"
-                              value={upgrade.value}
-                              onChange={(event) => updateTierUpgrade(tier, index, { value: Number(event.target.value) })}
-                              aria-label={`Valor para tier ${tier}`}
-                            />
-                            <button type="button" className="acs-remove-row" onClick={() => removeTierUpgrade(tier, index)} aria-label="Eliminar mejora">×</button>
-                          </div>
-                        ))}
-                      </div>
-                    )
-                  })}
-                </div>
-              </section>
 
               <AssociationPicker
                 title="Perks asociados a este Core"

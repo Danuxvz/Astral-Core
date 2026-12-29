@@ -10,8 +10,8 @@
 .character-inventory-equipped-section { border-color:#526d8c; background:rgba(20,37,58,.88); }
 .character-inventory-equipped-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-items:start; gap:.55rem; }
 .character-inventory-list { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-items:start; gap:.55rem; }
-.character-inventory-item-card { position:relative; display:flex; min-width:0; min-height:88px; overflow:hidden; border:1px solid #415a78; border-radius:7px; background:linear-gradient(145deg,rgba(31,54,80,.94),rgba(18,31,49,.96)); box-shadow:0 2px 7px rgba(0,0,0,.16); transition:border-color .15s ease,background .15s ease,opacity .15s ease; }
-.character-inventory-item-card.is-equipped { border-color:#7699c0; background:linear-gradient(145deg,rgba(42,69,98,.96),rgba(21,39,61,.98)); }
+.character-inventory-item-card { position:relative; display:flex; min-width:0; min-height:88px; overflow:hidden; border:1px solid rgba(135,111,173,.58); border-radius:7px; background:linear-gradient(145deg,rgba(48,39,69,.92),rgba(22,29,48,.97)); box-shadow:0 2px 7px rgba(0,0,0,.16); transition:border-color .15s ease,background .15s ease,opacity .15s ease; }
+.character-inventory-item-card.is-equipped { border-color:rgba(165,137,204,.82); background:linear-gradient(145deg,rgba(60,47,83,.96),rgba(27,34,55,.98)); }
 .character-inventory-item-card.is-dragging { opacity:.38; }
 .character-inventory-item-card.is-slot-card { min-height:84px; }
 .character-inventory-card-drag-surface { position:absolute; z-index:0; inset:0; cursor:grab; }

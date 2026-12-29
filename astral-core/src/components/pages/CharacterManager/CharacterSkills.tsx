@@ -10,6 +10,7 @@ import { useCatalogStore } from "../../../db/store/CatalogStore"
 import { fetchModulesByIds } from "../../../services/ModuleService"
 import { resolveModuleVariant } from "../../../services/moduleVariants"
 import { fetchPerksByIds } from "../../../services/PerkService"
+import { fetchItemsByIds } from "../../../services/ItemService"
 import { saveSkill } from "../../../services/SkillService"
 import { getCreatorIdentity } from "../../../services/CreatorService"
 import { calculateCatalogItemPrice } from "../../../services/catalogPricing"
@@ -26,6 +27,7 @@ import { clearDraftById, clearDraftForOrigin, listDraftsOfType, resolveDraftUser
 import type {
   CharacterPerkModule,
   CharacterSkill,
+  Item,
   Module,
   Perk,
   SkillWithModules,
@@ -74,6 +76,8 @@ interface SkillSpReconciliation {
 type CharacterSkillListEntry =
   | { kind: "skill"; key: string; sortOrder: number; characterSkill: CharacterSkill; skill: SkillWithModules }
   | { kind: "draft"; key: string; sortOrder: number; record: DraftRecord; characterSkill: CharacterSkill | null; skill: SkillWithModules }
+  | { kind: "perk"; key: string; sortOrder: number; perkId: string; skill: SkillWithModules }
+  | { kind: "item"; key: string; sortOrder: number; inventoryId: string; skill: SkillWithModules }
 
 function mergeById<T extends { id: string }>(...lists: T[][]): T[] {
   return [...new Map(lists.flat().map((item) => [item.id, item])).values()]
@@ -143,6 +147,7 @@ export default function CharacterSkills() {
   const { session } = useSession()
   const data = useCharacterStore((state) => state.data)
   const loadCharacter = useCharacterStore((state) => state.loadCharacter)
+  const updateCharacter = useCharacterStore((state) => state.updateCharacter)
   const addSkill = useCharacterStore((state) => state.addSkill)
   const removeSkill = useCharacterStore((state) => state.removeSkill)
   const updateSkill = useCharacterStore((state) => state.updateSkill)
@@ -172,6 +177,8 @@ export default function CharacterSkills() {
   const [extraPerks, setExtraPerks] = useState<Perk[]>([])
   const [ownedDefinitionsLoading, setOwnedDefinitionsLoading] = useState(false)
   const [perkModuleRows, setPerkModuleRows] = useState<CharacterPerkModule[]>([])
+  const [equippedItemDefinitions, setEquippedItemDefinitions] = useState<Item[]>([])
+  const [equippedItemsLoading, setEquippedItemsLoading] = useState(false)
   const [progressRows, setProgressRows] = useState<Awaited<ReturnType<typeof fetchCharacterConstellationProgress>>>([])
   const [referencesLoading, setReferencesLoading] = useState(true)
   const [editTarget, setEditTarget] = useState<EditTarget | null>(null)
@@ -201,6 +208,9 @@ export default function CharacterSkills() {
     ...(referencedRestrictionIdsKey ? referencedRestrictionIdsKey.split("|") : []),
   ])].filter((id) => !catalogPerkIds.has(id)).sort().join("|")
   const ownedCharacterPerkRowIds = useMemo(() => new Set((data?.perks ?? []).map((entry) => entry.id)), [data?.perks])
+  const equippedItemIdsKey = useMemo(() => [...new Set(
+    (data?.items ?? []).filter((entry) => entry.equipped && entry.quantity > 0).map((entry) => entry.item_id),
+  )].sort().join("|"), [data?.items])
 
   useEffect(() => {
     let cancelled = false
@@ -237,6 +247,25 @@ export default function CharacterSkills() {
     }).catch((loadError) => console.error("Could not load character skill progression", loadError))
     return () => { cancelled = true }
   }, [characterId, ownedCharacterPerkRowIds])
+
+  useEffect(() => {
+    if (!equippedItemIdsKey) {
+      setEquippedItemDefinitions([])
+      setEquippedItemsLoading(false)
+      return
+    }
+    let cancelled = false
+    setEquippedItemsLoading(true)
+    void fetchItemsByIds(equippedItemIdsKey.split("|")).then((loaded) => {
+      if (!cancelled) setEquippedItemDefinitions(loaded)
+    }).catch((loadError) => {
+      console.error("Could not load active skills from equipped items", loadError)
+      if (!cancelled) setEquippedItemDefinitions([])
+    }).finally(() => {
+      if (!cancelled) setEquippedItemsLoading(false)
+    })
+    return () => { cancelled = true }
+  }, [equippedItemIdsKey])
 
   useEffect(() => {
     let cancelled = false
@@ -278,6 +307,27 @@ export default function CharacterSkills() {
   const restrictionDefinitions = useMemo(() => mergeById(skillRestrictionDefs, perks.filter((perk) => perk.perk_type === "Restricción").map(toRestrictionDef)), [skillRestrictionDefs, perks])
   const perkGrantedSkills: PerkGrantedSkill[] = useMemo(() => data ? buildPerkGrantedSkills({ data, perks, perkModuleRows, modulesById, restrictionDefinitions }) : [], [data, perks, perkModuleRows, modulesById, restrictionDefinitions])
   const orderedSkills = useMemo(() => characterSkillViews.map(({ characterSkill, skill }) => ({ characterSkill, skill: { ...skill, spCost: calculateSkillSPCost(skill, restrictionDefinitions) } })), [characterSkillViews, restrictionDefinitions])
+  const equippedItemSkillEntries = useMemo(() => {
+    if (!data) return []
+    const itemById = new Map(equippedItemDefinitions.map((item) => [item.id, item]))
+    const entries: { kind: "item"; key: string; sortOrder: number; inventoryId: string; skill: SkillWithModules }[] = []
+    for (const row of data.items) {
+      if (!row.equipped || row.quantity <= 0) continue
+      const item = itemById.get(row.item_id)
+      if (!item || item.item_type === "component") continue
+      const itemTitle = row.name_override?.trim() || item.name
+      for (const skill of item.skills ?? []) {
+        entries.push({
+          kind: "item",
+          key: `item:${row.id}:${skill.id}`,
+          sortOrder: 0,
+          inventoryId: row.id,
+          skill: { ...skill, name: `${itemTitle} - ${skill.name}` },
+        })
+      }
+    }
+    return entries
+  }, [data, equippedItemDefinitions])
   const skillListEntries = useMemo<CharacterSkillListEntry[]>(() => {
     if (!characterId) return []
 
@@ -308,8 +358,27 @@ export default function CharacterSkills() {
       }
     })
 
-    return [...savedEntries, ...draftEntries].sort((a, b) => a.sortOrder - b.sortOrder || a.key.localeCompare(b.key))
-  }, [characterId, characterSkillDrafts, orderedSkills, data?.skills, ownerId, modulesById])
+    const regularAndDraftEntries = [...savedEntries, ...draftEntries]
+      .sort((a, b) => a.sortOrder - b.sortOrder || a.key.localeCompare(b.key))
+    const perkEntries: CharacterSkillListEntry[] = perkGrantedSkills.map(({ perkId, skill }) => ({
+      kind: "perk",
+      key: `perk:${perkId}`,
+      sortOrder: 0,
+      perkId,
+      skill,
+    }))
+    const itemEntries: CharacterSkillListEntry[] = equippedItemSkillEntries
+    const fallbackEntries = [...regularAndDraftEntries, ...perkEntries, ...itemEntries]
+    const persistedOrder = data?.character.skill_order ?? []
+    const persistedPositions = new Map<string, number>(persistedOrder.map((key, index) => [key, index] as const))
+
+    return fallbackEntries
+      .map((entry, index) => ({
+        ...entry,
+        sortOrder: persistedPositions.get(entry.key) ?? persistedOrder.length + index,
+      }))
+      .sort((a, b) => a.sortOrder - b.sortOrder || a.key.localeCompare(b.key))
+  }, [characterId, characterSkillDrafts, orderedSkills, data?.skills, data?.character.skill_order, ownerId, modulesById, perkGrantedSkills, equippedItemSkillEntries])
 
   const getTemplateRequirements = useCallback((skill: SkillWithModules): CharacterSkillTemplateRequirements => {
     const blockingReasons: string[] = []
@@ -612,18 +681,23 @@ export default function CharacterSkills() {
   }
 
   const moveSkill = async (from: number, to: number) => {
-    if (to < 0 || to >= skillListEntries.length) return
+    if (equippedItemsLoading || to < 0 || to >= skillListEntries.length) return
     const next = [...skillListEntries]
     const [moved] = next.splice(from, 1)
     next.splice(to, 0, moved)
-    await Promise.all(next.map(async (entry, index) => {
-      if (entry.kind === "skill") {
-        await updateSkill(entry.characterSkill.id, { sort_order: index })
-        return
-      }
-      await db.drafts.update(entry.record.id, { sort_order: index })
-      if (entry.characterSkill) await updateSkill(entry.characterSkill.id, { sort_order: index })
-    }))
+    await Promise.all([
+      updateCharacter({ skill_order: next.map((entry) => entry.key) }),
+      ...next.map(async (entry, index) => {
+        if (entry.kind === "skill") {
+          await updateSkill(entry.characterSkill.id, { sort_order: index })
+          return
+        }
+        if (entry.kind === "draft") {
+          await db.drafts.update(entry.record.id, { sort_order: index })
+          if (entry.characterSkill) await updateSkill(entry.characterSkill.id, { sort_order: index })
+        }
+      }),
+    ])
     await refreshCharacterDrafts()
     syncAfterChange()
   }
@@ -642,16 +716,17 @@ export default function CharacterSkills() {
       </div>
 
       <section className="character-skills-group">
-        <header><span>{skillListEntries.length + perkGrantedSkills.length} skill{skillListEntries.length + perkGrantedSkills.length === 1 ? "" : "s"}</span></header>
+        <header><span>{skillListEntries.length} skill{skillListEntries.length === 1 ? "" : "s"}</span>{equippedItemsLoading && <span>Loading equipped item skills…</span>}</header>
         {draftActionError && <p className="character-skills-message is-error" role="alert">{draftActionError}</p>}
-        {skillListEntries.length + perkGrantedSkills.length === 0 ? <div className="character-skills-empty-state"><p>No skills yet.</p></div> : <div className="character-skills-grid">
+        {skillListEntries.length === 0 && !equippedItemsLoading ? <div className="character-skills-empty-state"><p>No skills yet.</p></div> : <div className="character-skills-grid">
           {skillListEntries.map((entry, index) => <article
-            className={`character-skill-card-wrap${entry.kind === "draft" ? " is-draft" : ""}`}
+            className={`character-skill-card-wrap${entry.kind === "draft" ? " is-draft" : ""}${entry.kind === "perk" ? " is-perk-skill" : ""}${entry.kind === "item" ? " is-item-skill" : ""}`}
             key={entry.key}
+            title="Drag the blank card space to reorder this skill"
             onDragOver={(event) => event.preventDefault()}
             onDrop={(event) => { event.preventDefault(); const from = Number(event.dataTransfer.getData("text/plain")); if (Number.isInteger(from)) void moveSkill(from, index); setDraggingSkillIndex(null) }}
           >
-            <div className="character-skill-card-drag-surface" draggable onDragStart={(event) => {
+            <div className="character-skill-card-drag-surface" draggable={!equippedItemsLoading} onDragStart={(event) => {
               event.dataTransfer.setData("text/plain", String(index)); event.dataTransfer.effectAllowed = "move"
               const card = event.currentTarget.closest<HTMLElement>(".character-skill-card-wrap")
               if (card) event.dataTransfer.setDragImage(card, card.offsetWidth / 2, Math.min(28, card.offsetHeight / 2))
@@ -666,11 +741,10 @@ export default function CharacterSkills() {
                 <button type="button" onClick={() => openDraftRecord(entry.record)} aria-label={`Edit ${entry.skill.name}`} title="Edit skill"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" focusable="false"><path d="M12 20h9" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L8 18l-4 1 1-4Z" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg></button>
                 <button type="button" className="character-skill-delete-button character-skill-draft-discard" onClick={() => { void handleDiscardDraft(entry.record.id) }} aria-label={`Discard ${entry.skill.name} draft`} title="Discard draft"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" focusable="false"><path d="m6 6 12 12M18 6 6 18" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"/></svg></button>
               </div>
-            </> : <div className="character-skill-card-actions">
+            </> : entry.kind === "skill" ? <div className="character-skill-card-actions">
               <button type="button" className="character-skill-edit-button" onClick={() => openExistingSkill(entry.characterSkill, entry.skill)} aria-label={`Edit ${entry.skill.name}`} title="Edit skill"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" focusable="false"><path d="M12 20h9" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L8 18l-4 1 1-4Z" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg></button>
-            </div>}
+            </div> : <span className="character-skill-card-origin">{entry.kind === "perk" ? "Perk" : "Item"}</span>}
           </article>)}
-          {perkGrantedSkills.map(({ perkId, skill }) => <div className="character-skill-card-wrap is-perk-skill" key={perkId}><div className="character-skill-card-content"><SkillDetailView item={skill} restrictionDefinitions={restrictionDefinitions} showTags={false} iconOnlyModuleToggle showRestrictionTitle={false} /></div><span className="character-skill-card-origin">perk</span></div>)}
         </div>}
       </section>
 

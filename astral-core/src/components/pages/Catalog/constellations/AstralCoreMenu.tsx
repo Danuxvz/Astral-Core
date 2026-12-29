@@ -154,20 +154,24 @@ export default function AstralCoreMenu({
     return () => window.removeEventListener("keydown", onKey)
   }, [onClose])
 
-  const tiers = useMemo(() => {
-    const grouped = new Map<number, Perk[]>()
-    for (const perk of perks) {
-      if (!grouped.has(perk.tier)) grouped.set(perk.tier, [])
-      grouped.get(perk.tier)!.push(perk)
-    }
-    return [...grouped.entries()].sort((a, b) => a[0] - b[0])
-  }, [perks])
-
   const rewardConfig = core.unlock_rewards_config ?? {
     creation_module_ids: [],
     unlock_module_ids: [],
     unlock_perk_id: null,
   }
+  const unlockRewardPerkId = rewardConfig.unlock_perk_id ?? null
+
+  const tiers = useMemo(() => {
+    const grouped = new Map<number, Perk[]>()
+    for (const perk of perks) {
+      // This perk is granted automatically when the class is unlocked, so it
+      // must not also appear as an earnable Tier 1 perk.
+      if (perk.tier === 1 && perk.id === unlockRewardPerkId) continue
+      if (!grouped.has(perk.tier)) grouped.set(perk.tier, [])
+      grouped.get(perk.tier)!.push(perk)
+    }
+    return [...grouped.entries()].sort((a, b) => a[0] - b[0])
+  }, [perks, unlockRewardPerkId])
   const creationModules = (rewardConfig.creation_module_ids ?? [])
     .map((id) => modulesById[id])
     .filter((module): module is Module => Boolean(module))

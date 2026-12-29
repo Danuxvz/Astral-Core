@@ -399,7 +399,7 @@ export default function CharacterSelfCore() {
               const slotRows = perkModuleRows.filter((row) => row.character_perk_id === entry.owned.id)
               const isElementalVulnerability = normalizeName(entry.perk.name).includes("vulnerabilidadelemental")
               const elements = entry.owned.selected_elements ?? []
-              return <article className="self-core-perk-card" key={entry.owned.id}>
+              return <article className={`self-core-perk-card${entry.perk.perk_type === "Perk" ? " is-perk-card" : ""}`} key={entry.owned.id}>
                 <div className="self-core-perk-main">
                   {entry.perk.icon && <span className="self-core-perk-icon">{entry.perk.icon}</span>}
                   <div className="self-core-perk-copy">

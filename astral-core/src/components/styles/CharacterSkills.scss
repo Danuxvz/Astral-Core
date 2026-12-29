@@ -44,7 +44,8 @@
 .character-skill-card-wrap { display: flex; flex-direction: column; gap: 0.35rem; min-width: 0; padding: 0.45rem; border: 1px solid #405873; background: #162338; }
 .character-skill-card-wrap[draggable="true"] { cursor: grab; }
 .character-skill-card-wrap .skill-card { width: 100%; height: 100%; }
-.character-skill-card-wrap.is-perk-skill { border-color: #5d789b; background: #192b41; }
+.character-skill-card-wrap.is-perk-skill { border-color: rgba(91, 176, 194, 0.62); background: linear-gradient(145deg, rgba(25, 57, 68, 0.88), rgba(20, 38, 55, 0.96)); }
+.character-skill-card-wrap.is-item-skill { border-color: rgba(150, 119, 190, 0.68); background: linear-gradient(145deg, rgba(49, 39, 70, 0.88), rgba(27, 31, 52, 0.96)); }
 .character-skill-card-origin { color: #9fb2ca; font-size: 0.62rem; text-align: right; }
 .character-skill-card-actions { display: flex; align-items: center; justify-content: flex-end; gap: 0.25rem; padding-top: 0.35rem; border-top: 1px solid #344b67; }
 .character-skill-card-actions button:not(.character-skill-edit-button) { display: grid; width: 29px; height: 28px; place-items: center; border: 1px solid #435d7b; border-radius: 4px; background: #1e344e; color: #d9e6f5; font: inherit; cursor: pointer; }

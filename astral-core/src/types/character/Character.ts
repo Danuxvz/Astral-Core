@@ -12,6 +12,8 @@ export interface Character extends Omit<BaseContent, "contentType">, Alignable {
   initial_astral_core_id?: string | null
   alignment_catalog_id?: string | null
   alignment_position?: number | null
+  /** Unified display order for character, perk, item, and draft skills. */
+  skill_order?: string[] | null
 }
 export interface CharacterGroup { id: string; user_id: string; name: string; sort_order: number; created_at: string }
 export interface CharacterSkill {
