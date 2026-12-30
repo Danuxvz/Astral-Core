@@ -1,0 +1,40 @@
+/* Compact segmented selector, matching the catalog's existing type selectors. */
+.published-character-toolbar {
+  align-items: flex-start;
+}
+
+.published-character-tabs {
+  display: inline-flex;
+  align-self: flex-start;
+  gap: 0.2rem;
+  padding: 0.22rem;
+}
+
+.published-character-tabs button {
+  min-height: 30px;
+  padding: 0.32rem 0.9rem;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #91a9c8;
+  font: inherit;
+  font-size: 0.72rem;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.published-character-tabs button:hover {
+  color: #dce8ff;
+}
+
+.published-character-tabs button.is-active {
+  border-color: rgba(122, 162, 247, 0.55);
+  color: #f2f6ff;
+}
+
+.character-catalog-item-image.is-empty,
+.published-character-detail-portrait.is-empty {
+  display: none;
+}
+
+.character-catalog-item-image.is-empty,
+.published-character-detail-portrait.is-empty { display: none; }

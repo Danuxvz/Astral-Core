@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useMemo, useState, type Dispatch, type SetStateAction, type FormEvent } from "react"
 import { useSession } from "../../../../db/useSession"
+import { useAdminModeStore } from "../../../../db/store/AdminModeStore"
 import { useTagStore } from "../../../../db/store/TagStore"
+import { supabase } from "../../../../db/Supabase"
+import { getCreatorIdentity } from "../../../../services/CreatorService"
 import {
   fetchNpcEditorRecord,
   fetchOwnedNpcSummaries,
   saveNpcRecord,
   type NpcEditorPayload,
-  type NpcEditorRecord,
   type PublishedCharacterSummary,
 } from "../../../../services/CharacterPublishingService"
 import { fetchPerks } from "../../../../services/PerkService"
@@ -18,7 +20,10 @@ import ItemList from "../../../ui/ItemList"
 import IconUploader from "../../../ui/IconUploader"
 import StatDie from "../../../ui/StatDie"
 import Tag from "../../../ui/Tag"
+import RichTextEditor from "../../../ui/RichTextEditor"
+import { FormSelect } from "../../../ui/FormControls"
 import { TagPickerModal } from "../../../ui/RichTextModals"
+import { fetchNpcSecondaryStatValues, npcSecondaryNumericValue, saveNpcSecondaryStatValues } from "../../../../services/NpcSecondaryStatService"
 import NpcStudioItemCard from "./NpcStudioItemCard"
 import NpcContentPickerModal, { type NpcPickerKind } from "./NpcContentPickerModal"
 import "../../../styles/CatalogBrowser.scss"
@@ -27,22 +32,23 @@ import "../../../styles/ModuleEditor.scss"
 import "../../../styles/PerkEditor.scss"
 import "../../../styles/RichTextEditor.scss"
 import "../../../styles/PublishedCharacters.scss"
+import "../../../styles/NpcStudioRefinements.scss"
 
-interface SecondaryDraft { id: string; label: string; value: number; position: number }
+interface SecondaryDraft { id: string; label: string; value: string; position: number }
 const SECONDARY_DEFINITIONS = [
   ["HP", 24], ["EP", 8], ["DF", 8], ["DM", 8],
   ["IMPR", 1], ["MOV", 8], ["ATK", 0], ["DMG", 0],
 ] as const
 
 function createDefaultSecondary(): SecondaryDraft[] {
-  return SECONDARY_DEFINITIONS.map(([label, value], position) => ({ id: crypto.randomUUID(), label, value, position }))
+  return SECONDARY_DEFINITIONS.map(([label, value], position) => ({ id: crypto.randomUUID(), label, value: String(value), position }))
 }
 
 function normalizeSecondary(rows: SecondaryDraft[]): SecondaryDraft[] {
-  const values = new Map(rows.map((row) => [row.label.trim().toUpperCase(), Number(row.value)]))
+  const values = new Map(rows.map((row) => [row.label.trim().toUpperCase(), String(row.value ?? "")]))
   const ids = new Map(rows.map((row) => [row.label.trim().toUpperCase(), row.id]))
   return SECONDARY_DEFINITIONS.map(([label, fallback], position) => ({
-    id: ids.get(label) ?? crypto.randomUUID(), label, value: values.get(label) ?? fallback, position,
+    id: ids.get(label) ?? crypto.randomUUID(), label, value: values.get(label) ?? String(fallback), position,
   }))
 }
 
@@ -55,6 +61,8 @@ function tagDisplaySlug(tag: string): string {
 
 export default function NpcStudioPage() {
   const { session, loading: sessionLoading } = useSession()
+  const adminMode = useAdminModeStore((state) => state.adminMode)
+  const creatorIdentity = useMemo(() => getCreatorIdentity(session, adminMode), [session, adminMode])
   const userId = session?.user.id ?? null
   const tagsLoaded = useTagStore((state) => state.loaded)
   const loadTags = useTagStore((state) => state.loadTags)
@@ -62,6 +70,7 @@ export default function NpcStudioPage() {
   const [perks, setPerks] = useState<Perk[]>([])
   const [skills, setSkills] = useState<SkillWithModules[]>([])
   const [equipment, setEquipment] = useState<Item[]>([])
+  const [consumables, setConsumables] = useState<Item[]>([])
   const [loading, setLoading] = useState(true)
   const [listError, setListError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
@@ -100,12 +109,16 @@ export default function NpcStudioPage() {
       reloadNpcs(),
       fetchPerks().then((rows) => rows.filter((perk) => perk.perk_type !== "Restricción")),
       fetchAllSkillsFull(),
-      fetchItems().then((rows) => rows.filter((item) => item.item_type === "equipment")),
-    ]).then(([, perkRows, skillRows, itemRows]) => {
+      fetchItems().then((rows) => ({
+        equipment: rows.filter((item) => item.item_type === "equipment"),
+        consumables: rows.filter((item) => item.item_type === "consumable"),
+      })),
+    ]).then(([, perkRows, skillRows, itemGroups]) => {
       if (cancelled) return
       setPerks(perkRows)
       setSkills(skillRows)
-      setEquipment(itemRows)
+      setEquipment(itemGroups.equipment)
+      setConsumables(itemGroups.consumables)
     }).catch((reason) => {
       console.error("Could not load NPC maker data", reason)
       if (!cancelled) setListError("NPC maker data could not be loaded. Check the character studio migration and permissions.")
@@ -135,7 +148,10 @@ export default function NpcStudioPage() {
     if (!userId) return
     setError(null)
     try {
-      const record: NpcEditorRecord = await fetchNpcEditorRecord(npcId, userId)
+      const [record, secondaryTextRows] = await Promise.all([
+        fetchNpcEditorRecord(npcId, userId),
+        fetchNpcSecondaryStatValues(npcId),
+      ])
       setEditingId(record.id)
       setName(record.name)
       setDescription(record.description)
@@ -143,7 +159,11 @@ export default function NpcStudioPage() {
       setTags(record.tags.map(canonicalTag))
       setPublished(record.published)
       setPrimary(record.primary)
-      setSecondary(normalizeSecondary(record.secondary))
+      const textByLabel = new Map(secondaryTextRows.map((entry) => [entry.label.trim().toUpperCase(), entry.value]))
+      setSecondary(normalizeSecondary(record.secondary.map((entry) => ({
+        ...entry,
+        value: textByLabel.get(entry.label.trim().toUpperCase()) ?? String(entry.value),
+      }))))
       setPerkIds(record.perkIds)
       setSkillIds(record.skillIds)
       setItemIds(record.itemIds)
@@ -158,16 +178,24 @@ export default function NpcStudioPage() {
 
   const selectedPerks = useMemo(() => perkIds.map((id) => ({ id, name: perks.find((entry) => entry.id === id)?.name ?? "Unavailable perk" })), [perkIds, perks])
   const selectedSkills = useMemo(() => skillIds.map((id) => ({ id, name: skills.find((entry) => entry.id === id)?.name ?? "Unavailable skill" })), [skillIds, skills])
-  const selectedItems = useMemo(() => itemIds.map((id) => ({ id, name: equipment.find((entry) => entry.id === id)?.name ?? "Unavailable item" })), [itemIds, equipment])
+  const selectedItems = useMemo(() => {
+    const itemById = new Map([...equipment, ...consumables].map((entry) => [entry.id, entry]))
+    return itemIds.map((id) => ({ id, name: itemById.get(id)?.name ?? "Unavailable item" }))
+  }, [itemIds, equipment, consumables])
   const visibleNpcs = useMemo(() => {
     const query = search.trim().toLocaleLowerCase()
     if (!query) return npcRows
     return npcRows.filter((npc) => [npc.name, npc.description, ...npc.tags].some((value) => value.toLocaleLowerCase().includes(query)))
   }, [npcRows, search])
 
-  const updateSecondary = (id: string, value: number) => setSecondary((rows) => rows.map((row) => row.id === id ? { ...row, value } : row))
+  const updateSecondary = (id: string, value: string) => setSecondary((rows) => rows.map((row) => row.id === id ? { ...row, value } : row))
   const toggleSelectedId = (setter: Dispatch<SetStateAction<string[]>>, id: string) => {
     setter((current) => current.includes(id) ? current.filter((entry) => entry !== id) : [...current, id])
+  }
+  const togglePickerSelection = (kind: NpcPickerKind, id: string) => {
+    if (kind === "perks") toggleSelectedId(setPerkIds, id)
+    else if (kind === "skills") toggleSelectedId(setSkillIds, id)
+    else toggleSelectedId(setItemIds, id)
   }
 
   const handleSave = async (event: FormEvent<HTMLFormElement>) => {
@@ -177,6 +205,8 @@ export default function NpcStudioPage() {
     setSaving(true)
     setError(null)
     try {
+      const normalizedSecondary = normalizeSecondary(secondary)
+      const defaultsByLabel = new Map<string, number>(SECONDARY_DEFINITIONS.map(([label, fallback]) => [label, fallback] as [string, number]))
       const payload: NpcEditorPayload = {
         id: editingId ?? undefined,
         name,
@@ -187,12 +217,35 @@ export default function NpcStudioPage() {
         inheritStats: false,
         inheritSkills: false,
         primary,
-        secondary: normalizeSecondary(secondary),
+        secondary: normalizedSecondary.map((entry) => ({
+          ...entry,
+          value: npcSecondaryNumericValue(entry.value, defaultsByLabel.get(entry.label) ?? 0),
+        })),
         perkIds,
         skillIds,
         itemIds,
       }
-      const savedId = await saveNpcRecord(userId, session?.user.email ?? null, payload)
+      const userMetadata = session?.user.user_metadata ?? {}
+      const appMetadata = session?.user.app_metadata ?? {}
+      const creatorUsername = [userMetadata.username, userMetadata.user_name, userMetadata.preferred_username, userMetadata.handle, userMetadata.nickname, appMetadata.username, appMetadata.user_name, appMetadata.preferred_username]
+        .find((value) => typeof value === "string" && value.trim())
+      const creatorTag = typeof creatorUsername === "string" ? creatorUsername.trim() : creatorIdentity.creator_tag
+      const existingNpc = editingId ? npcRows.find((npc) => npc.id === editingId) : undefined
+      const savedId = await saveNpcRecord(userId, creatorTag, payload)
+
+      // Match the other Studio editors: newly created content uses the shared
+      // creator identity, which is "system" for admins with Admin Mode enabled.
+      // Keep the original creator on edits, even when an admin edits an NPC.
+      const createdBy = existingNpc?.created_by ?? creatorIdentity.created_by
+      const savedCreatorTag = existingNpc ? existingNpc.creator_tag : creatorTag
+      const { error: creatorIdentityError } = await supabase
+        .from("characters")
+        .update({ created_by: createdBy, creator_tag: savedCreatorTag })
+        .eq("id", savedId)
+        .eq("user_id", userId)
+      if (creatorIdentityError) throw creatorIdentityError
+
+      await saveNpcSecondaryStatValues(savedId, normalizedSecondary)
       await reloadNpcs()
       setEditingId(savedId)
       setEditorOpen(true)
@@ -252,7 +305,14 @@ export default function NpcStudioPage() {
                   {(["mig", "dex", "wlp", "int", "stl"] as const).map((stat) => (
                     <label key={stat}>
                       <StatDie stat={stat} size={30} />
-                      <div><b>d</b><input type="number" min={1} max={20} value={primary[stat]} onChange={(event) => setPrimary((current) => ({ ...current, [stat]: Number(event.target.value) }))} aria-label={`${stat.toUpperCase()} die value`} /></div>
+                      <FormSelect
+                        className="npc-primary-stat-select"
+                        aria-label={`${stat.toUpperCase()} die value`}
+                        value={primary[stat]}
+                        onChange={(event) => setPrimary((current) => ({ ...current, [stat]: Number(event.target.value) }))}
+                      >
+                        {[6, 8, 10, 12].map((die) => <option key={die} value={die}>d{die}</option>)}
+                      </FormSelect>
                     </label>
                   ))}
                 </div>
@@ -264,7 +324,7 @@ export default function NpcStudioPage() {
                   {secondary.map((stat) => (
                     <label className="npc-secondary-edit-row" key={stat.id}>
                       <strong>{stat.label}</strong>
-                      <input aria-label={`${stat.label} value`} type="number" value={stat.value} onChange={(event) => updateSecondary(stat.id, Number(event.target.value))} />
+                      <input aria-label={`${stat.label} value`} type="text" inputMode="text" maxLength={32} placeholder="e.g. HR+5" value={stat.value} onChange={(event) => updateSecondary(stat.id, event.target.value)} />
                     </label>
                   ))}
                 </div>
@@ -281,8 +341,8 @@ export default function NpcStudioPage() {
               </section>
 
               <section className="item-editor-section npc-content-section">
-                <div className="item-editor-section-header"><span className="item-editor-label">Equipped items</span><button type="button" className="item-editor-add-btn" onClick={() => setPickerKind("equipment")}>Choose equipment</button></div>
-                <div className="npc-selected-content-list">{selectedItems.length ? selectedItems.map((entry) => <div className="npc-selected-content-entry" key={entry.id}><span>{entry.name}</span><button type="button" onClick={() => toggleSelectedId(setItemIds, entry.id)} aria-label={`Remove ${entry.name}`}>×</button></div>) : <p className="npc-content-empty">No equipment selected.</p>}</div>
+                <div className="item-editor-section-header"><span className="item-editor-label">Items</span><button type="button" className="item-editor-add-btn" onClick={() => setPickerKind("equipment")}>Choose items</button></div>
+                <div className="npc-selected-content-list">{selectedItems.length ? selectedItems.map((entry) => <div className="npc-selected-content-entry" key={entry.id}><span>{entry.name}</span><button type="button" onClick={() => toggleSelectedId(setItemIds, entry.id)} aria-label={`Remove ${entry.name}`}>×</button></div>) : <p className="npc-content-empty">No items selected.</p>}</div>
               </section>
 
               <section className="item-editor-section">
@@ -297,7 +357,7 @@ export default function NpcStudioPage() {
               <section className="item-editor-description-section npc-editor-description-bottom">
                 <label className="npc-editor-field">
                   <span className="item-editor-label">Description</span>
-                  <textarea value={description} onChange={(event) => setDescription(event.target.value)} rows={5} placeholder="Describe this NPC" />
+                  <RichTextEditor value={description} onChange={setDescription} minHeight={110} placeholder="Describe this NPC…" />
                 </label>
               </section>
 
@@ -310,7 +370,16 @@ export default function NpcStudioPage() {
         </section>
       </div>
       {showTagPicker && <TagPickerModal onPick={(slug) => { const value = canonicalTag(slug); setTags((current) => current.includes(value) ? current : [...current, value]); setShowTagPicker(false) }} onClose={() => setShowTagPicker(false)} />}
-      {pickerKind && <NpcContentPickerModal kind={pickerKind} perks={perks} skills={skills} equipment={equipment} selectedIds={pickerKind === "perks" ? perkIds : pickerKind === "skills" ? skillIds : itemIds} onToggle={(id) => { if (pickerKind === "perks") toggleSelectedId(setPerkIds, id); else if (pickerKind === "skills") toggleSelectedId(setSkillIds, id); else toggleSelectedId(setItemIds, id) }} onClose={() => setPickerKind(null)} />}
+      {pickerKind && <NpcContentPickerModal
+        kind={pickerKind}
+        perks={perks}
+        skills={skills}
+        equipment={equipment}
+        consumables={consumables}
+        selectedIdsByKind={{ perks: perkIds, skills: skillIds, equipment: itemIds }}
+        onToggle={togglePickerSelection}
+        onClose={() => setPickerKind(null)}
+      />}
     </main>
   )
 }

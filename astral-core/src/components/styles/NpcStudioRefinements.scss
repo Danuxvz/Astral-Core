@@ -1,0 +1,45 @@
+/* Keep NPC primary-stat selection visually aligned with Character Manager's FormSelect controls. */
+.npc-primary-stat-inputs .npc-primary-stat-select {
+  width: 100%;
+  min-width: 0;
+  max-width: 72px;
+  padding: 0.3rem 1.05rem 0.3rem 0.35rem;
+  text-align: center;
+  font-size: 0.72rem;
+  font-weight: 800;
+}
+
+.npc-content-picker-tabs {
+  padding: 0 0.75rem 0.55rem;
+}
+.npc-content-picker-tabs button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+}
+.npc-content-picker-tab-count {
+  display: inline-flex;
+  min-width: 1.1rem;
+  height: 1.1rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: rgba(5, 15, 28, 0.35);
+  font-size: 0.62rem;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Equipment and consumables are separate filters inside the equipment picker. */
+.npc-content-picker-item-tabs {
+  padding: 0.05rem 0.75rem 0.55rem;
+  border-top: 1px solid rgba(83, 109, 139, 0.35);
+}
+.npc-content-picker-item-tabs button {
+  min-width: 100px;
+}
+
+
+.npc-editor-description-bottom .rich-text-editor { width: 100%; min-width: 0; }
+.invocation-npc-summary-description { color: #b6c9e2; font-size: 0.68rem; line-height: 1.45; }
+.invocation-npc-summary-description p { margin: 0.15rem 0; }

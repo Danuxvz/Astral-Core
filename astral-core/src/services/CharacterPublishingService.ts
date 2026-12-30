@@ -8,7 +8,7 @@ import { fetchPerksByIds } from "./PerkService"
 import { fetchModulesByIds } from "./ModuleService"
 import { buildCharacterSkillView, buildPerkGrantedSkills } from "../manager/characterSkillUtils"
 import type { CharacterFullData } from "../manager/CharacterStore"
-import type { SkillWithModules, Module, Perk } from "../types/Types"
+import type { SkillWithModules, Module } from "../types/Types"
 
 export interface PublishedCharacterSummary {
   id: string
@@ -81,18 +81,20 @@ async function buildSummaries(rows: any[]): Promise<PublishedCharacterSummary[]>
     return [modulesResult.data ?? [], restrictionsResult.data ?? []]
   }) : [[], []]
 
-  const perkIds = [...new Set(perkRows.map((row: any) => String(row.perk_id)).filter(Boolean))]
-  const restrictionIds = [...new Set(skillRestrictionRows.map((row: any) => String(row.restriction_id)).filter(Boolean))]
-  const baseSkillIds = [...new Set(skillRows.map((row: any) => String(row.base_skill_id)).filter(Boolean))]
-  const itemIds = [...new Set(itemRows.map((row: any) => String(row.item_id)).filter(Boolean))]
-  const moduleIds = [...new Set([
-    ...characterModules.map((row: any) => String(row.module_id)),
-    ...skillModuleRows.map((row: any) => String(row.module_id)),
-    ...perkModuleRows.map((row: any) => String(row.module_id)),
-  ].filter(Boolean))]
+  const uniqueStringIds = (values: unknown[]): string[] =>
+    [...new Set(values.map((value) => String(value ?? "").trim()).filter((value): value is string => value.length > 0))]
+  const perkIds = uniqueStringIds(perkRows.map((row: any) => row.perk_id))
+  const restrictionIds = uniqueStringIds(skillRestrictionRows.map((row: any) => row.restriction_id))
+  const baseSkillIds = uniqueStringIds(skillRows.map((row: any) => row.base_skill_id))
+  const itemIds = uniqueStringIds(itemRows.map((row: any) => row.item_id))
+  const moduleIds = uniqueStringIds([
+    ...characterModules.map((row: any) => row.module_id),
+    ...skillModuleRows.map((row: any) => row.module_id),
+    ...perkModuleRows.map((row: any) => row.module_id),
+  ])
 
   const [perkDefinitions, skillDefinitions, itemDefinitions, resolvedModules] = await Promise.all([
-    fetchPerksByIds([...new Set([...perkIds, ...restrictionIds])]),
+    fetchPerksByIds([...new Set<string>([...perkIds, ...restrictionIds])]),
     baseSkillIds.length ? fetchSkillsByIdsFull(baseSkillIds) : Promise.resolve([]),
     itemIds.length ? fetchItemsByIds(itemIds) : Promise.resolve([]),
     moduleIds.length ? fetchModulesByIds(moduleIds) : Promise.resolve([]),
@@ -123,7 +125,7 @@ async function buildSummaries(rows: any[]): Promise<PublishedCharacterSummary[]>
     const customRows = customSecondaryRows
       .filter((entry: any) => String(entry.character_id) === characterId)
       .sort((a: any, b: any) => Number(a.position ?? 0) - Number(b.position ?? 0))
-    const customValues = new Map(customRows.map((entry: any) => [String(entry.label ?? "").trim().toUpperCase(), Number(entry.value ?? 0)]))
+    const customValues = new Map<string, number>(customRows.map((entry: any): [string, number] => [String(entry.label ?? "").trim().toUpperCase(), Number(entry.value ?? 0)]))
     const npcSecondaryDefaults: Array<[string, number]> = [["HP", 24], ["EP", 8], ["DF", 8], ["DM", 8], ["IMPR", 1], ["MOV", 8], ["ATK", 0], ["DMG", 0]]
     const standardStats = [
       ["HP", secondary?.hp], ["EP", secondary?.ep], ["DF", secondary?.df],
@@ -137,7 +139,7 @@ async function buildSummaries(rows: any[]): Promise<PublishedCharacterSummary[]>
       value: customValues.get(label) ?? Number((secondary as any)?.[label.toLowerCase()] ?? fallback),
       position,
     }))
-    const secondaryDisplay = row.character_kind === "npc" ? npcSecondary : standardStats
+    const secondaryDisplay: PublishedCharacterSummary["secondary"] = row.character_kind === "npc" ? npcSecondary : standardStats
     const ownPerks = (perkRowsByCharacter.get(characterId) ?? []) as any[]
     const ownSkills = ((skillRowsByCharacter.get(characterId) ?? []) as any[]).slice().sort((a, b) => Number(a.sort_order ?? 999999) - Number(b.sort_order ?? 999999))
     const ownItems = ((itemRowsByCharacter.get(characterId) ?? []) as any[]).slice().sort((a, b) => Number(a.sort_order ?? 999999) - Number(b.sort_order ?? 999999))
@@ -436,7 +438,6 @@ export async function importPublishedCharacter(characterId: string, userId: stri
   }) : [[], []]
 
   const newId = crypto.randomUUID()
-  const now = new Date().toISOString()
   const skillIdMap = new Map<string, string>(skills.map((row) => [row.id, crypto.randomUUID()]))
   const moduleIdMap = new Map<string, string>(modules.map((row) => [row.id, crypto.randomUUID()]))
   const perkIdMap = new Map<string, string>(perks.map((row) => [row.id, crypto.randomUUID()]))

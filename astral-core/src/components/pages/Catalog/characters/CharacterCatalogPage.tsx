@@ -4,11 +4,13 @@ import { useSession } from "../../../../db/useSession"
 import { runSync } from "../../../../db/sync/SyncManager"
 import { useCharacterManagerStore } from "../../../../manager/CharacterManagerStore"
 import { fetchPublishedCharacterSummaries, importPublishedCharacter, type PublishedCharacterSummary } from "../../../../services/CharacterPublishingService"
+import { applyNpcSecondaryStatTextToSummaries } from "../../../../services/NpcSecondaryStatService"
 import type { CatalogBrowserConfig } from "../../../../types/Types"
 import CatalogBrowserPage from "../CatalogBrowserPage"
 import CharacterCatalogItemCard from "./CharacterCatalogItemCard"
 import PublishedCharacterDetailView from "./PublishedCharacterDetailView"
 import "../../../styles/PublishedCharacters.scss"
+import "../../../styles/CharacterCatalogRefinements.scss"
 
 type CatalogTab = "character" | "npc"
 
@@ -56,7 +58,7 @@ export default function CharacterCatalogPage() {
   const config = useMemo<CatalogBrowserConfig<PublishedCharacterSummary>>(() => ({
     collection: tab === "character" ? "characters" : "NPCs",
     title: tab === "character" ? "Characters" : "NPCs",
-    load: () => fetchPublishedCharacterSummaries(tab),
+    load: async () => applyNpcSecondaryStatTextToSummaries(await fetchPublishedCharacterSummaries(tab)),
     getId: (item) => item.id,
     searchMatch: (item, query) => [
       item.name, item.description, ...item.tags, ...item.perks, ...item.skills, ...item.equipment,

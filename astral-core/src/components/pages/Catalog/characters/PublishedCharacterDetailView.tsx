@@ -1,12 +1,16 @@
-import { useState } from "react"
-import type { StatKey, SkillWithModules } from "../../../../types/Types"
+import { useEffect, useState } from "react"
+import type { Perk, StatKey, SkillWithModules } from "../../../../types/Types"
 import type { PublishedCharacterSummary } from "../../../../services/CharacterPublishingService"
+import { fetchPublishedCharacterPerks } from "../../../../services/PublishedCharacterPerkService"
 import StatDie from "../../../ui/StatDie"
 import SkillCard from "../skills/SkillCard"
 import SkillDetailView from "../skills/SkillDetailView"
+import PerkItemCard from "../perks/PerkItemCard"
+import PerkDetail from "../perks/PerkDetail"
 import ContentDetailModal from "../../../ui/ContentDetailModal"
 import RichText from "../../../ui/RichText"
 import "../../../styles/DetailPanel.scss"
+import "../../../styles/PublishedCharacters.scss"
 
 interface Props {
   item: PublishedCharacterSummary
@@ -39,16 +43,35 @@ function PublishedSkillDetail({ item }: { item: SkillWithModules }) {
   return <SkillDetailView item={item} initiallyDetailed />
 }
 
+function PublishedPerkDetail({ item }: { item: Perk }) {
+  return <PerkDetail item={item} />
+}
+
 export default function PublishedCharacterDetailView({ item, onImport, importDisabled = false, importBusy = false }: Props) {
   const [selectedSkill, setSelectedSkill] = useState<SkillWithModules | null>(null)
+  const [selectedPerk, setSelectedPerk] = useState<Perk | null>(null)
+  const [perkDetails, setPerkDetails] = useState<Perk[]>([])
+
+  useEffect(() => {
+    let active = true
+    setSelectedSkill(null)
+    setSelectedPerk(null)
+    setPerkDetails([])
+    void fetchPublishedCharacterPerks(item.id)
+      .then((rows) => { if (active) setPerkDetails(rows) })
+      .catch((error) => {
+        console.warn("Could not load character perk details", error)
+        if (active) setPerkDetails([])
+      })
+    return () => { active = false }
+  }, [item.id])
+
   return (
     <article className="module-detail published-character-detail">
       <header className="module-detail-header published-character-detail-header">
         {item.image_url ? (
           <img className="published-character-detail-portrait" src={item.image_url} alt={`${item.name} portrait`} />
-        ) : (
-          <div className="published-character-detail-portrait is-empty" aria-hidden="true">{item.name.slice(0, 1).toUpperCase()}</div>
-        )}
+        ) : null}
         <div className="published-character-detail-heading">
           <h2 className="module-detail-name">{item.name}</h2>
           {item.tags.length > 0 && (
@@ -61,10 +84,12 @@ export default function PublishedCharacterDetailView({ item, onImport, importDis
 
       <section className="published-character-detail-section">
         <h3 className="skill-detail-section-title">Stats</h3>
-        <div className="published-character-detail-resources">
-          <div className="character-catalog-resource character-catalog-resource--hp"><div className="character-catalog-resource-heading"><strong>HP</strong><span>{item.resources.hpCurrent} / {item.resources.hpMaximum}</span></div><div className="character-catalog-resource-track"><span style={{ width: `${item.resources.hpMaximum > 0 ? Math.max(0, Math.min(100, item.resources.hpCurrent / item.resources.hpMaximum * 100)) : 0}%` }} /></div></div>
-          <div className="character-catalog-resource character-catalog-resource--ep"><div className="character-catalog-resource-heading"><strong>EP</strong><span>{item.resources.epCurrent} / {item.resources.epMaximum}</span></div><div className="character-catalog-resource-track"><span style={{ width: `${item.resources.epMaximum > 0 ? Math.max(0, Math.min(100, item.resources.epCurrent / item.resources.epMaximum * 100)) : 0}%` }} /></div></div>
-        </div>
+        {(item.resources.hpMaximum > 0 || item.resources.epMaximum > 0) && (
+          <div className="published-character-detail-resources">
+            {item.resources.hpMaximum > 0 && <div className="character-catalog-resource character-catalog-resource--hp"><div className="character-catalog-resource-heading"><strong>HP</strong><span>{item.resources.hpCurrent} / {item.resources.hpMaximum}</span></div><div className="character-catalog-resource-track"><span style={{ width: `${Math.max(0, Math.min(100, item.resources.hpCurrent / item.resources.hpMaximum * 100))}%` }} /></div></div>}
+            {item.resources.epMaximum > 0 && <div className="character-catalog-resource character-catalog-resource--ep"><div className="character-catalog-resource-heading"><strong>EP</strong><span>{item.resources.epCurrent} / {item.resources.epMaximum}</span></div><div className="character-catalog-resource-track"><span style={{ width: `${Math.max(0, Math.min(100, item.resources.epCurrent / item.resources.epMaximum * 100))}%` }} /></div></div>}
+          </div>
+        )}
         <div className="published-character-detail-primary">
           {PRIMARY_STATS.map(({ key, valueKey }) => (
             <div className="published-character-detail-primary-box" key={key}>
@@ -73,11 +98,11 @@ export default function PublishedCharacterDetailView({ item, onImport, importDis
             </div>
           ))}
         </div>
-        {item.secondary.length > 0 && (
+        {item.secondary.filter((stat) => item.character_kind !== "npc" || String(stat.value ?? "").trim().length > 0).length > 0 && (
           <div className="published-character-detail-secondary">
-            {item.secondary.map((stat) => (
+            {item.secondary.filter((stat) => item.character_kind !== "npc" || String(stat.value ?? "").trim().length > 0).map((stat) => (
               <div className="published-character-detail-secondary-box" key={stat.id}>
-                <strong>{stat.value}</strong>
+                <strong>{String(stat.value)}</strong>
                 <span>{stat.label}</span>
               </div>
             ))}
@@ -85,7 +110,15 @@ export default function PublishedCharacterDetailView({ item, onImport, importDis
         )}
       </section>
 
-      <DetailList title="Perks" values={item.perks} />
+      {perkDetails.length > 0 ? (
+        <section className="published-character-detail-section">
+          <h3 className="skill-detail-section-title">Perks</h3>
+          <div className="published-character-detail-skills">
+            {perkDetails.map((perk) => <PerkItemCard key={perk.id} item={perk} selected={false} onClick={() => setSelectedPerk(perk)} />)}
+          </div>
+        </section>
+      ) : <DetailList title="Perks" values={item.perks} />}
+
       {item.skillDetails.length > 0 ? (
         <section className="published-character-detail-section">
           <h3 className="skill-detail-section-title">Skills</h3>
@@ -94,7 +127,7 @@ export default function PublishedCharacterDetailView({ item, onImport, importDis
           </div>
         </section>
       ) : <DetailList title="Skills" values={item.skills} />}
-      <DetailList title="Equipped items" values={item.equipment} />
+      <DetailList title="Items" values={item.equipment} />
 
       {item.description && (
         <section className="published-character-detail-section published-character-detail-description-section">
@@ -111,6 +144,7 @@ export default function PublishedCharacterDetailView({ item, onImport, importDis
         </footer>
       )}
       <ContentDetailModal item={selectedSkill} DetailView={PublishedSkillDetail} onClose={() => setSelectedSkill(null)} />
+      <ContentDetailModal item={selectedPerk} DetailView={PublishedPerkDetail} onClose={() => setSelectedPerk(null)} />
     </article>
   )
 }

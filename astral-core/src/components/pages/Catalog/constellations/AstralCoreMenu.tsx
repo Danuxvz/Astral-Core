@@ -75,7 +75,7 @@ function PerkEntry({
       aria-pressed={showOwnership ? isOwned : undefined}
       aria-disabled={showOwnership ? isDisabled : undefined}
       aria-label={showOwnership
-        ? `${perk.name}, ${isOwned ? "earned; activate to remove" : purchaseLabel}`
+        ? `${perk.name}, ${purchaseLabel || (isOwned ? "earned; activate to remove" : "not earned")}`
         : `Inspect ${perk.name}`}
       onClick={activate}
       onKeyDown={handleKeyDown}
@@ -164,9 +164,9 @@ export default function AstralCoreMenu({
   const tiers = useMemo(() => {
     const grouped = new Map<number, Perk[]>()
     for (const perk of perks) {
-      // This perk is granted automatically when the class is unlocked, so it
-      // must not also appear as an earnable Tier 1 perk.
-      if (perk.tier === 1 && perk.id === unlockRewardPerkId) continue
+      // The configured unlock perk is granted with the class, not earned again
+      // through the tier progression list, regardless of its configured tier.
+      if (perk.id === unlockRewardPerkId) continue
       if (!grouped.has(perk.tier)) grouped.set(perk.tier, [])
       grouped.get(perk.tier)!.push(perk)
     }
@@ -187,17 +187,22 @@ export default function AstralCoreMenu({
 
   const renderPerk = (perk: Perk) => {
     const owned = ownedPerkSet.has(perk.id)
+    const isAutomaticUnlockReward = perk.id === unlockRewardPerkId
     const needsClass = perk.perk_type !== "Restricción"
     const canAffordLevels = levelsUsed + perk.tier <= totalLevels
     const busy = busyPerkId === perk.id
-    const canToggle = owned || (canAffordLevels && (!needsClass || isClassUnlocked))
-    const label = owned
-      ? "Earned · click to remove"
-      : needsClass && !isClassUnlocked
-        ? "Unlock class first"
-        : !canAffordLevels
-          ? `Need ${perk.tier} levels`
-          : `Earn · ${perk.tier} levels`
+    const canToggle = !isAutomaticUnlockReward && (owned || (canAffordLevels && (!needsClass || isClassUnlocked)))
+    const label = isAutomaticUnlockReward
+      ? owned
+        ? "Granted by class unlock · cannot be removed separately"
+        : "Granted when the class is unlocked"
+      : owned
+        ? "Earned · click to remove"
+        : needsClass && !isClassUnlocked
+          ? "Unlock class first"
+          : !canAffordLevels
+            ? `Need ${perk.tier} levels`
+            : `Earn · ${perk.tier} levels`
 
     return (
       <PerkEntry

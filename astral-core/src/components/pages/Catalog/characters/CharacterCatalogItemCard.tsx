@@ -2,6 +2,8 @@ import type { ItemCardProps, StatKey } from "../../../../types/Types"
 import type { PublishedCharacterSummary } from "../../../../services/CharacterPublishingService"
 import CreatorBadge from "../../../ui/CreatorBadge"
 import StatDie from "../../../ui/StatDie"
+import Tag from "../../../ui/Tag"
+import RichText from "../../../ui/RichText"
 import "../../../styles/ItemCard.scss"
 
 function ResourceBar({ label, current, maximum, kind }: { label: string; current: number; maximum: number; kind: "hp" | "ep" }) {
@@ -22,33 +24,29 @@ export default function CharacterCatalogItemCard({ item, selected, onClick }: It
     { key: "int" as StatKey, value: item.primary.int_dice },
     { key: "stl" as StatKey, value: item.primary.stl_dice },
   ]
+  const hasHp = Number.isFinite(item.resources.hpMaximum) && item.resources.hpMaximum > 0
+  const hasEp = Number.isFinite(item.resources.epMaximum) && item.resources.epMaximum > 0
 
   return (
-    <button
-      type="button"
-      className={`module-card character-catalog-item${selected ? " is-selected" : ""}`}
-      onClick={onClick}
-    >
+    <button type="button" className={`module-card character-catalog-item${selected ? " is-selected" : ""}`} onClick={onClick}>
       <div className="module-card-top character-catalog-item-top">
         {item.image_url ? (
           <img className="character-catalog-item-image" src={item.image_url} alt="" loading="lazy" />
-        ) : (
-          <span className="character-catalog-item-image is-empty" aria-hidden="true">{item.name.slice(0, 1).toUpperCase()}</span>
-        )}
+        ) : null}
         <span className="module-card-name">{item.name}</span>
         <span className="module-card-constellation">{item.character_kind === "npc" ? "NPC" : "Character"}</span>
       </div>
-      {item.description && <span className="module-card-description">{item.description}</span>}
-      <div className="character-catalog-resources">
-        <ResourceBar label="HP" current={item.resources.hpCurrent} maximum={item.resources.hpMaximum} kind="hp" />
-        <ResourceBar label="EP" current={item.resources.epCurrent} maximum={item.resources.epMaximum} kind="ep" />
-      </div>
+      {item.description && <div className="module-card-description">{item.character_kind === "npc" ? <RichText text={item.description} /> : item.description}</div>}
+      {(hasHp || hasEp) && <div className="character-catalog-resources">
+        {hasHp && <ResourceBar label="HP" current={item.resources.hpCurrent} maximum={item.resources.hpMaximum} kind="hp" />}
+        {hasEp && <ResourceBar label="EP" current={item.resources.epCurrent} maximum={item.resources.epMaximum} kind="ep" />}
+      </div>}
       <div className="character-catalog-primary-stats" aria-label="Primary stats">
         {stats.map(({ key, value }) => <span className="character-catalog-primary-stat" key={key}><StatDie stat={key} size={16} /><strong>d{value}</strong></span>)}
       </div>
       {item.tags.length > 0 && (
         <div className="module-card-tags">
-          {item.tags.slice(0, 4).map((tag) => <span className="character-catalog-list-tag" key={tag}>{tag}</span>)}
+          {item.tags.slice(0, 4).map((tag) => <Tag key={tag} slug={tag.toLocaleLowerCase()} nonInteractive />)}
           {item.tags.length > 4 && <span className="module-card-tags-more">+{item.tags.length - 4}</span>}
         </div>
       )}

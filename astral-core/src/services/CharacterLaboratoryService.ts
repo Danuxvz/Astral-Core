@@ -219,6 +219,14 @@ export async function purchaseCharacterPerk(input: { characterId: string; perkId
       const levelsUsed = calculateCatalogLevelsUsed({ catalogId, characterPerks: ownedPerks, perks, cores, statModifiers: statModifiers as StatModifier[], statTree: catalog?.stat_tree })
       const totalLevels = Math.floor(Number(progress?.cg_invested ?? 0) / 3)
       if (existing) {
+        // An automatic class-unlock perk is a permanent part of that unlock.
+        // Its reward row is recorded with level_cost 0; do not allow the perk
+        // toggle to remove it independently of the Astral Core unlock.
+        const isAutomaticUnlockReward = core.unlock_rewards_config?.unlock_perk_id === perkId
+          && Number(existing.level_cost ?? 0) === 0
+        if (isAutomaticUnlockReward) {
+          throw new Error("This perk is granted by unlocking the Astral Core and cannot be removed separately. The whole class unlock would need to be refunded to remove it.")
+        }
         const levelCost = Math.max(0, Number(existing.level_cost ?? perk.tier) || 0)
         await db.character_perks.delete(existing.id)
         await db.sync_queue.add({ id: crypto.randomUUID(), table: "character_perks", entity_id: existing.id, action: "delete", created_at: new Date().toISOString() })
