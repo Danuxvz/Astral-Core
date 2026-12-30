@@ -1,7 +1,7 @@
 import type { ContentType } from "../core/Content"
 
 /** Character Manager drafts stay separate from Studio skill drafts. */
-export type DraftContentType = ContentType | "character_skill"
+export type DraftContentType = ContentType | "character_skill" | "character" | "npc"
 
 export interface DraftRecord {
   id: string

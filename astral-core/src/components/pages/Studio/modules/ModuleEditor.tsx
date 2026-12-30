@@ -6,6 +6,7 @@ import { useModuleStore } from "../../../../db/store/ModuleStore"
 import { useTagStore } from "../../../../db/store/TagStore"
 import { useAdminModeStore } from "../../../../db/store/AdminModeStore"
 import { getCreatorIdentity } from "../../../../services/CreatorService"
+import { supabase } from "../../../../db/Supabase"
 import { saveModule, deleteModule } from "../../../../services/ModuleService"
 import ModuleVariantEditor from "./ModuleVariantEditor"
 import { resolveDraftUserId, clearDraftForOrigin } from "../../../../services/DraftService"
@@ -60,6 +61,7 @@ export default function ModuleEditor({ initialData, draftPayload, originId, onSa
         moduleType: draftPayload.moduleType, tier: draftPayload.tier,
         rangeType: draftPayload.rangeType, rangeValue: draftPayload.rangeValue,
         rangeDefenseType: draftPayload.rangeDefenseType ?? (draftPayload.moduleType === "range" ? getRangeDefenseTag(draftTags) : ""),
+        invocationNpcId: draftPayload.invocationNpcId ?? null,
         duration: draftPayload.duration, element: draftPayload.element, timing: draftPayload.timing,
         catalogId: draftPayload.catalogId ?? null,
         description: draftPayload.description, tags: stripDerivedTags(draftTags),
@@ -76,6 +78,7 @@ export default function ModuleEditor({ initialData, draftPayload, originId, onSa
         moduleType: initialData.module_type, tier: initialData.tier,
         rangeType: initialData.range_type ?? "", rangeValue: String(initialData.range_value ?? ""),
         rangeDefenseType: initialData.module_type === "range" ? getRangeDefenseTag(existingTags) : "",
+        invocationNpcId: initialData.invocation_npc_id ?? null,
         duration: initialData.duration ?? "", element: initialData.element ?? "", timing: initialData.timing ?? "",
         catalogId: initialData.origin_catalog_id ?? moduleToCatalogs[initialData.id]?.find((catalog) => !catalog.is_central)?.id ?? moduleToCatalogs[initialData.id]?.[0]?.id ?? null,
         description: initialData.description, tags: stripDerivedTags(existingTags),
@@ -88,7 +91,7 @@ export default function ModuleEditor({ initialData, draftPayload, originId, onSa
     return {
       moduleId: newId, name: "", icon: "", iconTint: true,
       moduleType: "effect" as ModuleCategory, tier: 1, rangeType: "", rangeValue: "",
-      rangeDefenseType: "" as RangeDefenseType | "", duration: "instant", element: "", timing: "",
+      rangeDefenseType: "" as RangeDefenseType | "", invocationNpcId: null as string | null, duration: "instant", element: "", timing: "",
       catalogId: null as string | null, description: "", tags: [] as string[], costTagSlug: "ep_cost", costValue: "", isPublished: true,
     }
   }, [initialData, draftPayload, moduleToCatalogs])
@@ -102,6 +105,8 @@ export default function ModuleEditor({ initialData, draftPayload, originId, onSa
   const [rangeType, setRangeType] = useState(seeded.rangeType)
   const [rangeValue, setRangeValue] = useState(seeded.rangeValue)
   const [rangeDefenseType, setRangeDefenseType] = useState<RangeDefenseType | "">(seeded.rangeDefenseType)
+  const [invocationNpcId, setInvocationNpcId] = useState<string | null>(seeded.invocationNpcId)
+  const [invocationNpcs, setInvocationNpcs] = useState<Array<{ id: string; name: string }>>([])
   const [duration, setDuration] = useState(seeded.duration)
   const [element, setElement] = useState(seeded.element)
   const [timing, setTiming] = useState(seeded.timing)
@@ -116,6 +121,18 @@ export default function ModuleEditor({ initialData, draftPayload, originId, onSa
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
+
+  useEffect(() => {
+    let cancelled = false
+    void supabase.from("characters").select("id,name")
+      .eq("character_kind", "npc").eq("status", "active").contains("tags", ["Invocation"])
+      .order("name", { ascending: true })
+      .then(({ data, error }) => {
+        if (error) { console.warn("Could not load Invocation NPCs for range modules", error); return }
+        if (!cancelled) setInvocationNpcs((data ?? []) as Array<{ id: string; name: string }>)
+      })
+    return () => { cancelled = true }
+  }, [])
 
   useEffect(() => {
     if (!catalogLoaded) void loadCatalogs()
@@ -147,16 +164,16 @@ export default function ModuleEditor({ initialData, draftPayload, originId, onSa
   const selectedCatalog: Catalog | undefined = catalogId ? catalogById[catalogId] : undefined
   const previewTintColor = iconTint && selectedCatalog?.color ? selectedCatalog.color : undefined
 
-  const stateSnapshot = useMemo(() => JSON.stringify({ name, icon, iconTint, moduleType, tier, rangeType, rangeValue, rangeDefenseType, duration, element, timing, catalogId, description, tags, costTagSlug, costValue, isPublished }), [name, icon, iconTint, moduleType, tier, rangeType, rangeValue, rangeDefenseType, duration, element, timing, catalogId, description, tags, costTagSlug, costValue, isPublished])
+  const stateSnapshot = useMemo(() => JSON.stringify({ name, icon, iconTint, moduleType, tier, rangeType, rangeValue, rangeDefenseType, invocationNpcId, duration, element, timing, catalogId, description, tags, costTagSlug, costValue, isPublished }), [name, icon, iconTint, moduleType, tier, rangeType, rangeValue, rangeDefenseType, invocationNpcId, duration, element, timing, catalogId, description, tags, costTagSlug, costValue, isPublished])
   const lastPersistedRef = useRef(stateSnapshot)
-  const latestStateRef = useRef<ModuleDraftPayload>({ moduleId, name, icon, iconTint, moduleType, tier, rangeType, rangeValue, rangeDefenseType, duration, element, timing, catalogId, description, tags, costTagSlug, costValue, isPublished })
+  const latestStateRef = useRef<ModuleDraftPayload>({ moduleId, name, icon, iconTint, moduleType, tier, rangeType, rangeValue, rangeDefenseType, invocationNpcId, duration, element, timing, catalogId, description, tags, costTagSlug, costValue, isPublished })
   useEffect(() => {
-    latestStateRef.current = { moduleId, name, icon, iconTint, moduleType, tier, rangeType, rangeValue, rangeDefenseType, duration, element, timing, catalogId, description, tags, costTagSlug, costValue, isPublished }
-  }, [moduleId, name, icon, iconTint, moduleType, tier, rangeType, rangeValue, rangeDefenseType, duration, element, timing, catalogId, description, tags, costTagSlug, costValue, isPublished])
+    latestStateRef.current = { moduleId, name, icon, iconTint, moduleType, tier, rangeType, rangeValue, rangeDefenseType, invocationNpcId, duration, element, timing, catalogId, description, tags, costTagSlug, costValue, isPublished }
+  }, [moduleId, name, icon, iconTint, moduleType, tier, rangeType, rangeValue, rangeDefenseType, invocationNpcId, duration, element, timing, catalogId, description, tags, costTagSlug, costValue, isPublished])
 
   useEffect(() => () => {
     const payload = latestStateRef.current
-    const changed = JSON.stringify({ name: payload.name, icon: payload.icon, iconTint: payload.iconTint, moduleType: payload.moduleType, tier: payload.tier, rangeType: payload.rangeType, rangeValue: payload.rangeValue, rangeDefenseType: payload.rangeDefenseType, duration: payload.duration, element: payload.element, timing: payload.timing, catalogId: payload.catalogId, description: payload.description, tags: payload.tags, costTagSlug: payload.costTagSlug, costValue: payload.costValue, isPublished: payload.isPublished }) !== lastPersistedRef.current
+    const changed = JSON.stringify({ name: payload.name, icon: payload.icon, iconTint: payload.iconTint, moduleType: payload.moduleType, tier: payload.tier, rangeType: payload.rangeType, rangeValue: payload.rangeValue, rangeDefenseType: payload.rangeDefenseType, invocationNpcId: payload.invocationNpcId, duration: payload.duration, element: payload.element, timing: payload.timing, catalogId: payload.catalogId, description: payload.description, tags: payload.tags, costTagSlug: payload.costTagSlug, costValue: payload.costValue, isPublished: payload.isPublished }) !== lastPersistedRef.current
     if (!changed) return
     if (payload.name.trim() || payload.icon || payload.description.trim()) onDraftSave(payload, originId)
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -186,6 +203,7 @@ export default function ModuleEditor({ initialData, draftPayload, originId, onSa
         cost_value: costValue.trim() || null,
         tier, module_type: moduleType, icon, icon_tint: iconTint,
         range_type: moduleType === "range" ? rangeType || null : null,
+        invocation_npc_id: moduleType === "range" && rangeType === "invocation" ? invocationNpcId : null,
         range_value: moduleType === "range" ? rangeValue || null : null,
         duration: moduleType === "effect" ? duration || null : null,
         element: moduleType === "effect" ? element || null : null,
@@ -237,6 +255,7 @@ export default function ModuleEditor({ initialData, draftPayload, originId, onSa
         <label className="module-editor-field"><span>Distancia</span><input type="text" value={rangeValue} onChange={(event) => setRangeValue(event.target.value)} placeholder="10, todo, …" /></label>
       </div>}
       {moduleType === "special" && <div className="module-editor-fields"><label className="module-editor-field"><span>Timing</span><select value={timing} onChange={(event) => setTiming(event.target.value)}><option value="">—</option>{timingOptions.map((entry) => <option key={entry} value={entry}>{tagLabel(entry)}</option>)}</select></label></div>}
+      {moduleType === "range" && rangeType === "invocation" && <div className="module-editor-fields"><label className="module-editor-field"><span>Linked Invocation NPC</span><select value={invocationNpcId ?? ""} onChange={(event) => setInvocationNpcId(event.target.value || null)}><option value="">No NPC linked</option>{invocationNpcs.map((npc) => <option key={npc.id} value={npc.id}>{npc.name}</option>)}</select><small>Only published NPCs tagged “Invocation” appear here.</small></label></div>}
 
       <div className="module-editor-fields">
         <div className="module-editor-tags"><span className="module-editor-label">Etiquetas</span><div className="module-editor-tag-list">

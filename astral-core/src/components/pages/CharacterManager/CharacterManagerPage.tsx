@@ -17,6 +17,7 @@ import "../../styles/CharacterManagerSidebarActions.scss"
 import "../../styles/CharacterManagerSidebarTop.scss"
 // Keep compact styles last so they override the base Character Manager sheet styles.
 import "../../styles/CharacterManagerCompactOverrides.scss"
+import "../../styles/CharacterOverviewMobile.scss"
 
 export default function CharacterManagerPage() {
   const { session, loading: sessionLoading } = useSession()

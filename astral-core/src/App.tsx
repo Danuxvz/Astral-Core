@@ -27,6 +27,8 @@ const PerkStudioPage = lazy(() => import("./components/pages/Studio/perks/PerkSt
 const ItemStudioPage = lazy(() => import("./components/pages/Studio/items/ItemStudioPage"))
 const AstralCoreStudioPage = lazy(() => import("./components/pages/Studio/astral-cores/AstralCoreStudioPage"))
 const StatTreeStudioPage = lazy(() => import("./components/pages/Studio/stat-trees/StatTreeStudioPage"))
+const NpcStudioPage = lazy(() => import("./components/pages/Studio/characters/NpcStudioPage"))
+const CharacterCatalogPage = lazy(() => import("./components/pages/Catalog/characters/CharacterCatalogPage"))
 const ComingSoon = lazy(() => import("./components/pages/ComingSoon"))
 const CharacterManagerPage = lazy(() => import("./components/pages/CharacterManager/CharacterManagerPage"))
 const TagTest = lazy(() => import("./components/dev/TagTest"))
@@ -51,6 +53,7 @@ function Shell() {
           <Route path="/catalogs/jobs" element={<JobsCatalog />} />
           <Route path="/catalogs/skills" element={<SkillListPage />} />
           <Route path="/catalogs/items" element={<ItemListPage />} />
+          <Route path="/catalogs/characters" element={<CharacterCatalogPage />} />
           <Route path="/catalogs/:category" element={<CatalogPlaceholder />} />
           <Route path="/characters" element={<CharacterManagerPage />} />
           <Route path="/studio" element={<CreatorHub />} />
@@ -62,6 +65,7 @@ function Shell() {
           <Route path="/studio/item" element={<ItemStudioPage />} />
           <Route path="/studio/astral-core" element={<AstralCoreStudioPage />} />
           <Route path="/studio/stat-tree" element={<StatTreeStudioPage />} />
+          <Route path="/studio/npc" element={<NpcStudioPage />} />
           <Route path="/studio/:type/new" element={<ComingSoon title="Content Creator" />} />
           <Route path="/rules" element={<ComingSoon title="Rules" />} />
           <Route path="/wiki/:slug" element={<ComingSoon title="Wiki" />} />

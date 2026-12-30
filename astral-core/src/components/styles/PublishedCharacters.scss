@@ -1,0 +1,388 @@
+/* Character/NPC catalog details reuse the standard CatalogBrowser and DetailPanel shell. */
+.published-character-toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  padding: 0 0.75rem;
+}
+
+.published-character-tabs {
+  display: flex;
+  gap: 0.3rem;
+}
+
+.published-character-tabs button {
+  min-height: 32px;
+  padding: 0.35rem 0.75rem;
+  border: 1px solid #2b4f8a;
+  border-radius: 6px;
+  background: #0b1a2f;
+  color: #9ab4e6;
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.published-character-tabs button:hover {
+  border-color: #7aa2f7;
+  color: #e0e8ff;
+}
+
+.published-character-tabs button.is-active {
+  border-color: #7aa2f7;
+  background: #2b4f8a;
+  color: #fff;
+}
+
+.published-character-error {
+  margin: 0;
+  color: #fca5a5;
+  font-size: 0.72rem;
+}
+
+.character-catalog-item-top { min-height: 34px; }
+.character-catalog-item-image {
+  display: block;
+  flex: 0 0 32px;
+  width: 32px;
+  height: 32px;
+  object-fit: cover;
+  border: 1px solid #2b4f8a;
+  border-radius: 4px;
+  background: #0b1a2f;
+}
+.character-catalog-item-image.is-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #9ab4e6;
+  font-size: 0.9rem;
+  font-weight: 800;
+}
+.character-catalog-list-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.08rem 0.3rem;
+  border: 1px solid rgba(86, 121, 174, 0.55);
+  border-radius: 4px;
+  color: #b7cbea;
+  font-size: 0.62rem;
+  line-height: 1.3;
+}
+
+.published-character-detail { gap: 0.9rem; }
+.published-character-detail-header { align-items: flex-start; }
+.published-character-detail-portrait {
+  display: block;
+  flex: 0 0 104px;
+  width: 104px;
+  height: 104px;
+  object-fit: cover;
+  border: 1px solid #2b4f8a;
+  border-radius: 6px;
+  background: #0b1a2f;
+}
+.published-character-detail-portrait.is-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #9ab4e6;
+  font-size: 2rem;
+  font-weight: 800;
+}
+.published-character-detail-heading { display: flex; flex: 1 1 auto; flex-direction: column; gap: 0.25rem; min-width: 0; }
+.published-character-detail-kind {
+  color: #9ab4e6;
+  font-size: 0.64rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.published-character-detail-heading .module-detail-name { white-space: normal; overflow-wrap: anywhere; }
+.published-character-detail-description { margin: 0; color: #c3d3e8; font-size: 0.78rem; line-height: 1.45; }
+.published-character-detail-tags { padding-top: 0.25rem; }
+.published-character-detail-tag {
+  display: inline-flex;
+  padding: 0.14rem 0.38rem;
+  border: 1px solid #365982;
+  border-radius: 4px;
+  background: rgba(43, 79, 138, 0.18);
+  color: #bcd2f3;
+  font-size: 0.65rem;
+}
+.published-character-detail-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid #1f3a5f;
+}
+.published-character-detail-section .skill-detail-section-title { margin: 0; }
+.published-character-detail-primary {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.45rem;
+}
+.published-character-detail-primary-box {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  min-width: 0;
+  padding: 0.45rem 0.25rem;
+  border: 1px solid #2b4f8a;
+  border-radius: 6px;
+  background: rgba(31, 58, 95, 0.48);
+  color: #e0e8ff;
+}
+.published-character-detail-primary-box strong { font-size: 0.8rem; font-variant-numeric: tabular-nums; }
+.published-character-detail-primary-box > span { color: #9ab4e6; font-size: 0.62rem; font-weight: 700; }
+.published-character-detail-secondary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(68px, 1fr));
+  gap: 0.4rem;
+}
+.published-character-detail-secondary-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.08rem;
+  min-width: 0;
+  min-height: 48px;
+  padding: 0.35rem;
+  border: 1px solid #2b4f8a;
+  border-radius: 6px;
+  background: rgba(31, 58, 95, 0.35);
+}
+.published-character-detail-secondary-box strong { color: #e0e8ff; font-size: 0.92rem; font-variant-numeric: tabular-nums; }
+.published-character-detail-secondary-box span { color: #9ab4e6; font-size: 0.62rem; font-weight: 700; }
+.published-character-detail-list { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.published-character-detail-list-item {
+  padding: 0.3rem 0.48rem;
+  border: 1px solid #2b4f8a;
+  border-radius: 5px;
+  background: rgba(31, 58, 95, 0.32);
+  color: #dce8ff;
+  font-size: 0.72rem;
+}
+.published-character-detail-notes p { margin: 0; color: #c3d3e8; font-size: 0.76rem; line-height: 1.5; white-space: pre-wrap; }
+.published-character-detail-actions { display: flex; justify-content: flex-end; padding-top: 0.45rem; border-top: 1px solid #1f3a5f; }
+.published-character-import-button {
+  min-height: 34px;
+  padding: 0.38rem 0.82rem;
+  border: 1px solid #456b9d;
+  border-radius: 6px;
+  background: #315984;
+  color: #fff;
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+.published-character-import-button:hover:not(:disabled) { background: #406fa6; }
+.published-character-import-button:disabled { cursor: not-allowed; opacity: 0.5; }
+
+/* NPC Maker uses the same CatalogBrowser, ItemList, and ItemEditor surfaces as every other Studio. */
+.npc-studio-page .catalog-browser-layout { min-height: 0; }
+.npc-studio-page .catalog-browser-left { min-height: 360px; }
+.npc-studio-page .catalog-browser-right { overflow-y: auto; }
+.npc-studio-page .item-editor { min-height: 100%; }
+.npc-studio-page .item-editor-header { grid-template-columns: 76px minmax(0, 1fr); }
+.npc-studio-page .item-editor-description-section textarea,
+.npc-studio-page .npc-editor-field input,
+.npc-studio-page .npc-editor-field textarea,
+.npc-studio-page .npc-picker-row select,
+.npc-secondary-edit-row input {
+  width: 100%;
+  min-width: 0;
+  padding: 0.42rem 0.55rem;
+  border: 1px solid #2b4f8a;
+  border-radius: 6px;
+  outline: none;
+  background: #0b1a2f;
+  color: #e0e8ff;
+  font: inherit;
+  font-size: 0.78rem;
+}
+.npc-studio-page .item-editor-description-section textarea,
+.npc-studio-page .npc-editor-field textarea { resize: vertical; }
+.npc-studio-page .item-editor-description-section textarea:focus,
+.npc-studio-page .npc-editor-field input:focus,
+.npc-studio-page .npc-editor-field textarea:focus,
+.npc-studio-page .npc-picker-row select:focus,
+.npc-secondary-edit-row input:focus { border-color: #7aa2f7; }
+.npc-editor-field { display: flex; flex-direction: column; gap: 0.3rem; min-width: 0; }
+.npc-primary-stat-inputs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.4rem; }
+.npc-primary-stat-inputs label {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+  min-width: 0;
+  padding: 0.4rem 0.2rem;
+  border: 1px solid #2b4f8a;
+  border-radius: 6px;
+  background: rgba(31, 58, 95, 0.28);
+  color: #9ab4e6;
+  font-size: 0.66rem;
+  font-weight: 800;
+}
+.npc-primary-stat-inputs label > div { display: flex; align-items: center; justify-content: center; gap: 0.12rem; }
+.npc-primary-stat-inputs b { color: #dce8ff; font-size: 0.8rem; }
+.npc-primary-stat-inputs input { width: 46px; min-width: 0; padding: 0.25rem 0.2rem; text-align: center; }
+.npc-primary-stat-inputs .stat-die { flex: 0 0 auto; }
+.npc-secondary-edit-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 0.4rem; }
+.npc-secondary-edit-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 76px 28px;
+  align-items: center;
+  gap: 0.35rem;
+  min-width: 0;
+  padding: 0.4rem;
+  border: 1px solid #2b4f8a;
+  border-radius: 6px;
+  background: rgba(31, 58, 95, 0.28);
+}
+.npc-secondary-edit-row > button {
+  width: 28px;
+  height: 28px;
+  border: 1px solid rgba(185, 89, 101, 0.48);
+  border-radius: 5px;
+  background: rgba(127, 29, 29, 0.2);
+  color: #fca5a5;
+  font: inherit;
+  font-size: 1rem;
+  cursor: pointer;
+}
+.npc-picker-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.4rem; }
+.npc-selected-pills { display: flex; flex-wrap: wrap; gap: 0.3rem; }
+.npc-selected-pills > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.22rem 0.38rem;
+  border: 1px solid #365982;
+  border-radius: 5px;
+  background: rgba(31, 58, 95, 0.36);
+  color: #dce8ff;
+  font-size: 0.68rem;
+}
+.npc-selected-pills button { padding: 0; border: 0; background: transparent; color: #b8cce8; font: inherit; font-size: 0.9rem; cursor: pointer; }
+
+/* Invocation previews retain the same blue/navy vocabulary as module and skill detail panels. */
+.invocation-npc-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  margin-top: 0.65rem;
+  padding: 0.65rem;
+  border: 1px solid #365982;
+  border-radius: 6px;
+  background: rgba(31, 58, 95, 0.28);
+  color: #e0e8ff;
+}
+.invocation-npc-summary.is-loading,
+.invocation-npc-summary.is-unavailable { color: #9ab4e6; font-size: 0.72rem; }
+.invocation-npc-summary-header { display: flex; align-items: center; gap: 0.55rem; }
+.invocation-npc-summary-header img { flex: 0 0 46px; width: 46px; height: 46px; object-fit: cover; border: 1px solid #456b9d; border-radius: 4px; }
+.invocation-npc-summary-header span { color: #9ab4e6; font-size: 0.58rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; }
+.invocation-npc-summary-header h3 { margin: 0.08rem 0; color: #e0e8ff; font-size: 0.86rem; }
+.invocation-npc-summary-header p { margin: 0; color: #b6c9e2; font-size: 0.68rem; }
+.invocation-npc-summary-stats { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.25rem; padding: 0.4rem 0; border-top: 1px solid rgba(86, 121, 174, 0.45); border-bottom: 1px solid rgba(86, 121, 174, 0.45); }
+.invocation-npc-summary-stats > div { display: flex; flex-direction: column; align-items: center; gap: 0.05rem; }
+.invocation-npc-summary-stats strong { color: #e0e8ff; font-size: 0.8rem; }
+.invocation-npc-summary-stats span { color: #9ab4e6; font-size: 0.58rem; }
+.invocation-inherited-value { grid-column: 1 / -1; flex-direction: row !important; justify-content: space-between; }
+.invocation-inherited-value span { text-align: right; }
+.invocation-npc-secondary { display: flex; flex-wrap: wrap; gap: 0.25rem 0.65rem; color: #c3d3e8; font-size: 0.64rem; }
+.invocation-npc-detail-row { display: grid; grid-template-columns: 58px minmax(0, 1fr); gap: 0.35rem; font-size: 0.66rem; line-height: 1.4; }
+.invocation-npc-detail-row strong { color: #9ab4e6; }
+.invocation-npc-detail-row span { color: #e0e8ff; overflow-wrap: anywhere; }
+.invocation-npc-summary details { color: #b6c9e2; font-size: 0.67rem; }
+.invocation-npc-summary summary { color: #9ab4e6; cursor: pointer; }
+.invocation-npc-summary details p { white-space: pre-wrap; }
+.skill-editor-invocation-options { display: flex; flex-wrap: wrap; gap: 0.45rem 0.8rem; padding: 0.45rem 0.6rem; border: 1px solid #365982; border-radius: 6px; background: rgba(31, 58, 95, 0.24); }
+.skill-editor-invocation-options > span { flex-basis: 100%; }
+.skill-editor-invocation-options label { display: inline-flex; align-items: center; gap: 0.35rem; color: #bcd2f3; font-size: 0.7rem; }
+
+@media (max-width: 900px) {
+  .npc-studio-page .catalog-browser-layout { grid-template-columns: 1fr; height: auto; }
+  .npc-studio-page .catalog-browser-left,
+  .npc-studio-page .catalog-browser-right { max-height: none; min-height: 280px; }
+}
+
+@media (max-width: 520px) {
+  .published-character-detail-header { align-items: flex-start; }
+  .published-character-detail-portrait { flex-basis: 76px; width: 76px; height: 76px; }
+  .published-character-detail-primary { gap: 0.2rem; }
+  .published-character-detail-primary-box { flex-wrap: wrap; gap: 0.1rem; padding: 0.3rem 0.1rem; }
+  .published-character-detail-primary-box strong { font-size: 0.72rem; }
+  .published-character-detail-primary-box > span { font-size: 0.54rem; }
+  .npc-primary-stat-inputs { gap: 0.18rem; }
+  .npc-primary-stat-inputs input { width: 38px; }
+  .npc-secondary-edit-row { grid-template-columns: minmax(0, 1fr) 68px 28px; }
+}
+
+/* Character catalog cards: resource meters and primary stats follow the Manager summary. */
+.character-catalog-item {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.38rem;
+  padding-bottom: 1.25rem;
+  text-align: left;
+}
+.character-catalog-resources,
+.published-character-detail-resources {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.45rem;
+  min-width: 0;
+}
+.character-catalog-resource { display: flex; min-width: 0; flex-direction: column; gap: 0.18rem; }
+.character-catalog-resource-heading { display: flex; align-items: center; justify-content: space-between; gap: 0.25rem; color: #b9cbe0; font-size: 0.62rem; line-height: 1.2; }
+.character-catalog-resource-heading strong { color: #e4edf9; font-size: 0.63rem; font-weight: 800; }
+.character-catalog-resource-heading span { color: #a9bdd5; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.character-catalog-resource-track { height: 7px; overflow: hidden; border: 1px solid rgba(111, 137, 167, 0.42); background: rgba(5, 15, 28, 0.88); }
+.character-catalog-resource-track > span { display: block; height: 100%; transition: width 180ms ease; }
+.character-catalog-resource--hp .character-catalog-resource-track > span { background: #d65365; }
+.character-catalog-resource--ep .character-catalog-resource-track > span { background: #4a9ad8; }
+.character-catalog-primary-stats { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.2rem; }
+.character-catalog-primary-stat { display: flex; align-items: center; justify-content: center; gap: 0.12rem; min-width: 0; color: #e0e8ff; }
+.character-catalog-primary-stat strong { font-size: 0.62rem; font-variant-numeric: tabular-nums; }
+.character-catalog-item > .creator-badge--card { bottom: 0.18rem; right: 0.35rem; }
+.published-character-detail-skills { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 0.55rem; min-width: 0; }
+.published-character-detail-skills .skill-card { width: 100%; min-width: 0; }
+.published-character-detail-description { color: #c3d3e8; font-size: 0.78rem; line-height: 1.5; }
+.published-character-detail-description p:first-child { margin-top: 0; }
+.published-character-detail-description p:last-child { margin-bottom: 0; }
+
+/* NPC editor uses the fixed secondary-stat set and standard tag-editor controls. */
+.npc-secondary-edit-list { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.npc-secondary-edit-row { grid-template-columns: minmax(0, 1fr) 64px; }
+.npc-secondary-edit-row > strong { color: #a9c0df; font-size: 0.68rem; letter-spacing: 0.02em; }
+.npc-secondary-edit-row input { text-align: center; font-variant-numeric: tabular-nums; }
+.npc-secondary-edit-row:focus-within { border-color: #7aa2f7; }
+.npc-content-section .item-editor-section-header { align-items: center; }
+.npc-selected-content-list { display: flex; flex-direction: column; gap: 0.28rem; }
+.npc-selected-content-entry { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; min-width: 0; padding: 0.35rem 0.5rem; border: 1px solid #2b4f8a; border-radius: 5px; background: rgba(31, 58, 95, 0.28); color: #dce8ff; font-size: 0.74rem; }
+.npc-selected-content-entry > span { min-width: 0; overflow-wrap: anywhere; }
+.npc-selected-content-entry > button { display: grid; flex: 0 0 24px; width: 24px; height: 24px; place-items: center; border: 1px solid rgba(185, 89, 101, 0.48); border-radius: 4px; background: rgba(127, 29, 29, 0.2); color: #fca5a5; font: inherit; font-size: 1rem; cursor: pointer; }
+.npc-content-empty { margin: 0; color: #8198b4; font-size: 0.7rem; }
+.npc-editor-tag-list { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; }
+.npc-editor-description-bottom textarea { min-height: 110px; }
+.npc-content-picker .character-skill-template-list-item { display: flex; flex-direction: column; gap: 0.2rem; }
+.npc-content-picker .character-skill-template-list-item > .module-card { width: 100%; }
+.npc-content-picker-list-action { display: flex; align-items: center; justify-content: space-between; gap: 0.4rem; padding: 0 0.2rem 0.25rem; color: #9fb2ca; font-size: 0.65rem; }
+.npc-content-picker-list-action button { min-height: 25px; padding: 0.2rem 0.55rem; border: 1px solid #526986; border-radius: 4px; background: #233b57; color: #edf2f8; font: inherit; font-weight: 700; cursor: pointer; }
+.npc-content-picker-list-action button:hover { background: #385b80; }
+.npc-content-picker-count { margin-right: auto; color: #aebed2; font-size: 0.72rem; }
+
+@media (max-width: 760px) {
+  .npc-secondary-edit-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .published-character-detail-skills { grid-template-columns: 1fr; }
+}
+.npc-studio-item-card { position: relative; padding-bottom: 1.1rem; }

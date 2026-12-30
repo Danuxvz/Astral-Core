@@ -1,42 +1,93 @@
-/*
- * Character portrait placement.
- * The roster toggle is fixed in the upper-right corner, so on mobile the
- * portrait is aligned to the right but starts below the toggle's hit area.
- */
-
-/* Character portraits are changed by clicking the image; no separate
-   remove control is shown for this uploader. */
+/* The portrait itself is the image control. Keep its separate clear button hidden. */
 .character-portrait-upload .icon-uploader-clear {
   display: none !important;
 }
 
+/* Mobile only: name sits below the menu on the left; portrait sits on the right.
+   On desktop the original portrait-above-name arrangement is left untouched. */
 @media (max-width: 640px) {
-  .character-overview-identity {
+  .character-overview {
     display: flex;
-    justify-content: flex-end;
-    min-width: 0;
-    padding: 4.15rem 0.35rem 0;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.45rem;
+    min-height: 0;
+    padding: 0.65rem 0.7rem 0.55rem;
   }
 
-  .character-overview-portrait-column {
-    display: flex;
-    flex: 0 1 260px;
-    flex-direction: column;
-    align-items: flex-end;
+  .character-overview-identity {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) 84px;
+    grid-template-rows: 92px;
+    align-items: start;
+    gap: 0 0.65rem;
+    width: 100%;
     min-width: 0;
-    margin-left: auto;
+    padding: 0;
+  }
+
+  /* Let the portrait and name participate in the identity grid independently. */
+  .character-overview-portrait-column {
+    display: contents !important;
   }
 
   .character-portrait-upload {
+    grid-column: 2;
+    grid-row: 1;
     display: flex;
     justify-content: flex-end;
-    width: 100%;
+    width: 84px;
+    height: 84px;
+    margin: 0;
   }
 
-  .character-overview-name-input {
+  .character-portrait-upload .icon-uploader,
+  .character-portrait-upload .icon-uploader-box,
+  .character-portrait-upload .icon-uploader-preview,
+  .character-portrait-upload .icon-uploader-preview img {
+    width: 84px !important;
+    height: 84px !important;
+  }
+
+  .character-overview-name-input.form-control-input {
+    grid-column: 1;
+    grid-row: 1;
+    align-self: start;
     width: 100%;
-    max-width: 100%;
-    margin-top: 0.45rem;
-    text-align: right;
+    min-width: 0;
+    margin: 2.7rem 0 0;
+    padding: 0.28rem 0.1rem 0.3rem;
+    font-size: 0.86rem;
+    text-align: left;
+  }
+
+  .character-overview-stats {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .character-secondary-stats {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 0.08rem;
+  }
+
+  .character-secondary-stat {
+    min-width: 0;
+    padding: 0.05rem 0.01rem;
+  }
+
+  .character-secondary-stat strong {
+    font-size: clamp(0.58rem, 2.5vw, 0.72rem);
+    line-height: 1.05;
+  }
+
+  .character-secondary-stat span {
+    font-size: clamp(0.38rem, 1.75vw, 0.48rem);
+    letter-spacing: 0;
+    white-space: nowrap;
+  }
+
+  .character-secondary-stat .character-stat-modifier {
+    font-size: 0.36rem;
   }
 }

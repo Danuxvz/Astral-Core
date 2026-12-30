@@ -13,6 +13,8 @@ export interface Skill extends BaseContent {
   source: "core" | "item"
   stat_a: StatKey
   stat_b: StatKey
+  invocation_inherit_stats?: boolean
+  invocation_inherit_skills?: boolean
 }
 
 export interface SkillModule {

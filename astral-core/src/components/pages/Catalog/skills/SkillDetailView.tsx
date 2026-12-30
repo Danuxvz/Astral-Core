@@ -6,6 +6,7 @@ import RichText from "../../../ui/RichText"
 import BatteryIcon from "../../../ui/BatteryIcon"
 import StatDie from "../../../ui/StatDie"
 import SkillTypeIcon from "../../../ui/SkillTypeIcon"
+import InvocationNpcSummary from "../../../ui/InvocationNpcSummary"
 import SkillModuleTagDisplay from "../../../ui/SkillModuleTagDisplay"
 import { getSkillStatRequirements } from "../../../../services/skillModuleRules"
 import { useSkillRestrictionStore } from "../../../../db/store/SkillRestrictionStore"
@@ -40,6 +41,8 @@ export default function SkillDetailView({ item, showTags = true, showSpCost = tr
   const statB = statRequirements[1] ?? item.stat_b
   // epCost is already the full saved cost, so module EP must not be added twice.
   const totalEP = Math.round(Number(item.epCost ?? 0) * 100) / 100
+  const invocationNpcs = [...new Set(modules.map((module) => module?.invocation_npc_id).filter((id): id is string => Boolean(id)))]
+  const skillModuleNames = modules.filter((module) => Boolean(module?.name)).map((module) => module!.name)
 
   return (
     <article className={`module-detail skill-detail${compact ? " skill-detail-compact" : ""}`}>
@@ -92,6 +95,7 @@ export default function SkillDetailView({ item, showTags = true, showSpCost = tr
       )}
       {item.description && <section className="skill-detail-description"><h3 className="skill-detail-section-title">Description</h3><span className="skill-detail-section-text"><RichText text={item.description} /></span></section>}
       {showTags && <SkillModuleTagDisplay modules={modules} />}
+      {invocationNpcs.map((npcId) => <InvocationNpcSummary key={npcId} npcId={npcId} inheritStats={Boolean(item.invocation_inherit_stats)} inheritSkills={Boolean(item.invocation_inherit_skills)} skillStats={[String(statA).toUpperCase(), String(statB).toUpperCase()]} skillModules={skillModuleNames} />)}
     </article>
   )
 }

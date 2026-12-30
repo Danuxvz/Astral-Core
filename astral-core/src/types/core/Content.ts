@@ -7,6 +7,7 @@ export type ContentType =
   | "tag"
   | "catalog"
   | "astral_core"
+  | "character"
 
 export type ContentStatus =
   | "active"

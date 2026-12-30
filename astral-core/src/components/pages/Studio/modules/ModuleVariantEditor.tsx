@@ -5,10 +5,11 @@ import { useModuleStore } from "../../../../db/store/ModuleStore"
 import { useTagStore } from "../../../../db/store/TagStore"
 import { deleteModuleVariant, saveModuleVariant } from "../../../../services/ModuleService"
 import { buildModuleVariantDiff, getModuleVariant, resolveModuleVariant } from "../../../../services/moduleVariants"
+import TierSelector from "../../../ui/TierSelector"
 import "../../../styles/CatalogVariantControls.scss"
 
 interface Props { module: Module }
-type Editable = Omit<Pick<Module, "name" | "description" | "tier" | "icon" | "tags" | "module_type" | "cost_tag" | "cost_value" | "range_type" | "range_value" | "duration" | "element" | "timing">, "tags"> & { tags: string[] }
+type Editable = Omit<Pick<Module, "name" | "description" | "tier" | "tags" | "module_type" | "cost_tag" | "cost_value" | "range_type" | "range_value" | "duration" | "element" | "timing">, "tags"> & { tags: string[] }
 
 export default function ModuleVariantEditor({ module }: Props) {
 	const catalogs = useCatalogStore((state) => state.catalogs)
@@ -21,7 +22,7 @@ export default function ModuleVariantEditor({ module }: Props) {
 	const [catalogId, setCatalogId] = useState("")
 	const [variantModule, setVariantModule] = useState(module)
 	const [form, setForm] = useState<Editable>(() => ({
-		name: module.name, description: module.description, tier: module.tier, icon: module.icon,
+		name: module.name, description: module.description, tier: module.tier,
 		tags: module.tags ?? [], module_type: module.module_type,
 		cost_tag: module.cost_tag ?? null, cost_value: module.cost_value ?? null,
 		range_type: module.range_type ?? "", range_value: module.range_value ?? "",
@@ -46,7 +47,7 @@ export default function ModuleVariantEditor({ module }: Props) {
 		if (!catalogId) return
 		const effective = resolveModuleVariant(variantModule, catalogId)
 		setForm({
-			name: effective.name, description: effective.description, tier: effective.tier, icon: effective.icon,
+			name: effective.name, description: effective.description, tier: effective.tier,
 			tags: effective.tags ?? [], module_type: effective.module_type,
 			cost_tag: effective.cost_tag ?? null, cost_value: effective.cost_value ?? null,
 			range_type: effective.range_type ?? "", range_value: effective.range_value ?? "",
@@ -112,9 +113,8 @@ export default function ModuleVariantEditor({ module }: Props) {
 		{catalogId && chosenCatalog && <>
 			<div className="module-variant-editor-fields">
 				<label><span>Name override</span><input value={form.name} onChange={(event) => set("name",event.target.value)} /></label>
-				<label><span>Tier override</span><input type="number" min={1} max={5} value={form.tier} onChange={(event) => set("tier",Math.max(1,Number(event.target.value)||1))} /></label>
+				<div className="module-variant-editor-tier"><span>Tier override</span><TierSelector value={form.tier} onChange={(tier) => set("tier", tier)} /></div>
 				<label className="module-variant-editor-wide"><span>Description override</span><textarea rows={3} value={form.description} onChange={(event) => set("description",event.target.value)} /></label>
-				<label><span>Icon URL / asset</span><input value={form.icon} onChange={(event) => set("icon",event.target.value)} /></label>
 				<label><span>Module type</span><select value={form.module_type} onChange={(event) => set("module_type",event.target.value as Module["module_type"])}><option value="effect">Effect</option><option value="range">Range</option><option value="special">Special</option></select></label>
 				<label><span>Cost tag</span><input value={form.cost_tag ?? ""} onChange={(event) => set("cost_tag",event.target.value || null)} /></label>
 				<label><span>Cost / requirement value</span><input value={form.cost_value ?? ""} onChange={(event) => set("cost_value",event.target.value || null)} /></label>

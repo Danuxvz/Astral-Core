@@ -30,6 +30,8 @@ export interface CharacterSkillSavePayload {
   spCost: number
   epCost: number
   publish: boolean
+  invocationInheritStats: boolean
+  invocationInheritSkills: boolean
 }
 
 interface CharacterSkillEditorModalProps {
@@ -92,6 +94,8 @@ export default function CharacterSkillEditorModal({
   const [moduleCatalogIds, setModuleCatalogIds] = useState<(string | null)[]>(seededModuleCatalogIds)
   const [restrictionIds, setRestrictionIds] = useState<string[]>(draftPayload?.restrictionIds ?? initialData?.restriction_ids ?? [])
   const [publish, setPublish] = useState(draftPayload?.publish ?? Boolean(isEditing && initialData?.created_by === ownerId && initialData?.status === "active"))
+  const [invocationInheritStats, setInvocationInheritStats] = useState(draftPayload?.invocationInheritStats ?? Boolean(initialData?.invocation_inherit_stats))
+  const [invocationInheritSkills, setInvocationInheritSkills] = useState(draftPayload?.invocationInheritSkills ?? Boolean(initialData?.invocation_inherit_skills))
   const [pickerIndex, setPickerIndex] = useState<number | null>(null)
   const [detailed, setDetailed] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -171,11 +175,13 @@ export default function CharacterSkillEditorModal({
     spCost: totalSP,
     epCost: totalEP,
     publish,
+    invocationInheritStats,
+    invocationInheritSkills,
   })
 
   const snapshot = useMemo(() => JSON.stringify({
-    name, description, statA, statB, moduleIds, moduleCatalogIds, restrictionIds, publish,
-  }), [name, description, statA, statB, moduleIds, moduleCatalogIds, restrictionIds, publish])
+    name, description, statA, statB, moduleIds, moduleCatalogIds, restrictionIds, publish, invocationInheritStats, invocationInheritSkills,
+  }), [name, description, statA, statB, moduleIds, moduleCatalogIds, restrictionIds, publish, invocationInheritStats, invocationInheritSkills])
   const lastPersistedRef = useRef(snapshot)
   const latestSnapshotRef = useRef(snapshot)
   const latestPayloadRef = useRef(makePayload())
@@ -303,6 +309,14 @@ export default function CharacterSkillEditorModal({
                 {canAddRestriction && <select className="skill-editor-stat-select skill-editor-restriction-add" value="" onChange={(event) => addRestriction(event.target.value)}><option value="">+ Restriction</option>{availableRestrictions.map((restriction) => <option key={restriction.id} value={restriction.id}>{restriction.name}</option>)}</select>}
               </div>
             </div>
+
+            {modules.some((module) => module?.module_type === "range" && module.range_type === "invocation" && module.invocation_npc_id) && (
+              <section className="skill-editor-invocation-options" aria-label="Invocation inheritance">
+                <span className="skill-editor-row-label">Invocation inheritance</span>
+                <label><input type="checkbox" checked={invocationInheritStats} onChange={(event) => setInvocationInheritStats(event.target.checked)} /><span>Inherit stats from this skill</span></label>
+                <label><input type="checkbox" checked={invocationInheritSkills} onChange={(event) => setInvocationInheritSkills(event.target.checked)} /><span>Inherit skills from this skill</span></label>
+              </section>
+            )}
 
             <section className="skill-editor-slots-section">
               <div className="skill-editor-slots-header"><span className="skill-editor-row-label">Modules</span><button type="button" className="skill-editor-view-toggle" onClick={() => setDetailed((value) => !value)}>{detailed ? "Compact view" : "Detailed view"}</button></div>

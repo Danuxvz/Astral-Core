@@ -4,6 +4,7 @@ import RichText from "./RichText"
 import TierDots from "./TierDots"
 import HoverPopup from "./HoverPopup"
 import ModuleTagList from "./ModuleTagList"
+import InvocationNpcSummary from "./InvocationNpcSummary"
 import "../styles/SlotCell.scss"
 
 export interface SlotCellProps {
@@ -33,6 +34,7 @@ function ModulePreview({ module, colorlessIcon }: { module: Module; colorlessIco
         </div>
       )}
       <ModuleTagList module={module} className="slot-module-preview-tags" />
+      {module.invocation_npc_id && <InvocationNpcSummary npcId={module.invocation_npc_id} />}
     </div>
   )
 }

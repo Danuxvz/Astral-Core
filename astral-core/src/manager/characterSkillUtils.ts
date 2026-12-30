@@ -93,7 +93,12 @@ export function buildCharacterSkillView(input: { characterSkillId: string; defin
   const { characterSkillId, definition, data, modulesById } = input
   const links = data.skillModules.filter((link) => link.character_skill_id === characterSkillId).sort((a,b) => a.position-b.position)
   const restrictionIds = data.skillRestrictions.filter((link) => link.character_skill_id === characterSkillId).map((link) => link.restriction_id)
-  if (!links.length) return { ...definition, spCost: Number(data.skills.find((skill) => skill.id === characterSkillId)?.sp_cost ?? definition.spCost), restriction_ids: restrictionIds.length ? restrictionIds : definition.restriction_ids }
+  const characterSkill = data.skills.find((skill) => skill.id === characterSkillId)
+  const invocationOptions = {
+    invocation_inherit_stats: Boolean(characterSkill?.invocation_inherit_stats),
+    invocation_inherit_skills: Boolean(characterSkill?.invocation_inherit_skills),
+  }
+  if (!links.length) return { ...definition, ...invocationOptions, spCost: Number(characterSkill?.sp_cost ?? definition.spCost), restriction_ids: restrictionIds.length ? restrictionIds : definition.restriction_ids }
   const slotCount = Math.max(definition.slots, links.reduce((max,link) => Math.max(max,link.position+1),0))
   const modules = Array.from({ length: slotCount }, (_, position) => {
     const link = links.find((entry) => entry.position === position)
@@ -102,5 +107,5 @@ export function buildCharacterSkillView(input: { characterSkillId: string; defin
     const module = resolveModuleVariant(base, link.catalog_id ?? null)
     return { id: link.id, skill_id: definition.id, module_id: link.module_id, position, sp_cost: link.sp_cost, module_restriction_id: link.module_restriction_id, catalog_id: link.catalog_id ?? null, module }
   })
-  return { ...definition, spCost: Number(data.skills.find((skill) => skill.id === characterSkillId)?.sp_cost ?? definition.spCost), slots: slotCount, modules: modules as SkillWithModules["modules"], restriction_ids: restrictionIds }
+  return { ...definition, ...invocationOptions, spCost: Number(characterSkill?.sp_cost ?? definition.spCost), slots: slotCount, modules: modules as SkillWithModules["modules"], restriction_ids: restrictionIds }
 }

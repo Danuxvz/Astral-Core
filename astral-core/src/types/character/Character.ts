@@ -4,6 +4,9 @@ import type { Element } from "../core/Module"
 
 export interface Character extends Omit<BaseContent, "contentType">, Alignable {
   contentType: "character"
+  character_kind?: "character" | "npc"
+  npc_inherit_stats?: boolean
+  npc_inherit_skills?: boolean
   user_id: string | null
   image_url?: string
   characterNotes?: string
@@ -19,6 +22,7 @@ export interface CharacterGroup { id: string; user_id: string; name: string; sor
 export interface CharacterSkill {
   id: string; character_id: string; base_skill_id: string; name_override?: string; notes?: string
   sort_order?: number; sp_cost?: number; created_at: string
+  invocation_inherit_stats?: boolean; invocation_inherit_skills?: boolean
 }
 export interface CharacterSkillModule {
   id: string; character_skill_id: string; module_id: string; position: number; sp_cost: number

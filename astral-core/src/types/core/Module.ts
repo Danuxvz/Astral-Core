@@ -66,6 +66,8 @@ export interface Module extends BaseContent {
   variants?: ModuleVariant[]
   /** Runtime-only source selection for a module chosen from a constellation. */
   source_catalog_id?: string | null
+  /** Published NPC linked to a range module whose range_type is invocation. */
+  invocation_npc_id?: string | null
 }
 
 export interface ModuleRestriction {

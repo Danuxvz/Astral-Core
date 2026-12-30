@@ -620,11 +620,11 @@ export default function CharacterSkills() {
     let characterSkillId: string
     if (existingCharacterSkill) {
       characterSkillId = existingCharacterSkill.id
-      await updateSkill(existingCharacterSkill.id, { base_skill_id: payload.skillId, sp_cost: payload.spCost })
+      await updateSkill(existingCharacterSkill.id, { base_skill_id: payload.skillId, sp_cost: payload.spCost, invocation_inherit_stats: payload.invocationInheritStats, invocation_inherit_skills: payload.invocationInheritSkills })
     } else {
       const newSkillDraft = characterSkillDrafts.find((record) => record.published_id === getCharacterSkillDraftOrigin(characterId, null))
       const nextOrder = newSkillDraft?.sort_order ?? Math.max(-1, ...skillListEntries.map((entry) => entry.sortOrder)) + 1
-      characterSkillId = await addSkill({ character_id: characterId, base_skill_id: payload.skillId, sort_order: nextOrder, sp_cost: payload.spCost })
+      characterSkillId = await addSkill({ character_id: characterId, base_skill_id: payload.skillId, sort_order: nextOrder, sp_cost: payload.spCost, invocation_inherit_stats: payload.invocationInheritStats, invocation_inherit_skills: payload.invocationInheritSkills })
     }
 
     const oldModules = data.skillModules.filter((row) => row.character_skill_id === characterSkillId)

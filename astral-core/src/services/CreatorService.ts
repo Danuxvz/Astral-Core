@@ -15,6 +15,8 @@ const TABLES: Record<DraftContentType, string | null> = {
   tag: "tags",
   astral_core: "astral_cores",
   character_skill: null,
+  character: "characters",
+  npc: "characters",
 }
 
 export function isAdminSession(session: Session | null): boolean {
@@ -50,10 +52,10 @@ export async function fetchContentCounts(
       async ([type, table]) => {
         if (!table) return [type, 0] as const
 
-        const { count, error } = await supabase
-          .from(table)
-          .select("*", { count: "exact", head: true })
-          .eq("created_by", identity)
+        let query = supabase.from(table).select("*", { count: "exact", head: true }).eq("created_by", identity)
+        if (type === "character") query = query.eq("character_kind", "character") as typeof query
+        if (type === "npc") query = query.eq("character_kind", "npc") as typeof query
+        const { count, error } = await query
 
         if (error) {
           console.warn(`Failed to count ${table}:`, error)

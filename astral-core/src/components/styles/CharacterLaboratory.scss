@@ -555,3 +555,82 @@
   .character-laboratory > .laboratory-header .laboratory-class-progress-list { width: 100%; flex: initial; }
   .character-laboratory > .laboratory-header .laboratory-header-status { width: 100%; align-items: flex-end; }
 }
+
+
+/* Mobile laboratory header: keep the compact 2x2 level bars to the left of CG/SP. */
+@media (max-width: 640px) {
+  .character-laboratory > .laboratory-header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.3rem 0.45rem;
+    flex-direction: initial;
+  }
+  .character-laboratory > .laboratory-header .laboratory-class-progress-list {
+    grid-column: 1;
+    grid-row: 1;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: center;
+    gap: 0.2rem 0.38rem;
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+    flex: initial;
+    overflow: hidden;
+    padding: 0;
+  }
+  .character-laboratory > .laboratory-header .laboratory-class-progress {
+    display: flex;
+    width: 100%;
+    min-width: 0;
+    gap: 0.08rem;
+  }
+  .character-laboratory > .laboratory-header .laboratory-class-progress-heading {
+    gap: 0.15rem;
+    font-size: 0.46rem;
+    line-height: 1.1;
+  }
+  .character-laboratory > .laboratory-header .laboratory-class-progress-heading span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .character-laboratory > .laboratory-header .laboratory-class-progress-heading strong {
+    flex: 0 0 auto;
+    font-size: 0.48rem;
+  }
+  .character-laboratory > .laboratory-header .laboratory-class-progress-segments {
+    height: 3px;
+    gap: 0.08rem;
+  }
+  .character-laboratory > .laboratory-header .laboratory-header-status {
+    grid-column: 2;
+    grid-row: 1;
+    width: auto;
+    min-width: max-content;
+    align-items: flex-end;
+    justify-content: center;
+    margin: 0;
+  }
+  .character-laboratory > .laboratory-header .laboratory-currencies {
+    gap: 0.22rem;
+    font-size: 0.58rem;
+  }
+  .character-laboratory > .laboratory-header .laboratory-currencies strong { font-size: 0.68rem; }
+}
+
+/* Keep the class progress meters compact beside CG/SP on narrow screens. */
+@media (max-width: 620px) {
+  .character-laboratory > .laboratory-header { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0.35rem 0.45rem; }
+  .character-laboratory > .laboratory-header > h2,
+  .character-laboratory > .laboratory-header > div:first-child { min-width: 0; }
+  .character-laboratory > .laboratory-header .laboratory-class-progress-list { display: grid; grid-column: 1; grid-row: 1; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; gap: 0.28rem 0.38rem; width: 100%; min-width: 0; padding: 0; overflow: visible; }
+  .character-laboratory > .laboratory-header .laboratory-class-progress { width: 100%; min-width: 0; flex: initial; gap: 0.12rem; }
+  .character-laboratory > .laboratory-header .laboratory-class-progress-heading { font-size: 0.54rem; line-height: 1.05; gap: 0.12rem; }
+  .character-laboratory > .laboratory-header .laboratory-class-progress-heading strong { font-size: 0.56rem; }
+  .character-laboratory > .laboratory-header .laboratory-class-progress-segments { height: 3px; gap: 0.1rem; }
+  .character-laboratory > .laboratory-header .laboratory-header-status { grid-column: 2; grid-row: 1; align-self: center; justify-self: end; width: auto; max-width: 104px; margin: 0; gap: 0.25rem; }
+  .character-laboratory > .laboratory-header .laboratory-currencies { display: flex; flex-direction: column; align-items: stretch; gap: 0.18rem; }
+  .character-laboratory > .laboratory-header .laboratory-currencies > span { justify-content: center; padding: 0.2rem 0.32rem; font-size: 0.63rem; line-height: 1.1; }
+}

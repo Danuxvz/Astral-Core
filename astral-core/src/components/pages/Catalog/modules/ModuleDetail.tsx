@@ -3,6 +3,7 @@ import type { Catalog, Module, Tag as TagModel } from "../../../../types/Types"
 import CatalogModuleIcon from "../../../ui/CatalogModuleIcon"
 import Tag from "../../../ui/Tag"
 import ModuleTagList from "../../../ui/ModuleTagList"
+import InvocationNpcSummary from "../../../ui/InvocationNpcSummary"
 import RichText from "../../../ui/RichText"
 import TierDots from "../../../ui/TierDots"
 import { useCatalogStore } from "../../../../db/store/CatalogStore"
@@ -87,6 +88,7 @@ export default function ModuleDetail({ item, catalogContext, fixedCatalogId, fix
       {subheaderTags.length > 0 && <div className="module-detail-subheader-tags">{subheaderTags.map((tag, index) => <Tag key={`${tag.slug}-${index}`} slug={tag.slug} value={tag.value} category={tag.category} />)}</div>}
       <div className="module-detail-description"><RichText text={activeModule.description} /></div>
       <ModuleTagList module={activeModule} className="module-detail-tag-list" excludeSlugs={subheaderTags.map((tag) => tag.slug)} />
+      {activeModule.invocation_npc_id && <InvocationNpcSummary npcId={activeModule.invocation_npc_id} />}
     </article>
   )
 }

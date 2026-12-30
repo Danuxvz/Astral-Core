@@ -133,6 +133,7 @@ export interface SaveModulePayload {
   status?: "active" | "hidden"
   /** Origin membership; it adds a catalog link but never changes/removes other links. */
   catalog_id?: string | null
+  invocation_npc_id?: string | null
 }
 
 export async function saveModule(payload: SaveModulePayload): Promise<void> {
@@ -157,6 +158,7 @@ export async function saveModule(payload: SaveModulePayload): Promise<void> {
     timing: payload.timing ?? null,
     status: payload.status ?? "active",
     origin_catalog_id: payload.catalog_id ?? null,
+    invocation_npc_id: payload.invocation_npc_id ?? null,
     updated_at: new Date().toISOString(),
   })
   if (error) throw error

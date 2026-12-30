@@ -23,7 +23,7 @@ export const useCharacterManagerStore = create<CharacterManagerState>((set, get)
         db.characters.where({ user_id: userId }).toArray(),
         db.character_groups.where({ user_id: userId }).toArray(),
       ])
-      const sortedCharacters = sortCharacters(characters)
+      const sortedCharacters = sortCharacters(characters.filter((character) => character.character_kind !== "npc"))
       const sortedGroups = groups.sort((a, b) => a.sort_order - b.sort_order || a.name.localeCompare(b.name))
       const currentId = get().selectedCharacterId
       const selectedCharacterId = sortedCharacters.some((character) => character.id === currentId)

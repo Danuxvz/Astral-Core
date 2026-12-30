@@ -10,6 +10,7 @@ import CatalogModuleIcon from "./CatalogModuleIcon"
 import HoverPopup from "./HoverPopup"
 import RichText from "./RichText"
 import ModuleTagList from "./ModuleTagList"
+import InvocationNpcSummary from "./InvocationNpcSummary"
 import TierDots from "./TierDots"
 import { modulesConfig } from "../pages/Catalog/modules/modulesConfig"
 import { resolveModuleVariant } from "../../services/moduleVariants"
@@ -48,6 +49,7 @@ function ModulePreview({ module, catalog, baseOnly = false }: { module: Module; 
     <div className="module-picker-preview-header"><CatalogModuleIcon module={module} alt="" size={22} catalogContext={catalog} colorless={baseOnly} /><span className="module-picker-preview-name">{effective.name}</span><TierDots tier={effective.tier} size={7} /></div>
     {effective.description && <div className="module-picker-preview-desc"><RichText text={effective.description} /></div>}
     <ModuleTagList module={effective} className="module-picker-preview-tags" />
+    {module.invocation_npc_id && <InvocationNpcSummary npcId={module.invocation_npc_id} />}
   </div>
 }
 

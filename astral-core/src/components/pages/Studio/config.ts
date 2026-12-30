@@ -1,5 +1,6 @@
 import type { CreatorNavItem } from "../../../types/Types"
 
+/** Keep the same three-card first row and four-card second row as the other Studio sections. */
 export const CREATOR_NAV: CreatorNavItem[] = [
   {
     type: "module",
@@ -42,5 +43,12 @@ export const CREATOR_NAV: CreatorNavItem[] = [
     description: "",
     color: "#d4a017",
     href: "/studio/tag",
+  },
+  {
+    type: "npc",
+    title: "NPC Maker",
+    description: "",
+    color: "#9364b8",
+    href: "/studio/npc",
   },
 ]

@@ -10,6 +10,7 @@ export interface ModuleDraftPayload {
   rangeType: string
   rangeValue: string
   rangeDefenseType?: RangeDefenseType | ""
+  invocationNpcId?: string | null
   duration: string
   element: string
   timing: string
