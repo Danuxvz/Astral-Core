@@ -80,3 +80,55 @@
     background: #2bc084b5;
   }
 }
+
+
+.catalog-admin-view-toggle,
+.catalog-system-only-filter {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: fit-content;
+  cursor: pointer;
+  font-size: 0.85rem;
+}
+
+.catalog-admin-view-toggle {
+  margin-top: 0.75rem;
+}
+
+.catalog-system-only-filter {
+  margin: 0.75rem 0;
+}
+
+.catalog-admin-view-toggle input,
+.catalog-system-only-filter input {
+  accent-color: var(--accent-color, currentColor);
+}
+
+.catalog-admin-adoption {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+
+.catalog-admin-adopt-button {
+  width: fit-content;
+  padding: 0.55rem 0.85rem;
+  border: 1px solid var(--border-color, rgba(255, 255, 255, 0.2));
+  border-radius: 0.45rem;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.catalog-admin-adopt-button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.catalog-admin-adoption-error {
+  margin: 0;
+  color: var(--danger-color, #d66);
+  font-size: 0.85rem;
+}

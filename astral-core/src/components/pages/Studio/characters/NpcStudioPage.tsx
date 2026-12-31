@@ -232,14 +232,13 @@ export default function NpcStudioPage() {
         skillIds,
         itemIds,
       }
-      const userMetadata = session?.user.user_metadata ?? {}
-      const appMetadata = session?.user.app_metadata ?? {}
-      const creatorUsername = [userMetadata.username, userMetadata.user_name, userMetadata.preferred_username, userMetadata.handle, userMetadata.nickname, appMetadata.username, appMetadata.user_name, appMetadata.preferred_username]
-        .find((value) => typeof value === "string" && value.trim())
-      const creatorTag = typeof creatorUsername === "string" ? creatorUsername.trim() : creatorIdentity.creator_tag
-      const existingNpc = editingId ? npcRows.find((npc) => npc.id === editingId) : undefined
-      const savedId = await saveNpcRecord(userId, creatorTag, payload)
+      const creatorTag = creatorIdentity.creator_tag
+      const existingNpc = editingId
+        ? npcRows.find((npc) => npc.id === editingId)
+        : undefined
 
+      const savedId = await saveNpcRecord(userId, creatorTag, payload)
+        
       // Match the other Studio editors: newly created content uses the shared
       // creator identity, which is "system" for admins with Admin Mode enabled.
       // Keep the original creator on edits, even when an admin edits an NPC.
