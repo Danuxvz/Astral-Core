@@ -35,7 +35,7 @@ const STUDIO_SEGMENT_LABELS: Record<string, string> = {
   tag: 'Tags',
   astral_core: 'Astral Cores',
   character: 'Characters',
-  npc: 'NPC Maker',
+  npc: 'NPC Studio',
   'astral-core': 'Astral Core Studio',
 }
 

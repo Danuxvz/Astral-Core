@@ -29,7 +29,7 @@ export default function CharacterStudioPage() {
     <main className="catalog-page published-character-page">
       <header className="catalog-header published-character-page-header">
         <div><span className="published-character-eyebrow">Creator Studio</span><h1 className="catalog-title">Characters</h1><p className="catalog-subtitle">Your published characters and NPC tools.</p></div>
-        <Link className="published-character-primary-action" to="/studio/npc">NPC Maker <span aria-hidden="true">＋</span></Link>
+        <Link className="published-character-primary-action" to="/studio/npc">NPC Studio <span aria-hidden="true">＋</span></Link>
       </header>
       {!sessionLoading && !session && <p className="published-character-message">Sign in to manage your published characters and NPCs.</p>}
       {loading && <p className="published-character-message">Loading published characters…</p>}

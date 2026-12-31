@@ -46,7 +46,7 @@ export const CREATOR_NAV: CreatorNavItem[] = [
   },
   {
     type: "npc",
-    title: "NPC Maker",
+    title: "NPC Studio",
     description: "",
     color: "#9364b8",
     href: "/studio/npc",

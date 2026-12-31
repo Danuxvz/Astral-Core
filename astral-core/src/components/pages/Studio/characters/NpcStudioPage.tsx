@@ -123,8 +123,8 @@ export default function NpcStudioPage() {
       setEquipment(itemGroups.equipment)
       setConsumables(itemGroups.consumables)
     }).catch((reason) => {
-      console.error("Could not load NPC maker data", reason)
-      if (!cancelled) setListError("NPC maker data could not be loaded. Check the character studio migration and permissions.")
+      console.error("Could not load NPC data", reason)
+      if (!cancelled) setListError("NPC data could not be loaded. Check the character studio migration and permissions.")
     }).finally(() => { if (!cancelled) setLoading(false) })
     return () => { cancelled = true }
   }, [sessionLoading, userId, reloadNpcs])
@@ -238,7 +238,7 @@ export default function NpcStudioPage() {
         : undefined
 
       const savedId = await saveNpcRecord(userId, creatorTag, payload)
-        
+
       // Match the other Studio editors: newly created content uses the shared
       // creator identity, which is "system" for admins with Admin Mode enabled.
       // Keep the original creator on edits, even when an admin edits an NPC.
@@ -264,7 +264,7 @@ export default function NpcStudioPage() {
   }
 
   if (sessionLoading || loading) {
-    return <main className="catalog-browser"><div className="item-list-state">Loading NPC Maker…</div></main>
+    return <main className="catalog-browser"><div className="item-list-state">Loading…</div></main>
   }
   if (!session) {
     return <main className="catalog-browser"><div className="item-list-state">Sign in to create and manage NPCs.</div></main>
@@ -272,7 +272,7 @@ export default function NpcStudioPage() {
 
   return (
     <main className="catalog-browser npc-studio-page">
-      <header className="catalog-browser-header"><h1>NPC Maker</h1></header>
+      <header className="catalog-browser-header"><h1>NPC Studio</h1></header>
       <div className="catalog-browser-layout">
         <section className="catalog-browser-left">
           <SearchBar value={search} onChange={setSearch} placeholder="Search NPCs…" />

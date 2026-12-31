@@ -181,7 +181,6 @@
 .published-character-import-button:hover:not(:disabled) { background: #406fa6; }
 .published-character-import-button:disabled { cursor: not-allowed; opacity: 0.5; }
 
-/* NPC Maker uses the same CatalogBrowser, ItemList, and ItemEditor surfaces as every other Studio. */
 .npc-studio-page .catalog-browser-layout { min-height: 0; }
 .npc-studio-page .catalog-browser-left { min-height: 360px; }
 .npc-studio-page .catalog-browser-right { overflow-y: auto; }
