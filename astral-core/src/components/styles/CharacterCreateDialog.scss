@@ -139,14 +139,17 @@
   gap: 0.35rem;
   margin-top: 0.6rem;
 }
+
 .initial-core-reward-subsection > strong {
   color: #dce9fa;
   font-size: 0.72rem;
   letter-spacing: 0.035em;
 }
+
 .initial-core-reward-perk {
   padding: 0.25rem 0;
 }
+
 .initial-core-reward-perk small {
   margin-left: auto;
   color: #a9ddb6;
@@ -158,6 +161,7 @@
   grid-template-columns: 1fr 1fr;
   gap: 0.3rem;
 }
+
 .character-choice-tabs button {
   display: flex;
   align-items: center;
@@ -173,6 +177,74 @@
   font-weight: 750;
   cursor: pointer;
 }
+
 .character-choice-tabs button.is-active { border-color: #8bb8ff; background: #263f5d; color: #fff; }
 .character-choice-tabs button span { color: #91a7c2; font-size: 0.61rem; font-weight: 600; }
 .character-choice-tabs button[aria-selected="true"] span { color: #c5d8f0; }
+
+/* Starting reward modules: horizontal, wrapping, and interactive. */
+.character-create-dialog--core .initial-core-reward-list {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0.45rem;
+}
+
+.character-create-dialog--core .initial-core-reward-module {
+  display: inline-flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  min-width: 68px;
+  max-width: 100px;
+  min-height: 68px;
+  padding: 0.45rem 0.5rem;
+  border: 1px solid #405873;
+  border-radius: 7px;
+  background: #0f1b2b;
+  color: #c7d8ec;
+  font: inherit;
+  cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    background 0.15s ease,
+    transform 0.15s ease;
+}
+
+.character-create-dialog--core .initial-core-reward-module:hover {
+  border-color: #86b7f3;
+  background: #1d3049;
+  transform: translateY(-1px);
+}
+
+.character-create-dialog--core .initial-core-reward-module:focus-visible {
+  outline: 2px solid #8bb8ff;
+  outline-offset: 2px;
+}
+
+.character-create-dialog--core .initial-core-reward-module-name {
+  max-width: 88px;
+  overflow: hidden;
+  color: #c7d8ec;
+  font-size: 0.65rem;
+  font-weight: 650;
+  line-height: 1.2;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 520px) {
+  .character-create-dialog--core .initial-core-reward-list {
+    gap: 0.35rem;
+  }
+
+  .character-create-dialog--core .initial-core-reward-module {
+    min-width: 62px;
+    min-height: 64px;
+    padding: 0.4rem;
+  }
+}
