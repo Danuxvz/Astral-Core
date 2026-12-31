@@ -1,4 +1,4 @@
-import { useState, type ComponentType, type ReactNode } from "react"
+import { useEffect, useState, type ComponentType, type ReactNode } from "react"
 import CreatorBadge from "./CreatorBadge"
 import "../styles/DetailPanel.scss"
 
@@ -25,6 +25,12 @@ export default function DetailPanel<T>({
 }: DetailPanelProps<T>) {
   const [adoptionError, setAdoptionError] = useState<string | null>(null)
 
+  const itemId = item ? (item as any).id : null
+
+  useEffect(() => {
+    setAdoptionError(null)
+  }, [itemId])
+
   if (!item) {
     return (
       <div className={`detail-panel is-empty ${className}`.trim()}>
@@ -39,10 +45,17 @@ export default function DetailPanel<T>({
   const isSystemContent = createdBy === "system"
 
   const handleAdopt = async () => {
-    if (!onAdoptIntoSystem || adopting || isSystemContent) return
+    if (
+      !adminViewMode ||
+      !onAdoptIntoSystem ||
+      adopting ||
+      isSystemContent
+    ) {
+      return
+    }
 
     const confirmed = window.confirm(
-      "Adopt this content into the system? Its creator identity will be changed to Sistema."
+      "Adopt this content into the system?"
     )
 
     if (!confirmed) return
@@ -52,7 +65,11 @@ export default function DetailPanel<T>({
     try {
       await onAdoptIntoSystem()
     } catch (error) {
-      console.error("Could not adopt catalog content into the system", error)
+      console.error(
+        "Could not adopt catalog content into the system",
+        error
+      )
+
       setAdoptionError(
         error instanceof Error
           ? error.message
@@ -73,23 +90,22 @@ export default function DetailPanel<T>({
         />
       )}
 
-      {adminViewMode && onAdoptIntoSystem && (
-        <div className="catalog-admin-adoption">
+      {adminViewMode && onAdoptIntoSystem && !isSystemContent && (
+        <div>
           <button
             type="button"
-            className="catalog-admin-adopt-button"
+            className="skill-detail-view-toggle"
             onClick={() => void handleAdopt()}
-            disabled={adopting || isSystemContent}
+            disabled={adopting}
           >
-            {adopting
-              ? "Adopting…"
-              : isSystemContent
-                ? "Already system content"
-                : "Adopt into System"}
+            {adopting ? "Adopting…" : "Adopt into System"}
           </button>
 
           {adoptionError && (
-            <p className="catalog-admin-adoption-error" role="alert">
+            <p
+              className="skill-detail-section-text"
+              role="alert"
+            >
               {adoptionError}
             </p>
           )}

@@ -18,6 +18,7 @@ export interface FilterDef<T, C = undefined> {
   key: string
   label: string
   layout?: FilterLayout
+  showSingleOption?: boolean
   options: (items: T[], context: C) => FilterOption[]
   match: (item: T, values: FilterValue[], context: C) => boolean
   renderOption?: ComponentType<FilterOptionRenderProps>

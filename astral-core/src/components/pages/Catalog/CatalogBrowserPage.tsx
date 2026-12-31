@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react"
 import { supabase } from "../../../db/Supabase"
 import { useSession } from "../../../db/useSession"
+import { useAdminModeStore } from "../../../db/store/AdminModeStore"
 import { isAdminSession } from "../../../services/CreatorService"
 import ContentListToolbar from "../../ui/ContentListToolbar"
 import ItemList from "../../ui/ItemList"
 import DetailPanel from "../../ui/DetailPanel"
-import type { CatalogBrowserConfig, FilterValue } from "../../../types/Types"
+import type { CatalogBrowserConfig, FilterDef, FilterValue } from "../../../types/Types"
 import "../../styles/CatalogBrowser.scss"
 
 type ActiveFilters = Record<string, FilterValue[]>
@@ -17,11 +18,14 @@ export interface CatalogBrowserPageProps<T, C = undefined> {
 }
 
 /**
- * Catalog labels are presentation strings, so map them explicitly to their
- * Supabase tables instead of assuming the label is always a table name.
+ * Resolve catalog labels to their actual Supabase tables.
+ * Some catalogs use presentation labels or tab-specific collection names.
  */
 function getContentTable(collection: string): string | null {
   const normalized = collection.trim().toLowerCase()
+
+  if (normalized.startsWith("items-")) return "items"
+  if (normalized === "restrictions") return "perks"
 
   const tables: Record<string, string> = {
     characters: "characters",
@@ -34,10 +38,10 @@ function getContentTable(collection: string): string | null {
     items: "items",
     jobs: "jobs",
     tags: "tags",
-    "astral cores": "astral_cores",
-    "astral cores ": "astral_cores",
     catalogs: "catalogs",
     constellations: "catalogs",
+    "astral cores": "astral_cores",
+    astral_cores: "astral_cores",
   }
 
   return tables[normalized] ?? null
@@ -49,10 +53,13 @@ export default function CatalogBrowserPage<T, C = undefined>({
   toolbar,
 }: CatalogBrowserPageProps<T, C>) {
   const { session } = useSession()
-  const isAdmin = isAdminSession(session)
 
-  const [adminViewMode, setAdminViewMode] = useState(false)
-  const [systemOnly, setSystemOnly] = useState(false)
+  // Use the same global Admin Mode switch as Creator Studio.
+  // The session check prevents a stale localStorage value from granting
+  // admin catalog actions to a non-admin account.
+  const adminMode = useAdminModeStore((state) => state.adminMode)
+  const adminViewEnabled = isAdminSession(session) && adminMode
+
   const [search, setSearch] = useState("")
   const [activeFilters, setActiveFilters] = useState<ActiveFilters>({})
   const [items, setItems] = useState<T[]>([])
@@ -64,15 +71,34 @@ export default function CatalogBrowserPage<T, C = undefined>({
   )
   const [adoptingId, setAdoptingId] = useState<string | null>(null)
 
-  // Never allow a non-admin session to retain or activate admin view mode.
-  useEffect(() => {
-    if (!isAdmin) setAdminViewMode(false)
-  }, [isAdmin])
+  // This is a normal filter definition so it appears inside the existing
+  // Filters panel and uses the same filter-chip styling as every other filter.
+  const filters = useMemo<FilterDef<T, C>[]>(() => {
+    const systemFilter: FilterDef<T, C> = {
+      key: "creator-system",
+      label: "Creator",
+      showSingleOption: true,
+      options: (sourceItems) =>
+        sourceItems.some(
+          (item) => (item as any)?.created_by === "system"
+        )
+          ? [{ value: "system", label: "System only" }]
+          : [],
+      match: (item, values) =>
+        !values.includes("system") ||
+        (item as any)?.created_by === "system",
+    }
+
+    return [...config.filters, systemFilter]
+  }, [config.filters])
 
   const activeSortMode = useMemo(() => {
     if (!config.sortModes?.length) return null
-    return config.sortModes.find((mode) => mode.key === sortModeKey)
-      ?? config.sortModes[0]
+
+    return (
+      config.sortModes.find((mode) => mode.key === sortModeKey) ??
+      config.sortModes[0]
+    )
   }, [config.sortModes, sortModeKey])
 
   const sortFn = activeSortMode?.sort ?? config.sort
@@ -96,6 +122,7 @@ export default function CatalogBrowserPage<T, C = undefined>({
       })
       .catch((err) => {
         if (cancelled) return
+
         console.error(`Failed to load ${config.collection}`, err)
         setError("No se pudo cargar el contenido.")
       })
@@ -108,7 +135,7 @@ export default function CatalogBrowserPage<T, C = undefined>({
     }
   }, [config])
 
-  // Keep catalogs in sync with their Zustand source.
+  // Keep catalog lists synchronized with their Zustand source.
   useEffect(() => {
     if (!config.subscribeItems || !config.getItemsSnapshot) return
 
@@ -123,28 +150,22 @@ export default function CatalogBrowserPage<T, C = undefined>({
     const query = search.trim().toLowerCase()
 
     const filtered = items.filter((item) => {
-      const content = item as any
+      const creatorTag =
+        typeof (item as any)?.creator_tag === "string"
+          ? (item as any).creator_tag.toLowerCase()
+          : ""
 
-      if (systemOnly && content.created_by !== "system") {
+      if (
+        query &&
+        !config.searchMatch(item, query) &&
+        !creatorTag.includes(query)
+      ) {
         return false
       }
 
-      if (query) {
-        const creatorTag =
-          typeof content.creator_tag === "string"
-            ? content.creator_tag.toLowerCase()
-            : ""
-
-        if (
-          !config.searchMatch(item, query) &&
-          !creatorTag.includes(query)
-        ) {
-          return false
-        }
-      }
-
-      for (const filter of config.filters) {
+      for (const filter of filters) {
         const values = activeFilters[filter.key]
+
         if (
           values &&
           values.length > 0 &&
@@ -165,8 +186,8 @@ export default function CatalogBrowserPage<T, C = undefined>({
   }, [
     items,
     search,
-    systemOnly,
     activeFilters,
+    filters,
     config,
     context,
     sortFn,
@@ -204,78 +225,69 @@ export default function CatalogBrowserPage<T, C = undefined>({
 
   const handleClearFilters = useCallback(() => {
     setActiveFilters({})
-    setSystemOnly(false)
   }, [])
 
   const handleSelect = useCallback(
     (item: T) => {
       const id = config.getId(item)
-      setSelectedId((current) => current === id ? null : id)
+      setSelectedId((current) => (current === id ? null : id))
     },
     [config]
   )
 
-  const handleAdoptIntoSystem = useCallback(async (item: T) => {
-    if (!isAdmin || !adminViewMode) {
-      throw new Error("Administrator access is required.")
-    }
+  const handleAdoptIntoSystem = useCallback(
+    async (item: T) => {
+      if (!adminViewEnabled) {
+        throw new Error("Administrator access is required.")
+      }
 
-    const table = getContentTable(config.collection)
-    if (!table) {
-      throw new Error(
-        `No se pudo identificar la tabla de ${config.collection}.`
-      )
-    }
+      const table = getContentTable(config.collection)
 
-    const id = config.getId(item)
-    setAdoptingId(id)
+      if (!table) {
+        throw new Error(
+          `No se pudo identificar la tabla de ${config.collection}.`
+        )
+      }
 
-    try {
-      const { data, error: updateError } = await supabase
-        .from(table)
-        .update({
-          created_by: "system",
-          creator_tag: "Sistema",
-        })
-        .eq("id", id)
-        .select("id, created_by, creator_tag")
-        .single()
+      const id = config.getId(item)
+      setAdoptingId(id)
 
-      if (updateError) throw updateError
-      if (!data) throw new Error("The content could not be updated.")
+      try {
+        // Keep creator_tag as attribution. Changing created_by to "system"
+        // makes the content system-owned without erasing who originally
+        // contributed it.
+        const { data, error: updateError } = await (supabase.from(table) as any)
+          .update({ created_by: "system" })
+          .eq("id", id)
+          .select("id, created_by, creator_tag")
+          .single()
 
-      setItems((current) =>
-        current.map((entry) => {
-          if (config.getId(entry) !== id) return entry
+        if (updateError) throw updateError
+        if (!data) throw new Error("The content could not be updated.")
 
-          return {
-            ...entry,
-            created_by: data.created_by,
-            creator_tag: data.creator_tag,
-          } as T
-        })
-      )
-    } finally {
-      setAdoptingId(null)
-    }
-  }, [adminViewMode, config, isAdmin])
+        setItems((current) =>
+          current.map((entry) => {
+            if (config.getId(entry) !== id) return entry
+
+            return {
+              ...entry,
+              created_by: data.created_by,
+              creator_tag: data.creator_tag,
+            } as T
+          })
+        )
+      } finally {
+        setAdoptingId(null)
+      }
+    },
+    [adminViewEnabled, config]
+  )
 
   return (
     <main className="catalog-browser">
       <header className="catalog-browser-header">
         <h1>{config.title}</h1>
         {config.subtitle && <p>{config.subtitle}</p>}
-
-        {isAdmin && (
-          <label className="catalog-admin-view-toggle">
-            <input
-              type="checkbox"
-              checked={adminViewMode}
-              onChange={(event) => setAdminViewMode(event.target.checked)}
-            />
-            <span>Admin View Mode</span>
-          </label>
-        )}
       </header>
 
       <div className="catalog-browser-layout">
@@ -286,7 +298,7 @@ export default function CatalogBrowserPage<T, C = undefined>({
             search={search}
             onSearchChange={setSearch}
             searchPlaceholder={`Buscar ${config.collection}…`}
-            filters={config.filters}
+            filters={filters}
             items={items}
             activeFilters={activeFilters}
             onToggleFilter={handleToggleFilter}
@@ -296,15 +308,6 @@ export default function CatalogBrowserPage<T, C = undefined>({
             sortModeKey={sortModeKey}
             onSortModeChange={setSortModeKey}
           />
-
-          <label className="catalog-system-only-filter">
-            <input
-              type="checkbox"
-              checked={systemOnly}
-              onChange={(event) => setSystemOnly(event.target.checked)}
-            />
-            <span>System only</span>
-          </label>
 
           <ItemList
             items={visibleItems}
@@ -325,8 +328,12 @@ export default function CatalogBrowserPage<T, C = undefined>({
             item={selected}
             DetailView={config.DetailView}
             empty={config.EmptyDetail}
-            adminViewMode={isAdmin && adminViewMode}
-            adopting={selected ? adoptingId === config.getId(selected) : false}
+            adminViewMode={adminViewEnabled}
+            adopting={
+              selected
+                ? adoptingId === config.getId(selected)
+                : false
+            }
             onAdoptIntoSystem={
               selected
                 ? () => handleAdoptIntoSystem(selected)

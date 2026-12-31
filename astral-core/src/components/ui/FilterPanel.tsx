@@ -9,7 +9,6 @@ export interface FilterPanelProps<T, C = undefined> {
   onToggle: (key: string, value: FilterValue) => void
   onClear: () => void
   context: C
-
 }
 
 export default function FilterPanel<T, C = undefined>({
@@ -25,8 +24,9 @@ export default function FilterPanel<T, C = undefined>({
   const hasActive = Object.values(active).some(
     (arr) => arr && arr.length > 0
   )
+
   const activeCount = Object.values(active).reduce(
-    (n, arr) => n + (arr?.length ?? 0),
+    (count, arr) => count + (arr?.length ?? 0),
     0
   )
 
@@ -35,7 +35,10 @@ export default function FilterPanel<T, C = undefined>({
       filter,
       options: filter.options(items, context),
     }))
-    .filter(({ options }) => options.length > 1)
+    .filter(({ filter, options }) =>
+      options.length > 1 ||
+      (filter.showSingleOption === true && options.length === 1)
+    )
 
   if (rendered.length === 0) return null
 
@@ -44,7 +47,7 @@ export default function FilterPanel<T, C = undefined>({
       <button
         type="button"
         className={`filter-panel-toggle${open ? " is-open" : ""}`}
-        onClick={() => setOpen(() => !open)}
+        onClick={() => setOpen((current) => !current)}
         aria-expanded={open}
       >
         Filtros
@@ -57,38 +60,50 @@ export default function FilterPanel<T, C = undefined>({
         <div className="filter-panel-body">
           {rendered.map(({ filter, options }) => {
             const isTagsLayout = filter.layout === "tags"
+
             const containerClass = isTagsLayout
               ? "filter-panel-tags-scroll"
               : "filter-panel-chips"
-            const hasActiveInGroup = options.some((opt) =>
-              active[filter.key]?.includes(opt.value)
+
+            const hasActiveInGroup = options.some((option) =>
+              active[filter.key]?.includes(option.value)
             )
+
             const OptionRenderer = filter.renderOption
 
             return (
               <div key={filter.key} className="filter-panel-group">
                 <div className="filter-panel-label">{filter.label}</div>
+
                 <div
                   className={`${containerClass}${hasActiveInGroup ? " has-active" : ""}`}
                 >
-                  {options.map((opt) => {
-                    const isActive = !!active[filter.key]?.includes(opt.value)
+                  {options.map((option) => {
+                    const isActive = !!active[filter.key]?.includes(
+                      option.value
+                    )
+
                     const content = OptionRenderer ? (
-                      <OptionRenderer option={opt} isActive={isActive} />
+                      <OptionRenderer
+                        option={option}
+                        isActive={isActive}
+                      />
                     ) : (
-                      opt.label
+                      option.label
                     )
 
                     return (
                       <button
-                        key={String(opt.value)}
+                        key={String(option.value)}
                         type="button"
                         className={
                           "filter-chip" +
                           (isTagsLayout ? " filter-chip--tag" : "") +
                           (isActive ? " is-active" : "")
                         }
-                        onClick={() => onToggle(filter.key, opt.value)}
+                        onClick={() =>
+                          onToggle(filter.key, option.value)
+                        }
                       >
                         {content}
                       </button>
