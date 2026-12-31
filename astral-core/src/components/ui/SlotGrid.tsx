@@ -17,6 +17,8 @@ export interface SlotGridProps {
   colorlessIcons?: boolean
   /** Item-owned module groups have no constellation affiliation. */
   colorlessRangeGroups?: boolean
+  /** Pixel size used for module icons inside each slot. */
+  iconSize?: number
 }
 
 interface SlotNode { index: number; slot: GridSlot; children: SlotNode[] }
@@ -54,6 +56,7 @@ function renderNode(
   mode: "view" | "edit",
   colorlessIcons: boolean,
   colorlessRangeGroups: boolean,
+  iconSize: number,
   onSlotClick?: (index: number) => void,
   onSlotRemove?: (index: number) => void,
   onSlotDrop?: (from: number, to: number) => void,
@@ -68,6 +71,7 @@ function renderNode(
       index={node.index}
       mode={mode}
       colorlessIcon={colorlessIcons}
+      iconSize={iconSize}
       onClick={onSlotClick ? () => onSlotClick(node.index) : undefined}
       onRemove={onSlotRemove ? () => onSlotRemove(node.index) : undefined}
       draggable={isEdit && !!node.slot?.module}
@@ -91,7 +95,7 @@ function renderNode(
   return (
     <div key={`range-${node.index}`} className={`slot-range-group${colorlessRangeGroups ? " is-colorless" : ""}`} style={rangeStyle as React.CSSProperties}>
       {cell}
-      {node.children.map((child) => renderNode(child, depth + 1, mode, colorlessIcons, colorlessRangeGroups, onSlotClick, onSlotRemove, onSlotDrop))}
+      {node.children.map((child) => renderNode(child, depth + 1, mode, colorlessIcons, colorlessRangeGroups, iconSize, onSlotClick, onSlotRemove, onSlotDrop))}
     </div>
   )
 }
@@ -106,6 +110,7 @@ export default function SlotGrid({
   className = "",
   colorlessIcons,
   colorlessRangeGroups = false,
+  iconSize = 24,
 }: SlotGridProps) {
   // Constellation tint is the normal presentation in both view and edit modes.
   // Generic item-owned modules explicitly opt out with colorlessIcons={true}.
@@ -122,6 +127,7 @@ export default function SlotGrid({
             index={index}
             mode={mode}
             colorlessIcon={shouldUseColorlessIcons}
+            iconSize={iconSize}
             onClick={onSlotClick ? () => onSlotClick(index) : undefined}
             onRemove={onSlotRemove ? () => onSlotRemove(index) : undefined}
           />
@@ -132,7 +138,7 @@ export default function SlotGrid({
 
   return (
     <div className={`slot-grid ${className}`.trim()}>
-      {tree.map((node) => renderNode(node, 1, mode, shouldUseColorlessIcons, colorlessRangeGroups, onSlotClick, onSlotRemove, onSlotDrop))}
+      {tree.map((node) => renderNode(node, 1, mode, shouldUseColorlessIcons, colorlessRangeGroups, iconSize, onSlotClick, onSlotRemove, onSlotDrop))}
     </div>
   )
 }

@@ -65,10 +65,14 @@ function linkedModules(item: Searchable): Array<{ module: SearchableModule; cata
   const directModules = Array.isArray(item.modules) ? item.modules : []
   for (const rawModule of directModules) {
     if (!rawModule || typeof rawModule !== "object") continue
-    const module = rawModule as SearchableModule
+    const entry = rawModule as SearchableSkillModule & SearchableModule
+    const nestedModule = entry.module && typeof entry.module === "object"
+      ? entry.module as SearchableModule
+      : null
+    const module = nestedModule ?? entry
     result.push({
       module,
-      catalogId: module.source_catalog_id ?? module.origin_catalog_id ?? null,
+      catalogId: entry.catalog_id ?? module.source_catalog_id ?? module.origin_catalog_id ?? null,
     })
   }
 

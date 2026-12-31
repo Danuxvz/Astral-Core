@@ -66,6 +66,7 @@ interface CharacterStore {
   addSkill: (skill: Omit<CharacterSkill, 'id' | 'created_at'>) => Promise<string>
   removeSkill: (skillId: string) => Promise<void>
   updateSkill: (skillId: string, partial: Partial<CharacterSkill>) => Promise<void>
+  reorderSkillList: (orderedKeys: string[], skillOrders: Array<{ skillId: string; sortOrder: number }>, draftOrders: Array<{ draftId: string; sortOrder: number }>) => Promise<void>
 
   // Actions – skill modules
   addSkillModule: (mod: Omit<CharacterSkillModule, 'id'>) => Promise<string>
@@ -248,6 +249,35 @@ export const useCharacterStore = create<CharacterStore>((set, get) => ({
     const updated = skills.find((s) => s.id === skillId)
     if (updated) await db.character_skills.put(updated)
     set({ data: { ...data, skills } })
+  },
+
+  // Persist the unified skill-card order as one local transaction. Updating the
+  // character and each skill concurrently through separate Zustand actions can
+  // race: every action reads the same old snapshot and the last set() restores
+  // an older skill_order or sort_order. A single transaction + one state update
+  // keeps the order stable while the background sync runs.
+  reorderSkillList: async (orderedKeys, skillOrders, draftOrders) => {
+    const data = get().data
+    if (!data) return
+
+    const updatedCharacter = markDirty({ ...data.character, skill_order: [...orderedKeys] })
+    const sortBySkillId = new Map(skillOrders.map(({ skillId, sortOrder }) => [skillId, sortOrder]))
+    const updatedSkills = data.skills.map((skill) => {
+      const sortOrder = sortBySkillId.get(skill.id)
+      return sortOrder === undefined ? skill : markDirty({ ...skill, sort_order: sortOrder })
+    })
+    const changedSkills = updatedSkills.filter((skill, index) => skill !== data.skills[index])
+    const now = new Date().toISOString()
+
+    await db.transaction("rw", db.characters, db.character_skills, db.drafts, async () => {
+      await db.characters.put(updatedCharacter)
+      if (changedSkills.length) await db.character_skills.bulkPut(changedSkills)
+      for (const draft of draftOrders) {
+        await db.drafts.update(draft.draftId, { sort_order: draft.sortOrder, updated_at: now })
+      }
+    })
+
+    set({ data: { ...data, character: updatedCharacter, skills: updatedSkills } })
   },
 
   /* ----------------- skill modules ----------------- */

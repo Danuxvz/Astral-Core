@@ -49,7 +49,7 @@ export default function SkillCard({ item, selected = false, onClick, compact = f
       </div>
 
       <div className="skill-card-slots">
-        <SlotGrid slots={item.modules} mode="view" flat />
+        <SlotGrid slots={item.modules} mode="view" flat iconSize={compact ? 20 : 24} className={compact ? "slot-grid--compact" : ""} />
       </div>
 
       <div className="skill-card-meta">

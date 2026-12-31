@@ -43,6 +43,7 @@ function PerkEntry({
   purchaseDisabled = false,
   purchaseLabel = "",
   purchaseBusy = false,
+  isUnlockReward = false,
 }: {
   perk: Perk
   onClick: (perk: Perk) => void
@@ -52,6 +53,7 @@ function PerkEntry({
   purchaseDisabled?: boolean
   purchaseLabel?: string
   purchaseBusy?: boolean
+  isUnlockReward?: boolean
 }) {
   const isDisabled = showOwnership && (purchaseDisabled || purchaseBusy || !onPurchase)
 
@@ -69,7 +71,7 @@ function PerkEntry({
 
   return (
     <div
-      className={`acm-perk-item${showOwnership ? (isOwned ? " is-owned" : " is-unowned") : ""}${isDisabled ? " is-disabled" : ""}`}
+      className={`acm-perk-item${showOwnership ? (isOwned ? " is-owned" : " is-unowned") : ""}${showOwnership && isUnlockReward ? " is-unlock-reward" : ""}${isDisabled ? " is-disabled" : ""}`}
       role="button"
       tabIndex={isDisabled ? -1 : 0}
       aria-pressed={showOwnership ? isOwned : undefined}
@@ -97,11 +99,7 @@ function PerkEntry({
       <span className="acm-perk-description">
         <RichText text={perk.description} />
       </span>
-      {showOwnership && (
-        <span className={`acm-perk-status${isOwned ? " is-earned" : ""}`}>
-          {purchaseBusy ? "Saving…" : purchaseLabel}
-        </span>
-      )}
+
     </div>
   )
 }
@@ -193,16 +191,14 @@ export default function AstralCoreMenu({
     const busy = busyPerkId === perk.id
     const canToggle = !isAutomaticUnlockReward && (owned || (canAffordLevels && (!needsClass || isClassUnlocked)))
     const label = isAutomaticUnlockReward
-      ? owned
-        ? "Granted by class unlock · cannot be removed separately"
-        : "Granted when the class is unlocked"
+      ? "Granted by class unlock"
       : owned
-        ? "Earned · click to remove"
+        ? "Owned"
         : needsClass && !isClassUnlocked
           ? "Unlock class first"
           : !canAffordLevels
-            ? `Need ${perk.tier} levels`
-            : `Earn · ${perk.tier} levels`
+            ? "Not enough levels"
+            : "Earn perk"
 
     return (
       <PerkEntry
@@ -215,6 +211,7 @@ export default function AstralCoreMenu({
         purchaseDisabled={!canToggle}
         purchaseLabel={label}
         purchaseBusy={busy}
+        isUnlockReward={isAutomaticUnlockReward}
       />
     )
   }
@@ -247,7 +244,7 @@ export default function AstralCoreMenu({
               <div className="acm-reward-panel">
                 <div className="acm-reward-content">
                   <p className="acm-reward-intro">
-                    Al elegir este Astral Core como inicial durante la creación recibes:
+                    Modulos en creación
                   </p>
                   {hasCreationRewards ? (
                     <div className="acm-reward-group">

@@ -34,21 +34,23 @@ import "../../../styles/RichTextEditor.scss"
 import "../../../styles/PublishedCharacters.scss"
 import "../../../styles/NpcStudioRefinements.scss"
 
-interface SecondaryDraft { id: string; label: string; value: string; position: number }
+interface SecondaryDraft { id: string; label: string; value: string; position: number; inherited: boolean }
 const SECONDARY_DEFINITIONS = [
   ["HP", 24], ["EP", 8], ["DF", 8], ["DM", 8],
   ["IMPR", 1], ["MOV", 8], ["ATK", 0], ["DMG", 0],
 ] as const
 
 function createDefaultSecondary(): SecondaryDraft[] {
-  return SECONDARY_DEFINITIONS.map(([label, value], position) => ({ id: crypto.randomUUID(), label, value: String(value), position }))
+  return SECONDARY_DEFINITIONS.map(([label, value], position) => ({ id: crypto.randomUUID(), label, value: String(value), position, inherited: false }))
 }
 
 function normalizeSecondary(rows: SecondaryDraft[]): SecondaryDraft[] {
   const values = new Map(rows.map((row) => [row.label.trim().toUpperCase(), String(row.value ?? "")]))
   const ids = new Map(rows.map((row) => [row.label.trim().toUpperCase(), row.id]))
+  const inherited = new Map(rows.map((row) => [row.label.trim().toUpperCase(), Boolean(row.inherited)]))
   return SECONDARY_DEFINITIONS.map(([label, fallback], position) => ({
     id: ids.get(label) ?? crypto.randomUUID(), label, value: values.get(label) ?? String(fallback), position,
+    inherited: inherited.get(label) ?? false,
   }))
 }
 
@@ -90,6 +92,7 @@ export default function NpcStudioPage() {
   const [perkIds, setPerkIds] = useState<string[]>([])
   const [skillIds, setSkillIds] = useState<string[]>([])
   const [itemIds, setItemIds] = useState<string[]>([])
+  const isInvocationNpc = tags.some((tag) => tag.trim().toLocaleLowerCase() === "invocation")
 
   useEffect(() => { if (!tagsLoaded) void loadTags() }, [tagsLoaded, loadTags])
 
@@ -160,9 +163,11 @@ export default function NpcStudioPage() {
       setPublished(record.published)
       setPrimary(record.primary)
       const textByLabel = new Map(secondaryTextRows.map((entry) => [entry.label.trim().toUpperCase(), entry.value]))
+      const inheritedByLabel = new Map(secondaryTextRows.map((entry) => [entry.label.trim().toUpperCase(), entry.inherited]))
       setSecondary(normalizeSecondary(record.secondary.map((entry) => ({
         ...entry,
         value: textByLabel.get(entry.label.trim().toUpperCase()) ?? String(entry.value),
+        inherited: inheritedByLabel.get(entry.label.trim().toUpperCase()) ?? Boolean(entry.inherited),
       }))))
       setPerkIds(record.perkIds)
       setSkillIds(record.skillIds)
@@ -189,6 +194,7 @@ export default function NpcStudioPage() {
   }, [npcRows, search])
 
   const updateSecondary = (id: string, value: string) => setSecondary((rows) => rows.map((row) => row.id === id ? { ...row, value } : row))
+  const toggleSecondaryInherited = (id: string, inherited: boolean) => setSecondary((rows) => rows.map((row) => row.id === id ? { ...row, inherited } : row))
   const toggleSelectedId = (setter: Dispatch<SetStateAction<string[]>>, id: string) => {
     setter((current) => current.includes(id) ? current.filter((entry) => entry !== id) : [...current, id])
   }
@@ -220,6 +226,7 @@ export default function NpcStudioPage() {
         secondary: normalizedSecondary.map((entry) => ({
           ...entry,
           value: npcSecondaryNumericValue(entry.value, defaultsByLabel.get(entry.label) ?? 0),
+          inherited: entry.inherited,
         })),
         perkIds,
         skillIds,
@@ -320,29 +327,31 @@ export default function NpcStudioPage() {
 
               <section className="item-editor-section">
                 <div className="item-editor-section-header"><span className="item-editor-label">Secondary stats</span></div>
-                <div className="npc-secondary-edit-list">
+                {isInvocationNpc && <p className="npc-secondary-inheritance-hint">Inherited values add this NPC's modifier to the active character's matching secondary stat.</p>}
+                <div className={`npc-secondary-edit-list${isInvocationNpc ? " is-invocation" : ""}`}>
                   {secondary.map((stat) => (
-                    <label className="npc-secondary-edit-row" key={stat.id}>
+                    <div className={`npc-secondary-edit-row${isInvocationNpc ? " is-invocation" : ""}`} key={stat.id}>
                       <strong>{stat.label}</strong>
-                      <input aria-label={`${stat.label} value`} type="text" inputMode="text" maxLength={32} placeholder="e.g. HR+5" value={stat.value} onChange={(event) => updateSecondary(stat.id, event.target.value)} />
-                    </label>
+                      <input aria-label={`${stat.label} value`} type="text" inputMode="text" maxLength={32} placeholder={stat.inherited ? "Modifier (e.g. +2)" : "e.g. HR+5"} value={stat.value} onChange={(event) => updateSecondary(stat.id, event.target.value)} />
+                      {isInvocationNpc && <label className="npc-secondary-inherit-toggle"><input type="checkbox" checked={stat.inherited} onChange={(event) => toggleSecondaryInherited(stat.id, event.target.checked)} /><span>Inherited</span></label>}
+                    </div>
                   ))}
                 </div>
               </section>
 
               <section className="item-editor-section npc-content-section">
                 <div className="item-editor-section-header"><span className="item-editor-label">Perks</span><button type="button" className="item-editor-add-btn" onClick={() => setPickerKind("perks")}>Choose perks</button></div>
-                <div className="npc-selected-content-list">{selectedPerks.length ? selectedPerks.map((entry) => <div className="npc-selected-content-entry" key={entry.id}><span>{entry.name}</span><button type="button" onClick={() => toggleSelectedId(setPerkIds, entry.id)} aria-label={`Remove ${entry.name}`}>×</button></div>) : <p className="npc-content-empty">No perks selected.</p>}</div>
+                <div className="npc-selected-content-list">{selectedPerks.length ? selectedPerks.map((entry) => <div className="npc-selected-content-entry" key={entry.id}><span>{entry.name}</span><button type="button" onClick={() => toggleSelectedId(setPerkIds, entry.id)} aria-label={`Remove ${entry.name}`}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3 3 13" /></svg></button></div>) : <p className="npc-content-empty">No perks selected.</p>}</div>
               </section>
 
               <section className="item-editor-section npc-content-section">
                 <div className="item-editor-section-header"><span className="item-editor-label">Skills</span><button type="button" className="item-editor-add-btn" onClick={() => setPickerKind("skills")}>Choose skills</button></div>
-                <div className="npc-selected-content-list">{selectedSkills.length ? selectedSkills.map((entry) => <div className="npc-selected-content-entry" key={entry.id}><span>{entry.name}</span><button type="button" onClick={() => toggleSelectedId(setSkillIds, entry.id)} aria-label={`Remove ${entry.name}`}>×</button></div>) : <p className="npc-content-empty">No skills selected.</p>}</div>
+                <div className="npc-selected-content-list">{selectedSkills.length ? selectedSkills.map((entry) => <div className="npc-selected-content-entry" key={entry.id}><span>{entry.name}</span><button type="button" onClick={() => toggleSelectedId(setSkillIds, entry.id)} aria-label={`Remove ${entry.name}`}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3 3 13" /></svg></button></div>) : <p className="npc-content-empty">No skills selected.</p>}</div>
               </section>
 
               <section className="item-editor-section npc-content-section">
                 <div className="item-editor-section-header"><span className="item-editor-label">Items</span><button type="button" className="item-editor-add-btn" onClick={() => setPickerKind("equipment")}>Choose items</button></div>
-                <div className="npc-selected-content-list">{selectedItems.length ? selectedItems.map((entry) => <div className="npc-selected-content-entry" key={entry.id}><span>{entry.name}</span><button type="button" onClick={() => toggleSelectedId(setItemIds, entry.id)} aria-label={`Remove ${entry.name}`}>×</button></div>) : <p className="npc-content-empty">No items selected.</p>}</div>
+                <div className="npc-selected-content-list">{selectedItems.length ? selectedItems.map((entry) => <div className="npc-selected-content-entry" key={entry.id}><span>{entry.name}</span><button type="button" onClick={() => toggleSelectedId(setItemIds, entry.id)} aria-label={`Remove ${entry.name}`}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3 3 13" /></svg></button></div>) : <p className="npc-content-empty">No items selected.</p>}</div>
               </section>
 
               <section className="item-editor-section">

@@ -91,7 +91,7 @@ export default function PerkDetail({ item }: PerkDetailProps) {
     [item, tagsBySlug]
   )
 
-  const astralLabel = item.astral_core_id ? astralCore?.name : "Origen"
+  const astralLabel = item.astral_core_id ? astralCore?.name ?? "Astral Core" : "Sin Astral Core"
 
   // Perk's own icon first, astral core's icon as fallback.
   const icon = item.icon || astralCore?.icon

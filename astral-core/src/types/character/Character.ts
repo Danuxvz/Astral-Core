@@ -47,7 +47,10 @@ export interface CharacterJob {
 export interface CharacterPerk {
   id: string; character_id: string; perk_id: string; catalog_id?: string | null
   astral_core_id?: string | null; level_cost?: number | null; selected_elements?: Element[] | null
+  /** UUID reference to a restriction perk owned by this character. */
   selected_restriction_id?: string | null
+  /** Text key for built-in skill_restriction_defs entries (for example consume_energy_3). */
+  selected_restriction_key?: string | null
 }
 export interface CharacterPerkModule {
   id: string; character_id: string; character_perk_id: string; module_id: string

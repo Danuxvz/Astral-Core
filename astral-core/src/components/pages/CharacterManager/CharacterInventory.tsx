@@ -10,7 +10,13 @@ import { useCharacterManagerSearch, getItemTagSlugs } from "./CharacterManagerSe
 import ModuleIcon from "../../ui/ModuleIcon"
 import RichText from "../../ui/RichText"
 import Tag from "../../ui/Tag"
+import CatalogModuleIcon from "../../ui/CatalogModuleIcon"
+import SlotGrid, { type GridSlot } from "../../ui/SlotGrid"
+import BatteryIcon from "../../ui/BatteryIcon"
+import ContentDetailModal from "../../ui/ContentDetailModal"
+import { useSkillRestrictionStore } from "../../../db/store/SkillRestrictionStore"
 import SkillCompactDetailView from "../Catalog/skills/SkillCompactDetailView"
+import ItemDetail from "../Catalog/items/ItemDetail"
 import CharacterValueStrip from "./CharacterValueStrip"
 import "../../styles/CharacterInventory.scss"
 import "../../styles/CharacterDragSurfaces.scss"
@@ -50,6 +56,32 @@ function ItemLinkedContent({ item }: { item: Item }) {
       {item.item_type !== "component" && modules.length > 0 && <div className="character-inventory-linked-modules">
         {modules.map((module) => <span className="character-inventory-module" key={module.id}>{module.icon && <ModuleIcon icon={module.icon} size={22} alt="" tintColor="#ffffff" />}<span>{module.name}</span></span>)}
       </div>}
+    </div>
+  )
+}
+
+function PickerSkillSummary({ skill }: { skill: NonNullable<Item["skills"]>[number] }) {
+  const loaded = useSkillRestrictionStore((state) => state.loaded)
+  const load = useSkillRestrictionStore((state) => state.load)
+  const byId = useSkillRestrictionStore((state) => state.byId)
+
+  useEffect(() => {
+    if (!loaded) void load()
+  }, [loaded, load])
+
+  const modules = (skill.modules ?? []).map((slot) => slot?.module ?? null).filter((module): module is NonNullable<typeof module> => Boolean(module))
+  const restrictions = (skill.restriction_ids ?? []).map((id) => byId[id]?.name ?? id)
+
+  return (
+    <div className="character-inventory-picker-skill-summary">
+      <strong>{skill.name}</strong>
+      {modules.length > 0 && (
+        <div className="character-inventory-picker-skill-modules" aria-label="Skill modules">
+          {modules.map((module, index) => <CatalogModuleIcon key={`${module.id}-${index}`} module={module} size={20} alt={module.name} />)}
+        </div>
+      )}
+      {restrictions.length > 0 && <span className="character-inventory-picker-skill-restrictions">{restrictions.join(" · ")}</span>}
+      {Number(skill.epCost ?? 0) !== 0 && <span className="character-inventory-picker-skill-cost"><BatteryIcon size={13} />{skill.epCost} EP</span>}
     </div>
   )
 }
@@ -114,7 +146,7 @@ function InventoryItemCard({
           {item.icon && <ModuleIcon icon={item.icon} size={30} alt="" />}
           <div className="character-inventory-item-name">
             <strong>{item.name}</strong>
-            <span>{equipped ? "Equipped" : TYPE_LABELS[item.item_type]}{isStackable && ` · ×${row.quantity}`}</span>
+            {equipped && <span>Equipped</span>}
           </div>
           <div className="character-inventory-card-actions">
             {equipped ? <button type="button" className="character-inventory-action is-remove" onClick={onUnequip}>Unequip</button>
@@ -129,9 +161,20 @@ function InventoryItemCard({
           </div>
         </div>
 
-        {showComponentModules && <div className="character-inventory-component-modules" aria-label="Component modules">
-          {(sourceItem.modules ?? []).map((module) => <span className="character-inventory-component-module" key={module.id} title={module.name}>{module.icon && <ModuleIcon icon={module.icon} size={26} alt="" tintColor="#ffffff" />}<span>{module.name}</span></span>)}
-        </div>}
+        {showComponentModules && <SlotGrid
+          className="character-inventory-component-modules"
+          slots={(sourceItem.modules ?? []).map((module, index) => ({
+            id: `component-${sourceItem.id}-${module.id}-${index}`,
+            skill_id: sourceItem.id,
+            module_id: module.id,
+            position: index,
+            sp_cost: module.tier,
+            module,
+          })) as GridSlot[]}
+          mode="view"
+          flat
+          colorlessIcons
+        />}
 
         {isStackable && variant === "inventory" && <div className="character-inventory-quantity" aria-label={`Quantity: ${row.quantity}`}>
           <button type="button" onClick={() => onQuantityChange(-1)} aria-label={`Remove one ${item.name}`}>−</button>
@@ -200,6 +243,7 @@ export default function CharacterInventory() {
   const [loadingItems, setLoadingItems] = useState(true)
   const [pickerType, setPickerType] = useState<ItemType | null>(null)
   const [slotPickerOpen, setSlotPickerOpen] = useState(false)
+  const [previewItem, setPreviewItem] = useState<Item | null>(null)
   const [addingItemId, setAddingItemId] = useState<string | null>(null)
   const [addedItemIds, setAddedItemIds] = useState<Set<string>>(() => new Set())
   const [error, setError] = useState<string | null>(null)
@@ -491,7 +535,7 @@ export default function CharacterInventory() {
               {availableEntries.length === 0 ? <p className="character-inventory-empty">There are no unequipped items in this inventory yet.</p> : availableEntries.map(({ row, item }) => (
                 <button type="button" className="character-inventory-owned-picker-row" key={row.id} onClick={() => { setSlotPickerOpen(false); void handleEquip(row, item) }}>
                   {item.icon && <ModuleIcon icon={item.icon} size={30} alt="" />}
-                  <span><strong>{effectiveItem({ row, item }).name}</strong><small>{TYPE_LABELS[item.item_type]}{item.item_type !== "equipment" ? ` · ×${row.quantity}` : ""}</small></span>
+                  <span><strong>{effectiveItem({ row, item }).name}</strong></span>
                   <span className="character-inventory-select-label">Select</span>
                 </button>
               ))}
@@ -510,18 +554,18 @@ export default function CharacterInventory() {
               {filteredCatalogItems.length === 0 ? <p className="character-inventory-empty">No matching items were found.</p> : filteredCatalogItems.map((item) => {
                 const isAdding = addingItemId === item.id
                 const added = addedItemIds.has(item.id)
-                const preview = item.description || item.passive_effects_data?.[0]?.description || (item.skills?.length ? `${item.skills.length} linked skill(s)` : item.modules?.length ? `${item.modules.length} linked module(s)` : "No additional details")
-                return <article className="character-inventory-picker-item" key={item.id}>
+                const preview = item.description || item.passive_effects_data?.[0]?.description || (item.modules?.length ? `${item.modules.length} linked module(s)` : "No additional details")
+                return <article className="character-inventory-picker-item" key={item.id} tabIndex={0} aria-label={`Preview ${item.name}`} onClick={() => setPreviewItem(item)} onKeyDown={(event) => { if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); setPreviewItem(item) } }}>
                   <div className="character-inventory-picker-item-heading">
                     {item.icon && <ModuleIcon icon={item.icon} size={30} alt="" />}
                     <div><strong>{item.name}</strong><span>{TYPE_LABELS[item.item_type]}</span></div>
-                    <button type="button" onClick={() => void handleAddItem(item)} disabled={Boolean(addingItemId)}>{isAdding ? "Adding…" : added ? "Added ✓" : "Add"}</button>
+                    <button type="button" onClick={(event) => { event.stopPropagation(); void handleAddItem(item) }} disabled={Boolean(addingItemId)}>{isAdding ? "Adding…" : added ? "Added ✓" : "Add"}</button>
                   </div>
                   <div className="character-inventory-picker-tags">{getItemTagSlugs(item).map((slug) => <Tag key={slug} slug={slug} nonInteractive />)}</div>
                   {preview && <div className="character-inventory-picker-description"><RichText text={preview} /></div>}
                   {(item.passive_effects_data?.length ?? 0) > 0 && <small>{item.passive_effects_data!.length} passive effect(s)</small>}
                   {(item.stat_modifiers_data?.length ?? 0) > 0 && <small>{item.stat_modifiers_data!.length} stat bonus(es)</small>}
-                  {(item.skills?.length ?? 0) > 0 && <small>{item.skills!.length} linked skill(s)</small>}
+                  {(item.skills?.length ?? 0) > 0 && <div className="character-inventory-picker-skills">{item.skills!.map((skill) => <PickerSkillSummary key={skill.id} skill={skill} />)}</div>}
                   {(item.modules?.length ?? 0) > 0 && <small>{item.modules!.length} module(s)</small>}
                 </article>
               })}
@@ -530,6 +574,8 @@ export default function CharacterInventory() {
           </section>
         </div>, document.body,
       )}
+
+      <ContentDetailModal item={previewItem} DetailView={ItemDetail} onClose={() => setPreviewItem(null)} />
     </div>
   )
 }

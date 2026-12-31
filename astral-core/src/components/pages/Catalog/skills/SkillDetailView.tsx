@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react"
-import type { SkillRestrictionDef, SkillWithModules } from "../../../../types/Types"
+import type { Module, SkillRestrictionDef, SkillWithModules } from "../../../../types/Types"
 import SlotGrid from "../../../ui/SlotGrid"
 import SlotListView from "../../../ui/SlotListView"
 import RichText from "../../../ui/RichText"
@@ -42,7 +42,19 @@ export default function SkillDetailView({ item, showTags = true, showSpCost = tr
   // epCost is already the full saved cost, so module EP must not be added twice.
   const totalEP = Math.round(Number(item.epCost ?? 0) * 100) / 100
   const invocationNpcs = [...new Set(modules.map((module) => module?.invocation_npc_id).filter((id): id is string => Boolean(id)))]
-  const skillModuleNames = modules.filter((module) => Boolean(module?.name)).map((module) => module!.name)
+  const invocationModuleGroups = new Map<string, Module[]>()
+  modules.forEach((module, index) => {
+    if (!module?.invocation_npc_id) return
+    const contents: Module[] = []
+    for (let next = index + 1; next < modules.length; next += 1) {
+      const candidate = modules[next]
+      if (!candidate) continue
+      // Stop at the next invocation; all intervening modules belong to this range.
+      if (candidate.invocation_npc_id) break
+      contents.push(candidate)
+    }
+    invocationModuleGroups.set(module.invocation_npc_id, contents)
+  })
 
   return (
     <article className={`module-detail skill-detail${compact ? " skill-detail-compact" : ""}`}>
@@ -95,7 +107,7 @@ export default function SkillDetailView({ item, showTags = true, showSpCost = tr
       )}
       {item.description && <section className="skill-detail-description"><h3 className="skill-detail-section-title">Description</h3><span className="skill-detail-section-text"><RichText text={item.description} /></span></section>}
       {showTags && <SkillModuleTagDisplay modules={modules} />}
-      {invocationNpcs.map((npcId) => <InvocationNpcSummary key={npcId} npcId={npcId} inheritStats={Boolean(item.invocation_inherit_stats)} inheritSkills={Boolean(item.invocation_inherit_skills)} skillStats={[String(statA).toUpperCase(), String(statB).toUpperCase()]} skillModules={skillModuleNames} />)}
+      {invocationNpcs.map((npcId) => <InvocationNpcSummary key={npcId} npcId={npcId} inheritStats={Boolean(item.invocation_inherit_stats)} inheritSkills={Boolean(item.invocation_inherit_skills)} skillStats={[String(statA).toUpperCase(), String(statB).toUpperCase()]} skillTitle={item.name} skillModules={invocationModuleGroups.get(npcId) ?? []} />)}
     </article>
   )
 }

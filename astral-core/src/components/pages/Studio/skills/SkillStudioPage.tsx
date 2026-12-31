@@ -8,6 +8,8 @@ import type {
 import SearchBar from "../../../ui/SearchBar"
 import FilterPanel from "../../../ui/FilterPanel"
 import ItemList from "../../../ui/ItemList"
+import SortToggle from "../../../ui/SortToggle"
+import { useCatalogStore } from "../../../../db/store/CatalogStore"
 import { useSession } from "../../../../db/useSession"
 import { useAdminModeStore } from "../../../../db/store/AdminModeStore"
 import { useToastStore } from "../../../../db/store/ToastStore"
@@ -20,6 +22,7 @@ import {
   clearDraftForOrigin,
 } from "../../../../services/DraftService"
 import { useModuleStore } from "../../../../db/store/ModuleStore"
+import { resolveModuleVariant } from "../../../../services/moduleVariants"
 import SkillCard from "../../Catalog/skills/SkillCard"
 import { buildSkillFilters } from "../../Catalog/skills/skillsConfig"
 import SkillEditor from "./SkillEditor"
@@ -46,6 +49,9 @@ export default function SkillStudioPage() {
   )
   const loadUserSkills = useSkillStore((state) => state.loadUserSkills)
   const modulesById = useModuleStore((s) => s.byId)
+  const coresByCatalog = useCatalogStore((s) => s.coresByCatalog)
+  const catalogLoaded = useCatalogStore((s) => s.loaded)
+  const loadCatalogs = useCatalogStore((s) => s.loadCatalogs)
   const loadModules = useModuleStore((s) => s.load)
 
   const [drafts, setDrafts] = useState<DraftRecord[]>([])
@@ -53,12 +59,14 @@ export default function SkillStudioPage() {
   const [error, setError] = useState<string | null>(null)
   const [editing, setEditing] = useState<EditingTarget>({ kind: "none" })
   const [search, setSearch] = useState("")
+  const [sortMode, setSortMode] = useState("tier")
   const [activeFilters, setActiveFilters] = useState<Record<string, FilterValue[]>>({})
   const filters = useMemo(() => buildSkillFilters(), [])
 
   useEffect(() => {
     void loadModules(true)
-  }, [loadModules])
+    if (!catalogLoaded) void loadCatalogs()
+  }, [loadModules, catalogLoaded, loadCatalogs])
 
   useEffect(() => {
     if (!session) {
@@ -129,7 +137,7 @@ export default function SkillStudioPage() {
 
   const visibleSkills = useMemo(() => {
     const query = search.trim().toLowerCase()
-    return allListItems.filter((skill) => {
+    const filtered = allListItems.filter((skill) => {
       if (
         query &&
         !skill.name.toLowerCase().includes(query) &&
@@ -142,7 +150,21 @@ export default function SkillStudioPage() {
       }
       return true
     })
-  }, [allListItems, search, activeFilters, filters])
+    return filtered.sort((a, b) => {
+      if (sortMode === "name") return a.name.localeCompare(b.name)
+      const firstModule = (skill: SkillWithModules) => skill.modules.filter((slot) => slot?.module).slice().sort((x, y) => resolveModuleVariant(x.module, x.catalog_id ?? x.module.origin_catalog_id ?? null).tier - resolveModuleVariant(y.module, y.catalog_id ?? y.module.origin_catalog_id ?? null).tier)[0]
+      const aFirst = firstModule(a)
+      const bFirst = firstModule(b)
+      const tierOrder = (aFirst ? resolveModuleVariant(aFirst.module, aFirst.catalog_id ?? aFirst.module.origin_catalog_id ?? null).tier : 999) - (bFirst ? resolveModuleVariant(bFirst.module, bFirst.catalog_id ?? bFirst.module.origin_catalog_id ?? null).tier : 999)
+      if (tierOrder) return tierOrder
+      const coreName = (slot: typeof aFirst) => {
+        if (!slot) return "\uffff"
+        const catalogId = slot.catalog_id ?? slot.module.origin_catalog_id ?? ""
+        return coresByCatalog[catalogId]?.[0]?.name ?? "\uffff"
+      }
+      return coreName(aFirst).localeCompare(coreName(bFirst)) || a.name.localeCompare(b.name)
+    })
+  }, [allListItems, search, activeFilters, filters, sortMode, coresByCatalog])
 
   const handleToggleFilter = (key: string, value: FilterValue) => {
     setActiveFilters((previous) => {
@@ -223,7 +245,7 @@ export default function SkillStudioPage() {
       </header>
       <div className="catalog-browser-layout">
         <section className="catalog-browser-left">
-          <SearchBar value={search} onChange={setSearch} placeholder="Buscar skills…" />
+          <SearchBar value={search} onChange={setSearch} placeholder="Buscar skills…" trailing={<SortToggle modes={[{ key: "tier", label: "Tier" }, { key: "name", label: "Alfabético" }]} currentKey={sortMode} onChange={setSortMode} />} />
           <FilterPanel
             filters={filters}
             items={allListItems}

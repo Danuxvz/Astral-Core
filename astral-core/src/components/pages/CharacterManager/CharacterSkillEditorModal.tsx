@@ -320,7 +320,7 @@ export default function CharacterSkillEditorModal({
 
             <section className="skill-editor-slots-section">
               <div className="skill-editor-slots-header"><span className="skill-editor-row-label">Modules</span><button type="button" className="skill-editor-view-toggle" onClick={() => setDetailed((value) => !value)}>{detailed ? "Compact view" : "Detailed view"}</button></div>
-              {detailed ? <SlotListView slots={gridSlots} /> : <SlotGrid slots={gridSlots} mode="edit" colorlessIcons={false} onSlotClick={(index) => setPickerIndex(index)} onSlotRemove={removeModule} onSlotDrop={moveModule} />}
+              {detailed ? <SlotListView slots={gridSlots} /> : <SlotGrid slots={gridSlots} mode="edit" colorlessIcons={false} iconSize={64} onSlotClick={(index) => setPickerIndex(index)} onSlotRemove={removeModule} onSlotDrop={moveModule} />}
             </section>
 
             <section className="skill-editor-desc-section"><span className="skill-editor-row-label">Description</span><textarea className="skill-editor-textarea" value={description} onChange={(event) => setDescription(event.target.value)} placeholder="Describe the skill…" rows={4} /></section>

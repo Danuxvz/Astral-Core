@@ -2,6 +2,7 @@ import type { CharacterFullData } from "./CharacterStore"
 import type { CharacterPerkModule, Module, Perk, SkillRestrictionDef, SkillWithModules } from "../types/Types"
 import { getSkillModuleEpCost, getSkillStatRequirements } from "../services/skillModuleRules"
 import { resolveModuleVariant } from "../services/moduleVariants"
+import { getCharacterPerkRestrictionId } from "./characterPerkRestriction"
 
 export interface CharacterSkillDefinitionMap { [skillId: string]: SkillWithModules }
 export function normalizePerkName(value: string): string {
@@ -52,9 +53,10 @@ export function buildPerkGrantedSkills(input: { data: CharacterFullData; perks: 
   for (const owned of data.perks) {
     const perk = perkById.get(owned.perk_id)
     if (!perk || perk.perk_type !== "Perk") continue
-    const selectedRestriction = owned.selected_restriction_id
-      ? allOwnedPerkDefinitions.find((candidate) => candidate.id === owned.selected_restriction_id && candidate.perk_type === "Restricción")
-        ?? restrictionDefinitions.find((candidate) => candidate.id === owned.selected_restriction_id)
+    const selectedRestrictionId = getCharacterPerkRestrictionId(owned)
+    const selectedRestriction = selectedRestrictionId
+      ? allOwnedPerkDefinitions.find((candidate) => candidate.id === selectedRestrictionId && candidate.perk_type === "Restricción")
+        ?? restrictionDefinitions.find((candidate) => candidate.id === selectedRestrictionId)
         ?? null
       : null
     const slotCount = getPerkModuleSlotCount(perk, allOwnedPerkDefinitions, selectedRestriction)
@@ -82,7 +84,7 @@ export function buildPerkGrantedSkills(input: { data: CharacterFullData; perks: 
       name: perk.name, description: "", contentType: "skill", source: "core",
       stat_a: requirements[0] ?? "mig", stat_b: requirements[1] ?? "dex", slots: slotCount,
       spCost: 0, epCost: Math.round(getSkillModuleEpCost(slotModules) * 100) / 100,
-      modules: slots as SkillWithModules["modules"], restriction_ids: owned.selected_restriction_id ? [owned.selected_restriction_id] : [],
+      modules: slots as SkillWithModules["modules"], restriction_ids: selectedRestrictionId ? [selectedRestrictionId] : [],
     }
     results.push({ perkId: owned.id, skill })
   }

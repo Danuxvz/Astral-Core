@@ -203,8 +203,13 @@ async function pushRows(tableName: string, table: Table<LocalContent<any>>, rows
       }
 
       const { sync_status, updated_at, ...cleanRecord } = record
-      const { error } = await supabase.from(tableName).upsert(cleanRecord)
-      if (error) throw error
+      // Character skill modules have a unique slot identity independent of the
+      // row UUID. Upsert by that identity so a stale remote slot is atomically
+      // replaced instead of triggering 23505 on (character_skill_id, position).
+      const result = tableName === "character_skill_modules"
+        ? await supabase.from("character_skill_modules").upsert(cleanRecord, { onConflict: "character_skill_id,position" })
+        : await supabase.from(tableName).upsert(cleanRecord)
+      if (result.error) throw result.error
       const localKey = record.id ?? record.character_id
       await table.update(localKey, { sync_status: "synced" })
     } catch (err) {
@@ -217,15 +222,43 @@ async function pushRows(tableName: string, table: Table<LocalContent<any>>, rows
 
 async function processSyncQueue() {
   const queueItems = (await db.sync_queue.toArray()).sort((a, b) => a.created_at.localeCompare(b.created_at))
+  const failures: string[] = []
+
   for (const item of queueItems) {
     try {
       if (item.action === "delete") {
-        const { error } = await supabase.from(item.table).delete().eq(item.key_column ?? "id", item.entity_id)
-        if (error) throw error
+        const keyColumn = item.key_column ?? "id"
+        const { data: deletedRows, error: deleteError } = await supabase
+          .from(item.table)
+          .delete()
+          .eq(keyColumn, item.entity_id)
+          .select(keyColumn)
+        if (deleteError) throw deleteError
+
+        // PostgREST can return a successful empty result when RLS filters the
+        // target row. Do not discard the local tombstone unless the row is
+        // confirmed absent; otherwise the next pull could resurrect it.
+        if (!deletedRows?.length) {
+          const { data: remainingRows, error: checkError } = await supabase
+            .from(item.table)
+            .select(keyColumn)
+            .eq(keyColumn, item.entity_id)
+            .limit(1)
+          if (checkError) throw checkError
+          if (remainingRows?.length) {
+            throw new Error(`Delete was not applied to ${item.table}.${keyColumn}=${item.entity_id}; check row permissions and foreign-key dependencies.`)
+          }
+        }
       }
       await db.sync_queue.delete(item.id)
     } catch (err) {
+      const message = err instanceof Error ? err.message : String(err)
       console.error("Sync queue processing failed:", item, err)
+      failures.push(`${item.table}: ${message}`)
     }
+  }
+
+  if (failures.length) {
+    throw new Error(`Some local deletions are still waiting to sync. ${failures.slice(0, 3).join("; ")}`)
   }
 }

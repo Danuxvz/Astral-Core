@@ -106,3 +106,49 @@
   .character-inventory-picker { width:100%; max-height:96dvh; border-radius:6px; }
   .character-inventory-picker-backdrop { padding:.35rem; }
 }
+
+/* Picker cards open the full catalog detail when selected. */
+.character-inventory-picker-item {
+  cursor: pointer;
+  transition: border-color .15s ease, background .15s ease;
+}
+.character-inventory-picker-item:hover,
+.character-inventory-picker-item:focus-visible {
+  border-color: #83b9ed;
+  background: #1d3551;
+  outline: none;
+}
+.character-inventory-picker-item-heading button { position: relative; z-index: 1; }
+.character-inventory-picker-skills {
+  display: flex;
+  flex-direction: column;
+  gap: .35rem;
+  margin-top: .35rem;
+}
+.character-inventory-picker-skill-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .3rem .5rem;
+  padding: .35rem .45rem;
+  border-left: 2px solid #527da8;
+  background: rgba(8, 20, 35, .45);
+  color: #c5d6e9;
+  font-size: .66rem;
+}
+.character-inventory-picker-skill-summary > strong { color: #edf5ff; font-size: .69rem; }
+.character-inventory-picker-skill-modules { display: inline-flex; align-items: center; gap: .18rem; }
+.character-inventory-picker-skill-restrictions { color: #a9c1dc; }
+.character-inventory-picker-skill-cost { display: inline-flex; align-items: center; gap: .18rem; color: #9dd4ff; }
+.character-inventory-component-modules.slot-grid--flat {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .25rem;
+  margin-top: .3rem;
+}
+.character-inventory-component-modules .slot-cell {
+  width: 34px;
+  min-width: 34px;
+  height: 34px;
+}
+.character-inventory-item-name > span:empty { display: none; }

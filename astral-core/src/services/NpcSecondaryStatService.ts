@@ -6,10 +6,11 @@ export interface NpcSecondaryStatValue {
   label: string
   value: string
   position: number
+  inherited: boolean
 }
 
 export interface NpcSecondaryDisplay {
-  secondary: Array<{ id: string; label: string; value: string; position: number }>
+  secondary: Array<{ id: string; label: string; value: string; position: number; inherited: boolean }>
   resources: {
     hpCurrent: number
     hpMaximum: number | null
@@ -21,7 +22,7 @@ export interface NpcSecondaryDisplay {
 /** Reads the raw NPC stat expressions, preserving values such as "HR+5". */
 export async function fetchNpcSecondaryStatValues(characterId: string): Promise<NpcSecondaryStatValue[]> {
   const { data, error } = await ((supabase as any).from("npc_secondary_stats") as any)
-    .select("id, label, value, value_text, position")
+    .select("id, label, value, value_text, position, inherited")
     .eq("character_id", characterId)
     .order("position", { ascending: true })
 
@@ -31,14 +32,15 @@ export async function fetchNpcSecondaryStatValues(characterId: string): Promise<
     label: String(row.label ?? ""),
     value: String(row.value_text ?? row.value ?? ""),
     position: Number(row.position ?? index),
+    inherited: Boolean(row.inherited),
   }))
 }
 
-/** Writes the raw expression alongside the numeric value used by legacy calculations. */
+/** Writes raw expressions and their inheritance flags alongside legacy numeric values. */
 export async function saveNpcSecondaryStatValues(characterId: string, values: NpcSecondaryStatValue[]): Promise<void> {
   const table = (supabase as any).from("npc_secondary_stats") as any
   const updates = await Promise.all(values.map((entry) => table
-    .update({ value_text: String(entry.value ?? "") })
+    .update({ value_text: String(entry.value ?? ""), inherited: Boolean(entry.inherited) })
     .eq("character_id", characterId)
     .eq("label", entry.label.trim())))
   const failed = updates.find((result: any) => result.error)
@@ -64,7 +66,7 @@ export async function applyNpcSecondaryStatTextToSummaries(summaries: PublishedC
   if (!npcIds.length) return summaries
 
   const { data, error } = await (supabase as any).from("npc_secondary_stats")
-    .select("id, character_id, label, value, value_text, position")
+    .select("id, character_id, label, value, value_text, position, inherited")
     .in("character_id", npcIds)
     .order("position", { ascending: true })
   if (error) throw error
@@ -78,6 +80,7 @@ export async function applyNpcSecondaryStatTextToSummaries(summaries: PublishedC
       label: String(row.label ?? ""),
       value: String(row.value_text ?? row.value ?? ""),
       position: Number(row.position ?? index),
+      inherited: Boolean(row.inherited),
     })
     grouped.set(characterId, rows)
   }
@@ -108,19 +111,23 @@ export function buildNpcSecondaryDisplay(
   summary: Pick<PublishedCharacterSummary, "secondary" | "resources">,
   values: NpcSecondaryStatValue[],
 ): NpcSecondaryDisplay {
-  const byLabel = new Map(values.map((entry) => [entry.label.trim().toUpperCase(), entry.value]))
+  const byLabel = new Map(values.map((entry) => [entry.label.trim().toUpperCase(), entry]))
   const secondary = summary.secondary
-    .map((stat) => ({
-      id: stat.id,
-      label: stat.label,
-      value: byLabel.get(stat.label.trim().toUpperCase()) ?? String(stat.value),
-      position: stat.position,
-    }))
+    .map((stat) => {
+      const custom = byLabel.get(stat.label.trim().toUpperCase())
+      return {
+        id: stat.id,
+        label: stat.label,
+        value: custom?.value ?? String(stat.value),
+        position: stat.position,
+        inherited: custom?.inherited ?? Boolean(stat.inherited),
+      }
+    })
     .filter((stat) => stat.value.trim().length > 0)
 
   const resolveResource = (label: "HP" | "EP", fallback: number): number | null => {
     const raw = byLabel.get(label)
-    if (raw !== undefined) return parseLiteralNumber(raw)
+    if (raw !== undefined) return raw.inherited ? null : parseLiteralNumber(raw.value)
     return Number.isFinite(fallback) && fallback > 0 ? fallback : null
   }
   const hpMaximum = resolveResource("HP", summary.resources.hpMaximum)

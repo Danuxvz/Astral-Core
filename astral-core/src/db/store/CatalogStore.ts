@@ -104,7 +104,7 @@ export const useCatalogStore = create<CatalogStore>((set, get) => ({
     try {
       const [catalogs, astralCores] = await Promise.all([
         fetchCatalogs(),
-        fetchAstralCores(),
+        fetchAstralCores(force),
       ])
       const astralCoreById: Record<string, AstralCore> = {}
       for (const core of astralCores) astralCoreById[core.id] = core

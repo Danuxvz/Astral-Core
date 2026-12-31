@@ -29,7 +29,7 @@ export default function ModuleIcon({
     }
 
     let cancelled = false
-    tintImage(icon, tintColor, size)
+    tintImage(icon, tintColor)
       .then((url) => {
         if (!cancelled) setTintedSrc(url)
       })
@@ -40,7 +40,7 @@ export default function ModuleIcon({
     return () => {
       cancelled = true
     }
-  }, [icon, tintColor, size, isUrl])
+  }, [icon, tintColor, isUrl])
 
   if (isUrl) {
     const src = tintColor ? (tintedSrc ?? icon) : icon

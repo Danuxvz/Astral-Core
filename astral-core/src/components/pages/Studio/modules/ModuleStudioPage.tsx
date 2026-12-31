@@ -8,12 +8,14 @@ import type {
 import SearchBar from "../../../ui/SearchBar"
 import FilterPanel from "../../../ui/FilterPanel"
 import ItemList from "../../../ui/ItemList"
+import SortToggle from "../../../ui/SortToggle"
 import { useSession } from "../../../../db/useSession"
 import { useAdminModeStore } from "../../../../db/store/AdminModeStore"
 import { useCatalogStore } from "../../../../db/store/CatalogStore"
 import { useToastStore } from "../../../../db/store/ToastStore"
 import { getCreatorIdentity } from "../../../../services/CreatorService"
 import { fetchUserModules } from "../../../../services/ModuleService"
+import { resolveModuleVariant } from "../../../../services/moduleVariants"
 import {
   listDraftsOfType,
   resolveDraftUserId,
@@ -42,6 +44,7 @@ export default function ModuleStudioPage() {
   const loadCatalogs = useCatalogStore((s) => s.loadCatalogs)
   const catalogLoaded = useCatalogStore((s) => s.loaded)
   const moduleToCatalogs = useCatalogStore((s) => s.moduleToCatalogs)
+  const coresByCatalog = useCatalogStore((s) => s.coresByCatalog)
 
   const [modules, setModules] = useState<Module[]>([])
   const [drafts, setDrafts] = useState<DraftRecord[]>([])
@@ -52,6 +55,7 @@ export default function ModuleStudioPage() {
   const [editing, setEditing] = useState<EditingTarget>({ kind: "none" })
 
   const [search, setSearch] = useState("")
+  const [sortMode, setSortMode] = useState("tier")
   const [activeFilters, setActiveFilters] = useState<
     Record<string, FilterValue[]>
   >({})
@@ -122,7 +126,7 @@ export default function ModuleStudioPage() {
 
   const visibleItems = useMemo(() => {
     const q = search.trim().toLowerCase()
-    return allListItems.filter((m) => {
+    const filtered = allListItems.filter((m) => {
       if (
         q &&
         !m.name.toLowerCase().includes(q) &&
@@ -138,7 +142,17 @@ export default function ModuleStudioPage() {
       }
       return true
     })
-  }, [allListItems, search, activeFilters, filters, moduleToCatalogs])
+    return filtered.sort((a, b) => {
+      if (sortMode === "name") return a.name.localeCompare(b.name)
+      const tierOrder = resolveModuleVariant(a, a.origin_catalog_id ?? null).tier - resolveModuleVariant(b, b.origin_catalog_id ?? null).tier
+      if (tierOrder) return tierOrder
+      const coreName = (module: Module) => {
+        const catalogId = module.origin_catalog_id ?? (moduleToCatalogs[module.id] ?? [])[0]?.id
+        return catalogId ? coresByCatalog[catalogId]?.[0]?.name ?? "\uffff" : "\uffff"
+      }
+      return coreName(a).localeCompare(coreName(b)) || a.name.localeCompare(b.name)
+    })
+  }, [allListItems, search, activeFilters, filters, moduleToCatalogs, coresByCatalog, sortMode])
 
   const handleToggleFilter = (key: string, value: FilterValue) => {
     setActiveFilters((prev) => {
@@ -254,6 +268,7 @@ export default function ModuleStudioPage() {
             value={search}
             onChange={setSearch}
             placeholder="Buscar módulos…"
+            trailing={<SortToggle modes={[{ key: "tier", label: "Tier" }, { key: "name", label: "Alfabético" }]} currentKey={sortMode} onChange={setSortMode} />}
           />
 
           <FilterPanel

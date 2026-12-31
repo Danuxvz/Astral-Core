@@ -40,7 +40,7 @@ export default function CharacterSkillTemplateModal({ skills, restrictionDefinit
   const dialog = (
     <div className="character-skill-template-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget && !busy) onClose() }}>
       <section className="character-skill-template-modal" role="dialog" aria-modal="true" aria-labelledby="character-skill-template-title">
-        <header className="character-skill-template-header"><div><span className="character-section-eyebrow">Skill compendium</span><h2 id="character-skill-template-title">Choose a skill template</h2></div><button type="button" className="character-skill-modal-close" onClick={onClose} disabled={busy} aria-label="Close">×</button></header>
+        <header className="character-skill-template-header"><div><span className="character-section-eyebrow">Skill compendium</span><h2 id="character-skill-template-title">Choose a skill template</h2></div><button type="button" className="character-skill-modal-close" onClick={onClose} disabled={busy} aria-label="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3 3 13" /></svg></button></header>
         <div className="character-skill-template-layout">
           <aside className="character-skill-template-list-panel">
             {toolbar}

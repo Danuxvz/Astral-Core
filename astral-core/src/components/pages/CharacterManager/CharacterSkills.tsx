@@ -147,10 +147,10 @@ export default function CharacterSkills() {
   const { session } = useSession()
   const data = useCharacterStore((state) => state.data)
   const loadCharacter = useCharacterStore((state) => state.loadCharacter)
-  const updateCharacter = useCharacterStore((state) => state.updateCharacter)
   const addSkill = useCharacterStore((state) => state.addSkill)
   const removeSkill = useCharacterStore((state) => state.removeSkill)
   const updateSkill = useCharacterStore((state) => state.updateSkill)
+  const reorderSkillList = useCharacterStore((state) => state.reorderSkillList)
   const addSkillModule = useCharacterStore((state) => state.addSkillModule)
   const removeSkillModule = useCharacterStore((state) => state.removeSkillModule)
   const addSkillRestriction = useCharacterStore((state) => state.addSkillRestriction)
@@ -685,19 +685,16 @@ export default function CharacterSkills() {
     const next = [...skillListEntries]
     const [moved] = next.splice(from, 1)
     next.splice(to, 0, moved)
-    await Promise.all([
-      updateCharacter({ skill_order: next.map((entry) => entry.key) }),
-      ...next.map(async (entry, index) => {
-        if (entry.kind === "skill") {
-          await updateSkill(entry.characterSkill.id, { sort_order: index })
-          return
-        }
-        if (entry.kind === "draft") {
-          await db.drafts.update(entry.record.id, { sort_order: index })
-          if (entry.characterSkill) await updateSkill(entry.characterSkill.id, { sort_order: index })
-        }
-      }),
-    ])
+    const skillOrders: Array<{ skillId: string; sortOrder: number }> = []
+    const draftOrders: Array<{ draftId: string; sortOrder: number }> = []
+    next.forEach((entry, index) => {
+      if (entry.kind === "skill") skillOrders.push({ skillId: entry.characterSkill.id, sortOrder: index })
+      if (entry.kind === "draft") {
+        draftOrders.push({ draftId: entry.record.id, sortOrder: index })
+        if (entry.characterSkill) skillOrders.push({ skillId: entry.characterSkill.id, sortOrder: index })
+      }
+    })
+    await reorderSkillList(next.map((entry) => entry.key), skillOrders, draftOrders)
     await refreshCharacterDrafts()
     syncAfterChange()
   }

@@ -29,7 +29,7 @@ export default function PerkItemCard({
   const visibleTags = item.tags?.slice(0, MAX_TAGS) ?? []
   const extraTags = Math.max(0, (item.tags?.length ?? 0) - visibleTags.length)
 
-  const astralLabel = item.astral_core_id ? astralCore?.name : "Origen"
+  const astralLabel = item.astral_core_id ? astralCore?.name ?? "Astral Core" : "Sin Astral Core"
 
   const icon = item.icon || astralCore?.icon
 

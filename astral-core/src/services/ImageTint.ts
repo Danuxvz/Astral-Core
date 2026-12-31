@@ -1,7 +1,8 @@
 /**
  * Tints an image's white pixels to a color, keeping black pixels black.
  * Uses a luminance curve: L^2 lerp between black and target color.
- * Results cached by (src, color, size) for fast re-renders.
+ * Results are kept at the source image resolution so small UI renders retain detail.
+ * Results cached by (src, color) for fast re-renders.
  */
 
 const tintCache = new Map<string, string>()
@@ -17,10 +18,9 @@ function hexToRgb(hex: string): [number, number, number] {
 
 export function tintImage(
   src: string,
-  color: string,
-  size: number
+  color: string
 ): Promise<string> {
-  const key = `${src}|${color}|${size}`
+  const key = `${src}|${color}`
   const cached = tintCache.get(key)
   if (cached) return Promise.resolve(cached)
 
@@ -30,8 +30,12 @@ export function tintImage(
     img.onload = () => {
       try {
         const canvas = document.createElement("canvas")
-        canvas.width = size
-        canvas.height = size
+        // Tint at the image's native resolution. The browser handles display
+        // scaling; generating a 24px canvas here permanently discards detail.
+        const width = img.naturalWidth || img.width
+        const height = img.naturalHeight || img.height
+        canvas.width = width
+        canvas.height = height
         const ctx = canvas.getContext("2d")
         if (!ctx) {
           reject(new Error("no 2d ctx"))
@@ -39,14 +43,9 @@ export function tintImage(
         }
 
         // Fit image preserving aspect
-        const scale = Math.min(size / img.width, size / img.height)
-        const w = Math.round(img.width * scale)
-        const h = Math.round(img.height * scale)
-        const x = Math.round((size - w) / 2)
-        const y = Math.round((size - h) / 2)
-        ctx.drawImage(img, x, y, w, h)
+        ctx.drawImage(img, 0, 0, width, height)
 
-        const imageData = ctx.getImageData(0, 0, size, size)
+        const imageData = ctx.getImageData(0, 0, width, height)
         const data = imageData.data
         const [tr, tg, tb] = hexToRgb(color)
 

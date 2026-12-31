@@ -67,7 +67,9 @@
 .character-skill-template-header { display: flex; flex: 0 0 auto; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.85rem 1rem; border-bottom: 1px solid #405873; background: #17263a; }
 .character-skill-editor-header h2,
 .character-skill-template-header h2 { margin: 0.16rem 0 0; color: #f0f5fc; font-size: 1.05rem; }
-.character-skill-modal-close { display: grid; flex: 0 0 32px; width: 32px; height: 32px; place-items: center; border: 1px solid #536d8b; border-radius: 6px; background: transparent; color: #edf2f8; font: inherit; font-size: 1.3rem; cursor: pointer; }
+.character-skill-modal-close { display: grid; place-items: center; flex: 0 0 32px; width: 32px; height: 32px; padding: 0; line-height: 0; border: 1px solid #536d8b; border-radius: 6px; background: transparent; color: #edf2f8; cursor: pointer; }
+.character-skill-modal-close svg { display: block; width: 14px; height: 14px; flex: 0 0 14px; }
+.character-skill-modal-close svg path { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
 .character-skill-modal-close:disabled { opacity: 0.45; cursor: not-allowed; }
 .character-skill-editor-form { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; overflow: auto; }
 .character-skill-editor-form > .skill-editor { flex: 1 0 auto; min-width: 0; padding: 1rem; }

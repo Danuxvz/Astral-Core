@@ -9,6 +9,7 @@ import type {
 import SearchBar from "../../../ui/SearchBar"
 import FilterPanel from "../../../ui/FilterPanel"
 import ItemList from "../../../ui/ItemList"
+import SortToggle from "../../../ui/SortToggle"
 import { useSession } from "../../../../db/useSession"
 import { useAdminModeStore } from "../../../../db/store/AdminModeStore"
 import { useCatalogStore } from "../../../../db/store/CatalogStore"
@@ -53,6 +54,7 @@ export default function PerkStudioPage() {
   const [editing, setEditing] = useState<EditingTarget>({ kind: "none" })
 
   const [search, setSearch] = useState("")
+  const [sortMode, setSortMode] = useState("tier")
   const [activeFilters, setActiveFilters] = useState<
     Record<string, FilterValue[]>
   >({})
@@ -121,7 +123,7 @@ export default function PerkStudioPage() {
 
   const visibleItems = useMemo(() => {
     const q = search.trim().toLowerCase()
-    return allListItems.filter((p) => {
+    const filtered = allListItems.filter((p) => {
       if (
         q &&
         !p.name.toLowerCase().includes(q) &&
@@ -144,7 +146,15 @@ export default function PerkStudioPage() {
       }
       return true
     })
-  }, [allListItems, search, activeFilters, filters, astralCoreById])
+    return filtered.sort((a, b) => {
+      if (sortMode === "name") return a.name.localeCompare(b.name)
+      const tierOrder = (Number(a.tier) || 0) - (Number(b.tier) || 0)
+      if (tierOrder) return tierOrder
+      const aCore = a.astral_core_id ? astralCoreById[a.astral_core_id]?.name ?? "" : ""
+      const bCore = b.astral_core_id ? astralCoreById[b.astral_core_id]?.name ?? "" : ""
+      return aCore.localeCompare(bCore) || a.name.localeCompare(b.name)
+    })
+  }, [allListItems, search, activeFilters, filters, astralCoreById, sortMode])
 
   const handleToggleFilter = (key: string, value: FilterValue) => {
     setActiveFilters((prev) => {
@@ -260,6 +270,7 @@ export default function PerkStudioPage() {
             value={search}
             onChange={setSearch}
             placeholder="Buscar perks…"
+            trailing={<SortToggle modes={[{ key: "tier", label: "Tier" }, { key: "name", label: "Alfabético" }]} currentKey={sortMode} onChange={setSortMode} />}
           />
 
           <FilterPanel

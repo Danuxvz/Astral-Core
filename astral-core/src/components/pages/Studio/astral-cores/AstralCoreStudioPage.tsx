@@ -167,7 +167,7 @@ export default function AstralCoreStudioPage() {
   const [catalogForm, setCatalogForm] = useState<CatalogForm>(emptyCatalogForm)
   const [perkSearch, setPerkSearch] = useState("")
   const [moduleSearch, setModuleSearch] = useState("")
-  const [moduleSort, setModuleSort] = useState("type")
+  const [moduleSort, setModuleSort] = useState("core")
   const [catalogPerkSearch, setCatalogPerkSearch] = useState("")
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [modulePickerIndex, setModulePickerIndex] = useState<number | null>(null)
@@ -270,6 +270,7 @@ export default function AstralCoreStudioPage() {
   const catalogModuleOptions = useMemo<AssociationOption[]>(() => [...data.modules].sort((a, b) => {
     if (a.tier !== b.tier) return a.tier - b.tier
     const typeOrder: Record<string, number> = { effect: 0, range: 1, special: 2 }
+    if (moduleSort === "core") { const coreName = (module: Module) => { const catalogIds = data.catalogs.filter((c) => !c.is_central && c.name.toLowerCase() !== "abismo" && (c.modules ?? []).includes(module.id)).map((c) => c.id); return data.astralCores.filter((core) => core.catalog_id && catalogIds.includes(core.catalog_id)).map((core) => core.name).sort((x, y) => x.localeCompare(y))[0] ?? "~" }; return coreName(a).localeCompare(coreName(b)) || a.name.localeCompare(b.name) }
     if (moduleSort === "type") { const ac = data.catalogs.find((c) => !c.is_central && c.name.toLowerCase() !== "abismo" && (c.modules ?? []).includes(a.id))?.name ?? "~"; const bc = data.catalogs.find((c) => !c.is_central && c.name.toLowerCase() !== "abismo" && (c.modules ?? []).includes(b.id))?.name ?? "~"; return (typeOrder[a.module_type] ?? 9) - (typeOrder[b.module_type] ?? 9) || ac.localeCompare(bc) || a.name.localeCompare(b.name) }
     if (moduleSort === "catalog") { const ac = data.catalogs.find((c) => !c.is_central && c.name.toLowerCase() !== "abismo" && (c.modules ?? []).includes(a.id))?.name ?? "~"; const bc = data.catalogs.find((c) => !c.is_central && c.name.toLowerCase() !== "abismo" && (c.modules ?? []).includes(b.id))?.name ?? "~"; return ac.localeCompare(bc) || (typeOrder[a.module_type] ?? 9) - (typeOrder[b.module_type] ?? 9) || a.name.localeCompare(b.name) }
     return a.name.localeCompare(b.name)
@@ -985,7 +986,7 @@ export default function AstralCoreStudioPage() {
               </div>
 
               <div className="acs-module-sort-row">
-                <SortToggle modes={[{ key: "type", label: "Tipo" }, { key: "catalog", label: "Catálogo" }, { key: "alpha", label: "Alfabético" }]} currentKey={moduleSort} onChange={setModuleSort} />
+                <SortToggle modes={[{ key: "core", label: "Tier" }, { key: "type", label: "Tipo" }, { key: "catalog", label: "Catálogo" }, { key: "alpha", label: "Alfabético" }]} currentKey={moduleSort} onChange={setModuleSort} />
               </div>
               <AssociationPicker
                 title="Módulos de la constelación"
@@ -1041,7 +1042,7 @@ export default function AstralCoreStudioPage() {
       {modulePickerIndex !== null && modulePickerTarget !== null && (
         <ModulePickerModal
           selectedIds={modulePickerTarget === "creation" ? coreForm.creationModuleIds : coreForm.unlockModuleIds}
-          sortMode={moduleSort as "type" | "catalog" | "alpha"}
+          sortMode={moduleSort as "core" | "type" | "catalog" | "alpha"}
           onPick={chooseRewardModule}
           onClose={() => {
             setModulePickerIndex(null)

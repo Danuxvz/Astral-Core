@@ -35,9 +35,9 @@
 .cv-tier { display:flex; flex-direction:column; gap:.5rem; }
 .cv-tier-header { display:flex; justify-content:center; }
 .cv-tier-icons { display:flex; flex-wrap:wrap; justify-content:center; gap:.5rem; }
-.module-icon-only { width:48px; height:48px; display:inline-flex; align-items:center; justify-content:center; background:rgba(15,25,45,.7); border:1px solid #2b4f8a; border-radius:8px; cursor:pointer; padding:0; transition:all .15s ease; }
-.module-icon-only:hover { background:#2b4f8a; border-color:#7aa2f7; transform:translateY(-1px); box-shadow:0 4px 12px rgba(0,0,0,.35); }
-.module-icon-only.is-selected { background:#2b4f8a; border-color:#7aa2f7; box-shadow:0 0 0 2px rgba(122,162,247,.4); }
+.module-icon-only { width:48px; height:48px; display:inline-flex; align-items:center; justify-content:center; background:transparent; border:0; border-radius:0; cursor:pointer; padding:0; overflow:visible; transition:transform .15s ease, filter .15s ease; }
+.module-icon-only:hover { background:transparent; transform:scale(1.06); filter:brightness(1.12); box-shadow:none; }
+.module-icon-only.is-selected { background:transparent; outline:2px solid #a4c8ff; outline-offset:2px; box-shadow:none; }
 .module-icon-only:focus-visible { outline:2px solid #7aa2f7; outline-offset:2px; }
 .cv-tier-divider { width:100%; height:8px; display:block; }
 .module-icon-only-preview { display:flex; flex-direction:column; gap:.35rem; }

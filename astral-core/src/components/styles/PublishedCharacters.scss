@@ -420,3 +420,10 @@
   border-color: rgba(122, 162, 247, 0.55);
   color: #f2f6ff;
 }
+
+.invocation-npc-skills { display: flex; flex-direction: column; align-items: flex-start; gap: 0.35rem; min-width: 0; }
+.invocation-npc-skill { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.35rem; min-width: 0; color: #e0e8ff; }
+.invocation-npc-skill-title { color: #9ab4e6; font-size: inherit; }
+.invocation-npc-skill-modules { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.15rem; min-width: 0; }
+.invocation-npc-skill-modules .catalog-module-icon { width: 24px; height: 24px; flex: 0 0 24px; }
+.invocation-npc-skill-modules .module-icon--image { width: 24px; height: 24px; object-fit: contain; image-rendering: auto; }

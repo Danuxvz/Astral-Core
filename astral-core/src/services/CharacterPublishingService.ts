@@ -23,7 +23,7 @@ export interface PublishedCharacterSummary {
   inherit_stats: boolean
   inherit_skills: boolean
   primary: Pick<CharacterStats, "mig_dice" | "dex_dice" | "wlp_dice" | "int_dice" | "stl_dice">
-  secondary: Array<{ id: string; label: string; value: number; position: number }>
+  secondary: Array<{ id: string; label: string; value: number; position: number; inherited?: boolean }>
   perks: string[]
   skills: string[]
   skillDetails: SkillWithModules[]
@@ -41,7 +41,7 @@ export interface NpcEditorPayload {
   inheritStats: boolean
   inheritSkills: boolean
   primary: { mig: number; dex: number; wlp: number; int: number; stl: number }
-  secondary: Array<{ id: string; label: string; value: number; position: number }>
+  secondary: Array<{ id: string; label: string; value: number; position: number; inherited?: boolean }>
   perkIds: string[]
   skillIds: string[]
   itemIds: string[]
@@ -125,6 +125,7 @@ async function buildSummaries(rows: any[]): Promise<PublishedCharacterSummary[]>
     const customRows = customSecondaryRows
       .filter((entry: any) => String(entry.character_id) === characterId)
       .sort((a: any, b: any) => Number(a.position ?? 0) - Number(b.position ?? 0))
+    const customByLabel = new Map<string, any>(customRows.map((entry: any) => [String(entry.label ?? "").trim().toUpperCase(), entry]))
     const customValues = new Map<string, number>(customRows.map((entry: any): [string, number] => [String(entry.label ?? "").trim().toUpperCase(), Number(entry.value ?? 0)]))
     const npcSecondaryDefaults: Array<[string, number]> = [["HP", 24], ["EP", 8], ["DF", 8], ["DM", 8], ["IMPR", 1], ["MOV", 8], ["ATK", 0], ["DMG", 0]]
     const standardStats = [
@@ -138,6 +139,7 @@ async function buildSummaries(rows: any[]): Promise<PublishedCharacterSummary[]>
       label,
       value: customValues.get(label) ?? Number((secondary as any)?.[label.toLowerCase()] ?? fallback),
       position,
+      inherited: Boolean(customByLabel.get(label)?.inherited),
     }))
     const secondaryDisplay: PublishedCharacterSummary["secondary"] = row.character_kind === "npc" ? npcSecondary : standardStats
     const ownPerks = (perkRowsByCharacter.get(characterId) ?? []) as any[]
@@ -301,6 +303,7 @@ export async function fetchNpcEditorRecord(npcId: string, userId: string): Promi
         label,
         value: Number(custom?.value ?? standardSecondary[column] ?? fallback),
         position,
+        inherited: Boolean(custom?.inherited),
       }
     }),
     perkIds: perkRows.map((entry: any) => String(entry.perk_id)),
@@ -379,7 +382,7 @@ export async function saveNpcRecord(userId: string, email: string | null, payloa
 
   const customRows = payload.secondary.map((entry, position) => ({
     id: entry.id || crypto.randomUUID(), character_id: id,
-    label: entry.label.trim(), value: Number(entry.value) || 0, position,
+    label: entry.label.trim(), value: Number(entry.value) || 0, position, inherited: Boolean(entry.inherited),
   })).filter((entry) => entry.label)
   if (customRows.length) {
     const result = await supabase.from("npc_secondary_stats").insert(customRows)

@@ -20,6 +20,10 @@ type PickerEntry = {
   tags?: string[] | null
   created_at?: string | null
   updated_at?: string | null
+  tier?: number | string | null
+  astral_core_id?: string | null
+  astral_core_name?: string | null
+  modules?: unknown
   skills?: unknown[]
   kind: NpcPickerKind
   perk?: Perk
@@ -43,6 +47,16 @@ function contentDates(value: unknown): Pick<PickerEntry, "created_at" | "updated
   return { created_at: row.created_at ?? null, updated_at: row.updated_at ?? null }
 }
 
+// Match Skill Studio's Tier ordering: a skill's tier is the lowest-tier
+// linked module, not its name or the highest module in the skill.
+function skillSortTier(skill: SkillWithModules): number | null {
+  const tiers = skill.modules
+    .filter((slot) => Boolean(slot?.module))
+    .map((slot) => Number(slot.module.tier))
+    .filter((tier) => Number.isFinite(tier))
+  return tiers.length ? Math.min(...tiers) : null
+}
+
 export default function NpcContentPickerModal({
   kind,
   perks,
@@ -63,6 +77,8 @@ export default function NpcContentPickerModal({
         name: perk.name,
         description: perk.description,
         tags: perk.tags,
+        tier: perk.tier,
+        astral_core_id: perk.astral_core_id ?? null,
         ...contentDates(perk),
         kind: activeKind,
         perk,
@@ -75,6 +91,8 @@ export default function NpcContentPickerModal({
         name: skill.name,
         description: skill.description,
         tags: skill.tags,
+        tier: skillSortTier(skill),
+        modules: skill.modules,
         ...contentDates(skill),
         kind: activeKind,
         skill,
@@ -88,6 +106,7 @@ export default function NpcContentPickerModal({
       description: item.description,
       tags: item.tags,
       skills: item.skills,
+      modules: item.modules,
       ...contentDates(item),
       kind: activeKind,
       item,
@@ -129,7 +148,7 @@ export default function NpcContentPickerModal({
             <span className="character-section-eyebrow">Character Manager picker</span>
             <h2 id="npc-content-picker-title">{title}</h2>
           </div>
-          <button type="button" className="character-skill-modal-close" onClick={onClose} aria-label="Close picker">×</button>
+          <button type="button" className="character-skill-modal-close" onClick={onClose} aria-label="Close picker"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3 3 13" /></svg></button>
         </header>
 
         <div className="character-skill-template-layout">

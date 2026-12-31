@@ -125,16 +125,19 @@ export default function CharacterSummary({ onPublishableChange }: CharacterSumma
   }, [restrictionDefinitions])
 
   const perkGroups = useMemo(() => {
-    const groups = new Map<string, { coreId: string; coreName: string; perks: Perk[] }>()
-    for (const learned of data?.perks ?? []) {
+    const groups = new Map<string, { coreId: string; coreName: string; perks: Array<{ key: string; perk: Perk }> }>()
+    for (const [index, learned] of (data?.perks ?? []).entries()) {
       const perk = lookups.perkById.get(learned.perk_id)
       if (!perk || perk.perk_type === "Restricción") continue
-      const coreId = perk.astral_core_id ?? "origin"
-      const coreName = coreId === "origin" ? "Origin" : lookups.coreById.get(coreId)?.name ?? "Other"
+      const coreId = perk.astral_core_id ?? "neutral"
+      const coreName = coreId === "neutral" ? "Sin Astral Core" : lookups.coreById.get(coreId)?.name ?? "Other"
       const current = groups.get(coreId) ?? { coreId, coreName, perks: [] }
-      current.perks.push(perk); groups.set(coreId, current)
+      // Key the rendered card by the owned character_perks row, not the shared
+      // catalogue perk ID. A character can own separate instances of one perk.
+      current.perks.push({ key: `${learned.id || perk.id}:${index}`, perk })
+      groups.set(coreId, current)
     }
-    return [...groups.values()].sort((a, b) => (a.coreId === "origin" ? -1 : b.coreId === "origin" ? 1 : a.coreName.localeCompare(b.coreName)))
+    return [...groups.values()].sort((a, b) => (a.coreId === "neutral" ? -1 : b.coreId === "neutral" ? 1 : a.coreName.localeCompare(b.coreName)))
   }, [data?.perks, lookups.coreById, lookups.perkById])
 
   const equippedItems = useMemo(() => (data?.items ?? [])
@@ -205,7 +208,7 @@ export default function CharacterSummary({ onPublishableChange }: CharacterSumma
     {referencesLoaded && perkGroups.length > 0 && <section className="character-summary-block">
       <div className="character-summary-block-heading"><h3>Perks</h3></div>
       <div className="character-summary-perk-groups">
-        {perkGroups.map((group) => <div className="character-summary-perk-group" key={group.coreId}><h4>{group.coreName}</h4><div className="character-summary-perk-list">{group.perks.map((perk) => <div className="character-summary-perk" key={perk.id}>{perk.icon && <span className="character-summary-perk-icon">{perk.icon}</span>}<span>{perk.name}</span></div>)}</div></div>)}
+        {perkGroups.map((group) => <div className="character-summary-perk-group" key={group.coreId}><h4>{group.coreName}</h4><div className="character-summary-perk-list">{group.perks.map(({ key, perk }) => <div className="character-summary-perk" key={key}>{perk.icon && <span className="character-summary-perk-icon">{perk.icon}</span>}<span>{perk.name}</span></div>)}</div></div>)}
       </div>
     </section>}
 

@@ -4,20 +4,26 @@ import type {
   CharacterStats,
   CharacterSecondaryStats,
   LocalContent,
+  Perk,
 } from "../types/Types"
 import {
   ensureInitialAstralCoreRewardDefinitions,
   getInitialAstralCoreFields,
 } from "./initialAstralCore"
 import { markDirty } from "./syncHelper"
+import { MAX_DISADVANTAGE_POINTS, MAX_ORIGIN_POINTS, getAvailableOriginPoints, getDisadvantagePoints } from "./originRules"
 import { ensureCharacterStatTreeRootRewards } from "../services/CharacterStatTreeService"
+import { fetchPerksByIds } from "../services/PerkService"
+import { fetchAstralCoresByIds } from "../services/AstralCoreService"
 
 export interface NewCharacterInput {
   name: string
   initialAstralCoreId: string
+  originPerkIds?: string[]
+  disadvantagePerkIds?: string[]
 }
 
-/** Creates a character and grants both creation and unlock rewards for its starting core. */
+/** Creates a character, records its optional Origen choices, and grants starting-core rewards. */
 export async function createCharacterRecord(
   userId: string,
   input: NewCharacterInput,
@@ -31,6 +37,36 @@ export async function createCharacterRecord(
   const { initial_astral_core_id, alignment_catalog_id, alignment_position, assignment } =
     await getInitialAstralCoreFields(input.initialAstralCoreId)
   const resolvedAssignment = await ensureInitialAstralCoreRewardDefinitions(assignment)
+
+  const originPerkIds = [...new Set(input.originPerkIds ?? [])]
+  const disadvantagePerkIds = [...new Set(input.disadvantagePerkIds ?? [])]
+  if (originPerkIds.some((id) => disadvantagePerkIds.includes(id))) {
+    throw new Error("A perk cannot be selected as both an Origen and a Desventaja.")
+  }
+  const selectedOriginIds = [...originPerkIds, ...disadvantagePerkIds]
+  const selectedOriginPerks = selectedOriginIds.length ? await fetchPerksByIds(selectedOriginIds) : []
+  const selectedPerksById = new Map(selectedOriginPerks.map((perk) => [perk.id, perk]))
+  if (selectedOriginIds.some((id) => !selectedPerksById.has(id))) {
+    throw new Error("One or more selected Origen perks could not be found. Reopen the selector and try again.")
+  }
+  const referencedCores = await fetchAstralCoresByIds(selectedOriginPerks.map((perk) => perk.astral_core_id ?? ""))
+  const coreNameById = new Map(referencedCores.map((core) => [core.id, core.name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase()]))
+  const isDisadvantage = (perk: Perk) => coreNameById.get(perk.astral_core_id ?? "") === "desventaja"
+  const isOrigin = (perk: Perk) => coreNameById.get(perk.astral_core_id ?? "") === "origen"
+  const selectedDisadvantages = disadvantagePerkIds.map((id) => selectedPerksById.get(id)!)
+  const selectedOrigins = originPerkIds.map((id) => selectedPerksById.get(id)!)
+  if (selectedDisadvantages.some((perk) => perk.perk_type !== "Perk" || !isDisadvantage(perk)) || selectedOrigins.some((perk) => perk.perk_type !== "Perk" || !isOrigin(perk))) {
+    throw new Error("The selected perks no longer match the Origen and Desventaja categories.")
+  }
+  const disadvantagePoints = getDisadvantagePoints(selectedDisadvantages.map((perk) => perk.tier))
+  if (disadvantagePoints > MAX_DISADVANTAGE_POINTS) {
+    throw new Error("Desventajas can grant at most 4 Origen points in total.")
+  }
+  const availableOriginPoints = getAvailableOriginPoints(selectedDisadvantages.map((perk) => perk.tier))
+  const spentOriginPoints = selectedOrigins.reduce((sum, perk) => sum + Math.max(0, Number(perk.tier) || 0), 0)
+  if (spentOriginPoints > availableOriginPoints || spentOriginPoints > MAX_ORIGIN_POINTS) {
+    throw new Error("The selected Orígenes cost more points than are available. The maximum Origen budget is 5 points.")
+  }
 
   const character: LocalContent<Character> = markDirty({
     id,
@@ -89,6 +125,17 @@ export async function createCharacterRecord(
     is_purchase: false,
   }))
 
+  const originPerkRows: LocalContent<import("../types/Types").CharacterPerk>[] = [
+    ...selectedOrigins.map((perk) => markDirty({
+      id: crypto.randomUUID(), character_id: id, perk_id: perk.id,
+      catalog_id: null, astral_core_id: perk.astral_core_id ?? null, level_cost: Math.max(0, Number(perk.tier) || 0),
+    })),
+    ...selectedDisadvantages.map((perk) => markDirty({
+      id: crypto.randomUUID(), character_id: id, perk_id: perk.id,
+      catalog_id: null, astral_core_id: perk.astral_core_id ?? null, level_cost: 0,
+    })),
+  ]
+
   const rewardPerks: LocalContent<import("../types/Types").CharacterPerk>[] = resolvedAssignment.unlockPerkId
     ? [markDirty({
         id: crypto.randomUUID(),
@@ -109,7 +156,7 @@ export async function createCharacterRecord(
       await db.character_stats.add(stats)
       await db.character_secondary_stats.add(secondaryStats)
       if (rewardModules.length) await db.character_modules.bulkAdd(rewardModules)
-      if (rewardPerks.length) await db.character_perks.bulkAdd(rewardPerks)
+      if (rewardPerks.length || originPerkRows.length) await db.character_perks.bulkAdd([...rewardPerks, ...originPerkRows])
     },
   )
 

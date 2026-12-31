@@ -18,7 +18,7 @@ import "../styles/ModulePickerModal.scss"
 import "../styles/ModulePickerModalOverrides.scss"
 import "../styles/CatalogVariantControls.scss"
 
-export type ModulePickerSortMode = "type" | "catalog" | "alpha"
+export type ModulePickerSortMode = "core" | "type" | "catalog" | "alpha"
 interface ModulePickerModalProps {
   onPick: (module: Module) => void
   onClose: () => void
@@ -40,7 +40,7 @@ interface ModulePickerModalProps {
 }
 
 const SORT_MODES: SortOption<Module, Record<string, Catalog[]>>[] = [
-  { key: "type", label: "Type" }, { key: "catalog", label: "Constellation" }, { key: "alpha", label: "A–Z" },
+  { key: "core", label: "Tier" }, { key: "type", label: "Type" }, { key: "catalog", label: "Constellation" }, { key: "alpha", label: "A–Z" },
 ]
 
 function ModulePreview({ module, catalog, baseOnly = false }: { module: Module; catalog?: Catalog | null; baseOnly?: boolean }) {
@@ -63,6 +63,7 @@ export default function ModulePickerModal({
   const loadModules = useModuleStore((state) => state.load)
   const moduleToCatalogs = useCatalogStore((state) => state.moduleToCatalogs)
   const catalogs = useCatalogStore((state) => state.catalogs)
+  const coresByCatalog = useCatalogStore((state) => state.coresByCatalog)
   const loadCatalogs = useCatalogStore((state) => state.loadCatalogs)
   const [search, setSearch] = useState("")
   const [activeFilters, setActiveFilters] = useState<Record<string, FilterValue[]>>({})
@@ -133,9 +134,15 @@ export default function ModulePickerModal({
       if (currentSort === "alpha") return av.name.localeCompare(bv.name)
       const type = (typeOrder[av.module_type] ?? 9) - (typeOrder[bv.module_type] ?? 9)
       const cat = catalogName(a).localeCompare(catalogName(b))
+      const coreName = (module: Module) => {
+        const ids = (moduleToCatalogs[module.id] ?? []).map((catalog) => catalog.id)
+        const names = ids.flatMap((id) => (coresByCatalog[id] ?? []).map((core) => core.name)).sort((x, y) => x.localeCompare(y))
+        return names[0] ?? "\uffff"
+      }
+      if (currentSort === "core") return coreName(a).localeCompare(coreName(b)) || av.name.localeCompare(bv.name)
       return currentSort === "type" ? type || cat || av.name.localeCompare(bv.name) : cat || type || av.name.localeCompare(bv.name)
     })] as [number, Module[]])
-  }, [pickerModules, search, activeFilters, moduleToCatalogs, currentSort, catalogContext, catalogs, abyssalMode])
+  }, [pickerModules, search, activeFilters, moduleToCatalogs, currentSort, catalogContext, catalogs, coresByCatalog, abyssalMode])
 
   const sourceOptions = (module: Module): (Catalog | null)[] => {
     if (baseOnlyMode) return [null]

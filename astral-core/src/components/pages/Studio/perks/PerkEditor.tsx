@@ -29,7 +29,7 @@ const TYPE_LABELS: Record<PerkType, string> = {
   Restricción: "Restricción",
 }
 
-const CORE_SORT_PRIORITY = ["Desventaja"]
+const CORE_SORT_PRIORITY = ["Desventaja", "Origen"]
 
 function sortCores<T extends { name: string }>(cores: T[]): T[] {
   return [...cores].sort((a, b) => {
@@ -322,7 +322,7 @@ export default function PerkEditor({
           <span>Astral Core</span>
           <select value={astralCoreId ?? ""} onChange={(e) => setAstralCoreId(e.target.value || null)}>
             {sortedCores.filter((core) => core.name === "Desventaja").map((core) => <option key={core.id} value={core.id}>{core.name}</option>)}
-            <option value="">— Origen —</option>
+            <option value="">— Sin Astral Core —</option>
             {sortedCores.filter((core) => core.name !== "Desventaja").map((core) => <option key={core.id} value={core.id}>{core.name}</option>)}
           </select>
         </label>

@@ -1,7 +1,7 @@
 import type { FilterDef, FilterOption } from "../../../../types/Types"
 import type { Perk, AstralCore } from "../../../../types/Types"
 
-const ORIGEN_SLUG = "__origen__"
+const NO_CORE_SLUG = "__no_astral_core__"
 
 type AstralCoreMap = Record<string, AstralCore>
 
@@ -37,11 +37,11 @@ function astralCoreOptions(
   astralCoreById: AstralCoreMap
 ): FilterOption[] {
   const seen = new Map<string, string>()
-  let hasOrigen = false
+  let hasNoCore = false
 
   for (const perk of items) {
     if (!perk.astral_core_id) {
-      hasOrigen = true
+      hasNoCore = true
       continue
     }
     const ac = astralCoreById[perk.astral_core_id]
@@ -52,8 +52,8 @@ function astralCoreOptions(
     .sort((a, b) => a[1].localeCompare(b[1]))
     .map(([id, name]) => ({ value: id, label: name }))
 
-  if (hasOrigen) {
-    options.push({ value: ORIGEN_SLUG, label: "Origen" })
+  if (hasNoCore) {
+    options.push({ value: NO_CORE_SLUG, label: "Sin Astral Core" })
   }
   return options
 }
@@ -77,7 +77,7 @@ export function buildPerkFilters(): FilterDef<Perk, AstralCoreMap>[] {
       label: "Astral Core",
       options: astralCoreOptions,
       match: (p, values) => {
-        if (!p.astral_core_id) return values.includes(ORIGEN_SLUG)
+        if (!p.astral_core_id) return values.includes(NO_CORE_SLUG)
         return values.includes(p.astral_core_id)
       },
     },

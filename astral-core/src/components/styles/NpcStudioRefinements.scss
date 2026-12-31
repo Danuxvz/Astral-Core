@@ -41,5 +41,32 @@
 
 
 .npc-editor-description-bottom .rich-text-editor { width: 100%; min-width: 0; }
-.invocation-npc-summary-description { color: #b6c9e2; font-size: 0.68rem; line-height: 1.45; }
-.invocation-npc-summary-description p { margin: 0.15rem 0; }
+
+/* Invocation NPCs can mark individual secondary values as modifiers inherited
+   by the active character. Keep the control compact inside each stat tile. */
+.npc-secondary-inheritance-hint {
+  margin: 0 0 0.4rem;
+  color: #9ab4d5;
+  font-size: 0.66rem;
+  line-height: 1.4;
+}
+.npc-secondary-edit-row.is-invocation {
+  grid-template-columns: minmax(0, 1fr) minmax(58px, 76px) auto;
+}
+.npc-secondary-inherit-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.2rem;
+  white-space: nowrap;
+  color: #a9c9f0;
+  font-size: 0.59rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.npc-secondary-inherit-toggle input {
+  width: 12px;
+  height: 12px;
+  margin: 0;
+  accent-color: #76aef5;
+}

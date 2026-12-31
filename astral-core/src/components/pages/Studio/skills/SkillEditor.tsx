@@ -578,6 +578,7 @@ export default function SkillEditor({
 					<SlotGrid
 						slots={gridSlots}
 						mode="edit"
+						iconSize={64}
 						onSlotClick={(i) => setPickerIndex(i)}
 						onSlotRemove={removeModule}
 						onSlotDrop={moveModule}

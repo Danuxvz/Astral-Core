@@ -54,7 +54,10 @@ export default function CharacterManagerPage() {
   const syncChanges = useCallback((ownerId: string) => {
     void runSync(ownerId).catch((error) => {
       console.warn("Character changes are saved locally but could not sync yet", error)
-      setSyncError("Changes saved locally. They will sync when the connection is available.")
+      const message = error instanceof Error ? error.message : ""
+      setSyncError(message.startsWith("Some local deletions are still waiting to sync.")
+        ? message
+        : "Changes saved locally. They will sync when the connection is available.")
     })
   }, [])
 
@@ -111,7 +114,7 @@ export default function CharacterManagerPage() {
     setCreateDialogOpen(true)
   }, [])
 
-  const handleCreateCharacter = useCallback(async (input: { name: string; initialAstralCoreId: string }) => {
+  const handleCreateCharacter = useCallback(async (input: { name: string; initialAstralCoreId: string; originPerkIds: string[]; disadvantagePerkIds: string[] }) => {
     if (!userId) {
       setCreateCharacterError("Sign in before creating a character.")
       return
@@ -253,6 +256,7 @@ export default function CharacterManagerPage() {
           error={createCharacterError}
           onCancel={() => setCreateDialogOpen(false)}
           onCreate={handleCreateCharacter}
+          ownerId={userId}
         />
       )}
     </main>

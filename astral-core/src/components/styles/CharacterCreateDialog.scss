@@ -52,22 +52,23 @@
 }
 
 .character-dialog-close {
-  display: grid;
+  display: flex;
   flex: 0 0 34px;
+  align-items: center;
+  justify-content: center;
   width: 34px;
   height: 34px;
-  place-items: center;
   padding: 0;
   border: 1px solid #52647b;
   border-radius: 7px;
   background: #26384e;
   color: #edf2f8;
   font: inherit;
-  font-size: 1.4rem;
-  line-height: 1;
   cursor: pointer;
 }
 
+.character-dialog-close svg { display: block; width: 15px; height: 15px; flex: 0 0 15px; }
+.character-dialog-close svg path { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
 .character-dialog-close:hover:not(:disabled) { border-color: #9fc4f8; background: #334b69; }
 .character-dialog-close:disabled { cursor: not-allowed; opacity: 0.5; }
 
@@ -151,3 +152,27 @@
   color: #a9ddb6;
   font-size: 0.65rem;
 }
+
+.character-choice-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.3rem;
+}
+.character-choice-tabs button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  min-width: 0;
+  padding: 0.55rem 0.7rem;
+  border: 1px solid #405873;
+  background: #101e30;
+  color: #b8c9dc;
+  font: inherit;
+  font-size: 0.76rem;
+  font-weight: 750;
+  cursor: pointer;
+}
+.character-choice-tabs button.is-active { border-color: #8bb8ff; background: #263f5d; color: #fff; }
+.character-choice-tabs button span { color: #91a7c2; font-size: 0.61rem; font-weight: 600; }
+.character-choice-tabs button[aria-selected="true"] span { color: #c5d8f0; }

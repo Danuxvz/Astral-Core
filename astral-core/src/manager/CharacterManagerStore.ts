@@ -144,6 +144,7 @@ export const useCharacterManagerStore = create<CharacterManagerState>((set, get)
         db.character_constellation_progress,
         db.character_unlocked_cores,
         db.character_items,
+        db.character_inventory_ui_states,
         db.character_jobs,
         db.character_perks,
         db.character_archetypes,
@@ -214,6 +215,7 @@ export const useCharacterManagerStore = create<CharacterManagerState>((set, get)
         await db.character_constellation_progress.where({ character_id: characterId }).delete()
         await db.character_unlocked_cores.where({ character_id: characterId }).delete()
         await db.character_items.where({ character_id: characterId }).delete()
+        await db.character_inventory_ui_states.where({ character_id: characterId }).delete()
         await db.character_jobs.where({ character_id: characterId }).delete()
         await db.character_perks.where({ character_id: characterId }).delete()
         await db.character_archetypes.where({ character_id: characterId }).delete()

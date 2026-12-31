@@ -134,3 +134,16 @@
 .slot-cell-remove {
   z-index: 2;
 }
+
+
+/* Skill slot icons use their original 64x64 artwork instead of a 24px thumbnail. */
+.slot-cell--native-icon {
+  width: 72px;
+  height: 72px;
+}
+
+/* Compact SlotGrid instances keep the same icon-to-cell proportion as normal slots. */
+.slot-grid--compact .slot-cell {
+  width: 32px;
+  height: 32px;
+}

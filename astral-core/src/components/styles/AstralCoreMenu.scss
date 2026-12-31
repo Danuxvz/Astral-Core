@@ -149,7 +149,9 @@
   .module-icon-only {
     width: 44px;
     height: 44px;
-    background: rgba(15, 25, 45, 0.7);
+    background: transparent;
+    border: 0;
+    border-radius: 0;
   }
 }
 

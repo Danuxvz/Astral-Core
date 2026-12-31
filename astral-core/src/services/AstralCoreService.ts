@@ -36,10 +36,10 @@ function mapAstralCoreRow(row: any): AstralCore & { sync_status: "synced"; updat
   }
 }
 
-export async function fetchAstralCores(): Promise<AstralCore[]> {
+export async function fetchAstralCores(force = false): Promise<AstralCore[]> {
   const last = Number(localStorage.getItem(CACHE_KEY) || 0)
   const now = Date.now()
-  if (now - last < CACHE_TTL) {
+  if (!force && now - last < CACHE_TTL) {
     const cached = await db.astral_cores.toArray()
     if (cached.length > 0) return cached as unknown as AstralCore[]
   }
