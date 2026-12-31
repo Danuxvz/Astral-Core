@@ -1,0 +1,1 @@
+import{a as e,d as t}from"./index-B3O6Xomb.js";import{t as n}from"./CatalogBrowserPage-CtNDxA7X.js";import{r}from"./CatalogStore-3BkkxfC3.js";import{n as i}from"./jobsConfig-DtW6-e2v.js";var a=t(),o=e();function s(){let e=(0,a.c)(2),t=r(c),s;return e[0]===t?s=e[1]:(s=(0,o.jsx)(n,{config:i,context:t}),e[0]=t,e[1]=s),s}function c(e){return e.catalogById}export{s as default};

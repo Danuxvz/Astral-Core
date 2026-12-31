@@ -1,7 +1,7 @@
 import type { Module } from "../../types/core/Module"
 import { getSkillDamageType } from "../../services/skillModuleRules"
-import PhysicalSkillIcon from "../../assets/icons/PhysicalSkillIcon.svg"
-import MagicalSkillIcon from "../../assets/icons/MagicalSkillIcon"
+import PhysicalSkillIcon from "../../assets/icons/PhysicalSkillIcon.png"
+import MagicalSkillIcon from "../../assets/icons/MagicalSkillIcon.png"
 import "../styles/SkillTypeIcon.scss"
 
 interface SkillTypeIconProps {
@@ -24,7 +24,7 @@ export default function SkillTypeIcon({ modules }: SkillTypeIconProps) {
       {damageType === "physical" ? (
         <img src={PhysicalSkillIcon} alt="" aria-hidden="true" />
       ) : (
-        <MagicalSkillIcon aria-hidden="true" />
+        <img src={MagicalSkillIcon} alt="" aria-hidden="true" />
       )}
     </span>
   )

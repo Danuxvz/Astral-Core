@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react"
 import type { AstralCore, CharacterModule, Module, Perk, StatTreeNode, PrimaryStatTreeStat, LaboratoryConstellationViewProps, LaboratoryViewMode } from "../../../types/Types"
-import { getReachableStatTreeNodeIds, PRIMARY_STAT_TREE_STATS } from "../../../types/Types"
+import { PRIMARY_STAT_TREE_STATS } from "../../../types/Types"
 import { usePerkStore } from "../../../db/store/PerkStore"
 import { useModuleStore } from "../../../db/store/ModuleStore"
 import { fetchModulesByIds } from "../../../services/ModuleService"
@@ -79,8 +79,7 @@ export default function LaboratoryConstellationView({
 
   const classIsUnlocked = (core: AstralCore) => core.id === initialAstralCoreId || ownedCoreIds.includes(core.id)
   const statProgressionsUsed = new Set(ownedStatNodeIds).size
-  const reachableStatNodes = getReachableStatTreeNodeIds(catalog.stat_tree, [...ownedCoreIds, ...(initialAstralCoreId ? [initialAstralCoreId] : [])], ownedStatNodeIds)
-  const availableStatUpgradeCount = Math.min(Math.max(0, totalLevels - statProgressionsUsed), reachableStatNodes.size)
+  const statProgressionsRemaining = Math.max(0, totalLevels - statProgressionsUsed)
 
   const handleStatNodeClick = (node: StatTreeNode) => {
     if (node.stat === "stat" && !ownedStatNodeIds.includes(node.id)) { setPendingStatNode(node); return }
@@ -160,7 +159,7 @@ export default function LaboratoryConstellationView({
         </div>
       </div>
 
-      {mode === "stats" && availableStatUpgradeCount > 0 && <div className="stat-tree-available-notice" style={{ "--stat-tree-notice-color": color } as React.CSSProperties} role="status"><strong>{availableStatUpgradeCount}</strong> stat progression{availableStatUpgradeCount === 1 ? "" : "s"} available</div>}
+      { statProgressionsRemaining > 0 && <div className="stat-tree-available-notice" style={{ "--stat-tree-notice-color": color } as React.CSSProperties} role="status"><strong>{statProgressionsRemaining}</strong> mejora{statProgressionsRemaining === 1 ? "" : "s"} de stats pendiente{statProgressionsRemaining === 1 ? "" : "s"} por escoger</div>}
 
       <div className="cv-dome-wrapper">
         <svg className="cv-dome" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMin slice" aria-hidden="true">

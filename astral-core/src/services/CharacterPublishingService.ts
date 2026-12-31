@@ -1,3 +1,4 @@
+
 import { supabase } from "../db/Supabase"
 import { db } from "../db/Dexie"
 import type { Character, CharacterStats, CharacterSecondaryStats, LocalContent } from "../types/Types"
@@ -57,13 +58,25 @@ async function readRows(table: string, characterIds: string[]) {
 async function buildSummaries(rows: any[]): Promise<PublishedCharacterSummary[]> {
   if (!rows.length) return []
   const ids = rows.map((row) => String(row.id))
-  const [statsRows, secondaryRows, customSecondaryRows, perkRows, skillRows, itemRows, characterModules, perkModuleRows] = await Promise.all([
+
+  const [
+    statsRows,
+    secondaryRows,
+    customSecondaryRows,
+    statModifierRows,
+    perkRows,
+    skillRows,
+    itemRows,
+    characterModules,
+    perkModuleRows,
+  ] = await Promise.all([
     readRows("character_stats", ids),
     readRows("character_secondary_stats", ids),
     readRows("npc_secondary_stats", ids).catch((error) => {
       if (rows.some((row) => row.character_kind === "npc")) throw error
       return []
     }),
+    readRows("stat_modifiers", ids),
     readRows("character_perks", ids),
     readRows("character_skills", ids),
     readRows("character_items", ids),
@@ -112,6 +125,7 @@ async function buildSummaries(rows: any[]): Promise<PublishedCharacterSummary[]>
 
   const statsByCharacter = new Map(statsRows.map((row: any) => [String(row.character_id), row]))
   const secondaryByCharacter = new Map(secondaryRows.map((row: any) => [String(row.character_id), row]))
+  const statModifiersByCharacter = groupRows(statModifierRows)
   const perkRowsByCharacter = groupRows(perkRows)
   const skillRowsByCharacter = groupRows(skillRows)
   const itemRowsByCharacter = groupRows(itemRows)
@@ -122,18 +136,66 @@ async function buildSummaries(rows: any[]): Promise<PublishedCharacterSummary[]>
     const characterId = String(row.id)
     const stats = statsByCharacter.get(characterId) as any
     const secondary = secondaryByCharacter.get(characterId) as any
+
+    // Laboratory upgrades are stored as flat stat modifiers.
+    // Temporary modifiers are deliberately excluded from catalog values.
+    const ownStatModifiers = statModifiersByCharacter.get(characterId) ?? []
+    const getFlatModifier = (stat: string): number =>
+      ownStatModifiers
+        .filter((modifier: any) => modifier.stat === stat && modifier.type === "flat")
+        .reduce((sum: number, modifier: any) => sum + Number(modifier.value ?? 0), 0)
+
+    const clampPrimaryDie = (value: number) => Math.min(12, Math.max(6, value))
+    const getPrimaryDie = (stat: "mig" | "dex" | "wlp" | "int" | "stl") =>
+      clampPrimaryDie(Number(stats?.[`${stat}_dice`] ?? 8) + getFlatModifier(stat))
+
+    const primaryValues = {
+      mig: getPrimaryDie("mig"),
+      dex: getPrimaryDie("dex"),
+      wlp: getPrimaryDie("wlp"),
+      int: getPrimaryDie("int"),
+      stl: getPrimaryDie("stl"),
+    }
+
+    // Match the permanent secondary-stat calculations used by DerivedStats.ts.
+    // No *_temp fields or temporary stat modifiers are included.
+    const derivedSecondary = {
+      hp: 3 * primaryValues.mig + getFlatModifier("hp"),
+      ep: primaryValues.wlp + getFlatModifier("ep"),
+      df: primaryValues.dex + getFlatModifier("df"),
+      dm: primaryValues.int + getFlatModifier("dm"),
+      impr: Math.max(0, Math.floor((primaryValues.stl - 6) / 2)) + getFlatModifier("impr"),
+      mov: Math.floor((primaryValues.mig + primaryValues.dex) / 2) + getFlatModifier("mov"),
+      atk: getFlatModifier("atk"),
+      dmg: getFlatModifier("dmg"),
+    }
+
     const customRows = customSecondaryRows
       .filter((entry: any) => String(entry.character_id) === characterId)
       .sort((a: any, b: any) => Number(a.position ?? 0) - Number(b.position ?? 0))
     const customByLabel = new Map<string, any>(customRows.map((entry: any) => [String(entry.label ?? "").trim().toUpperCase(), entry]))
     const customValues = new Map<string, number>(customRows.map((entry: any): [string, number] => [String(entry.label ?? "").trim().toUpperCase(), Number(entry.value ?? 0)]))
+
     const npcSecondaryDefaults: Array<[string, number]> = [["HP", 24], ["EP", 8], ["DF", 8], ["DM", 8], ["IMPR", 1], ["MOV", 8], ["ATK", 0], ["DMG", 0]]
+
     const standardStats = [
-      ["HP", secondary?.hp], ["EP", secondary?.ep], ["DF", secondary?.df],
-      ["DM", secondary?.dm], ["IMPR", secondary?.impr], ["MOV", secondary?.mov],
-      ["ATK", secondary?.atk], ["DMG", secondary?.dmg],
-    ].filter(([, value]) => value !== undefined && value !== null)
-      .map(([label, value], index) => ({ id: `${characterId}:secondary:${index}`, label: String(label), value: Number(value), position: index }))
+      ["HP", derivedSecondary.hp, secondary?.hp],
+      ["EP", derivedSecondary.ep, secondary?.ep],
+      ["DF", derivedSecondary.df, secondary?.df],
+      ["DM", derivedSecondary.dm, secondary?.dm],
+      ["IMPR", derivedSecondary.impr, secondary?.impr],
+      ["MOV", derivedSecondary.mov, secondary?.mov],
+      ["ATK", derivedSecondary.atk, secondary?.atk],
+      ["DMG", derivedSecondary.dmg, secondary?.dmg],
+    ]
+      .filter(([, , storedValue]) => storedValue !== undefined && storedValue !== null)
+      .map(([label, value], index) => ({
+        id: `${characterId}:secondary:${index}`,
+        label: String(label),
+        value: Number(value),
+        position: index,
+      }))
+
     const npcSecondary = npcSecondaryDefaults.map(([label, fallback], position) => ({
       id: `${characterId}:secondary:${position}`,
       label,
@@ -141,7 +203,10 @@ async function buildSummaries(rows: any[]): Promise<PublishedCharacterSummary[]>
       position,
       inherited: Boolean(customByLabel.get(label)?.inherited),
     }))
-    const secondaryDisplay: PublishedCharacterSummary["secondary"] = row.character_kind === "npc" ? npcSecondary : standardStats
+
+    const secondaryDisplay: PublishedCharacterSummary["secondary"] =
+      row.character_kind === "npc" ? npcSecondary : standardStats
+
     const ownPerks = (perkRowsByCharacter.get(characterId) ?? []) as any[]
     const ownSkills = ((skillRowsByCharacter.get(characterId) ?? []) as any[]).slice().sort((a, b) => Number(a.sort_order ?? 999999) - Number(b.sort_order ?? 999999))
     const ownItems = ((itemRowsByCharacter.get(characterId) ?? []) as any[]).slice().sort((a, b) => Number(a.sort_order ?? 999999) - Number(b.sort_order ?? 999999))
@@ -160,17 +225,20 @@ async function buildSummaries(rows: any[]): Promise<PublishedCharacterSummary[]>
       modules: moduleRowsByCharacter.get(characterId) ?? [],
       perks: ownPerks,
     } as unknown as CharacterFullData
+
     const regularSkillDetails: SkillWithModules[] = ownSkills.flatMap((entry) => {
       const definition = skillDefinitionById.get(String(entry.base_skill_id))
       if (!definition) return []
       const built = buildCharacterSkillView({ characterSkillId: String(entry.id), definition, data: characterData, modulesById })
       return [{ ...built, name: String(entry.name_override?.trim() || built.name) }]
     })
+
     const ownedPerkDefinitions = perkDefinitions.filter((perk) => ownPerks.some((entry) => entry.perk_id === perk.id))
     const restrictionDefinitions = perkDefinitions.filter((perk) => perk.perk_type === "Restricción").map((perk) => ({
       id: perk.id, created_by: perk.created_by, creator_tag: perk.creator_tag, name: perk.name,
       description: perk.description, slots_bonus: perk.slots_bonus ?? 0, ep_cost: 0, no_passive: false,
     }))
+
     const perkGranted = buildPerkGrantedSkills({
       data: characterData,
       perks: [...ownedPerkDefinitions, ...perkDefinitions.filter((perk) => perk.perk_type === "Restricción")],
@@ -178,16 +246,26 @@ async function buildSummaries(rows: any[]): Promise<PublishedCharacterSummary[]>
       modulesById,
       restrictionDefinitions,
     }).map((entry) => entry.skill)
+
     const itemSkillDetails: SkillWithModules[] = equipmentRows.flatMap((entry) => {
       const item = itemDefinitionById.get(String(entry.item_id))
       if (!item || item.item_type === "component") return []
       const itemName = String(entry.name_override?.trim() || item.name)
       return (item.skills ?? []).map((skill) => ({ ...skill, name: `${itemName} - ${skill.name}` }))
     })
+
     const skillDetails = [...perkGranted, ...regularSkillDetails, ...itemSkillDetails]
     const skills = skillDetails.map((skill) => skill.name)
-    const hpMaximum = row.character_kind === "npc" ? (customValues.get("HP") ?? Number(secondary?.hp ?? 24)) : Number(secondary?.hp ?? 24)
-    const epMaximum = row.character_kind === "npc" ? (customValues.get("EP") ?? Number(secondary?.ep ?? 8)) : Number(secondary?.ep ?? 8)
+
+    // NPCs retain their individually configured secondary values.
+    // Regular characters display permanent Laboratory-upgraded maxima.
+    const hpMaximum = row.character_kind === "npc"
+      ? (customValues.get("HP") ?? Number(secondary?.hp ?? 24))
+      : derivedSecondary.hp
+    const epMaximum = row.character_kind === "npc"
+      ? (customValues.get("EP") ?? Number(secondary?.ep ?? 8))
+      : derivedSecondary.ep
+
     const hpCurrent = row.character_kind === "npc" ? hpMaximum : Number(secondary?.current_hp ?? hpMaximum)
     const epCurrent = row.character_kind === "npc" ? epMaximum : Number(secondary?.current_ep ?? epMaximum)
 
@@ -204,9 +282,11 @@ async function buildSummaries(rows: any[]): Promise<PublishedCharacterSummary[]>
       inherit_stats: Boolean(row.npc_inherit_stats),
       inherit_skills: Boolean(row.npc_inherit_skills),
       primary: {
-        mig_dice: Number(stats?.mig_dice ?? 8), dex_dice: Number(stats?.dex_dice ?? 8),
-        wlp_dice: Number(stats?.wlp_dice ?? 8), int_dice: Number(stats?.int_dice ?? 8),
-        stl_dice: Number(stats?.stl_dice ?? 8),
+        mig_dice: primaryValues.mig,
+        dex_dice: primaryValues.dex,
+        wlp_dice: primaryValues.wlp,
+        int_dice: primaryValues.int,
+        stl_dice: primaryValues.stl,
       },
       secondary: secondaryDisplay,
       perks,

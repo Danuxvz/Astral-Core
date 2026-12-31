@@ -1,3 +1,4 @@
+
 import "../styles/CreatorBadge.scss"
 
 interface CreatorBadgeProps {
@@ -16,13 +17,16 @@ export default function CreatorBadge({
   let label: string | null = null
   let title = ""
 
+  const savedCreatorTag = creatorTag?.trim() || null
+
   if (createdBy === "system") {
     label = "Sistema"
-    title = creatorTag ? `Sistema · ${creatorTag}` : "Sistema"
-  } else if (creatorTag) {
-    const [localPart] = creatorTag.split("@")
-    label = localPart
-    title = creatorTag
+    title = savedCreatorTag
+      ? `Sistema · ${savedCreatorTag}`
+      : "Sistema"
+  } else if (savedCreatorTag) {
+    label = savedCreatorTag
+    title = savedCreatorTag
   } else if (createdBy && createdBy !== "anonymous") {
     label = createdBy.slice(0, 8)
     title = createdBy

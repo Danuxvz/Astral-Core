@@ -43,19 +43,47 @@
 .invocation-npc-secondary strong { color: #9ab4e6; font-size: 0.58rem; }
 .invocation-npc-secondary b { color: #e0e8ff; font-size: 0.76rem; overflow-wrap: anywhere; }
 .invocation-npc-secondary small { color: #91c7ff; font-size: 0.52rem; }
-.invocation-npc-skill-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 0.35rem; }
-.invocation-npc-skill { display: flex; flex-direction: column; gap: 0.18rem; min-width: 0; padding: 0.35rem; border: 1px solid rgba(86, 121, 174, 0.35); border-radius: 5px; background: rgba(8, 20, 37, 0.22); }
-.invocation-npc-skill > strong { color: #dce8ff; font-size: 0.66rem; }
-.invocation-npc-skill .slot-grid { gap: 0.22rem; min-height: 0; }
+
+/* Each skill is a compact "Title: module icons" row, not a nested skill card. */
+.invocation-npc-skill-grid { display: flex; flex-direction: column; gap: 0.16rem; }
+.invocation-npc-skill {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.38rem;
+  min-width: 0;
+  padding: 0.2rem 0;
+  border: 0;
+  border-bottom: 1px solid rgba(86, 121, 174, 0.28);
+  border-radius: 0;
+  background: transparent;
+}
+.invocation-npc-skill > strong {
+  flex: 0 0 auto;
+  color: #dce8ff;
+  font-size: 0.68rem;
+  font-weight: 700;
+}
+.invocation-npc-skill > strong::after { content: ":"; }
+.invocation-npc-skill .slot-grid {
+  display: inline-flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 0.18rem;
+  min-height: 0;
+}
 .invocation-npc-skill .slot-range-group { gap: 0.18rem; border-width: 1px; }
 .invocation-npc-skill .slot-cell,
 .invocation-npc-skill .slot-cell--empty { width: 27px; height: 27px; }
-.invocation-npc-skill .slot-cell-module-content img,
-.invocation-npc-skill .slot-cell-module-content svg { max-width: 20px; max-height: 20px; }
+.invocation-npc-skill .slot-cell-module-content .module-icon--image { max-width: 20px; max-height: 20px; }
 .invocation-npc-detail-row { display: grid; grid-template-columns: 58px minmax(0, 1fr); gap: 0.35rem; font-size: 0.66rem; line-height: 1.4; }
 .invocation-npc-detail-row strong { color: #9ab4e6; }
 .invocation-npc-detail-row span { color: #e0e8ff; overflow-wrap: anywhere; }
 .invocation-npc-summary details { color: #b6c9e2; font-size: 0.67rem; }
 .invocation-npc-summary summary { color: #9ab4e6; cursor: pointer; }
 .invocation-npc-summary details p { white-space: pre-wrap; }
-@media (max-width: 560px) { .invocation-npc-skill-grid { grid-template-columns: 1fr; } }
+@media (max-width: 560px) {
+  .invocation-npc-skill { align-items: flex-start; }
+  .invocation-npc-skill .slot-grid { max-width: 100%; flex-wrap: wrap; }
+}

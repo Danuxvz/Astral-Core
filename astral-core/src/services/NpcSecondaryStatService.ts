@@ -101,12 +101,6 @@ export async function applyNpcSecondaryStatTextToSummaries(summaries: PublishedC
     }
   })
 }
-
-/**
- * Build the NPC summary values from the original text fields. Numeric HP/EP
- * values continue to get resource bars; formula values (for example HR+5)
- * remain visible as text and do not show a misleading numeric bar.
- */
 export function buildNpcSecondaryDisplay(
   summary: Pick<PublishedCharacterSummary, "secondary" | "resources">,
   values: NpcSecondaryStatValue[],

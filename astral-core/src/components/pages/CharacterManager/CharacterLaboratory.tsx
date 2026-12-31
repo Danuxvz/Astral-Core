@@ -71,8 +71,6 @@ export default function CharacterLaboratory() {
   const [busyCoreId, setBusyCoreId] = useState<string | null>(null)
   const [busyPerkId, setBusyPerkId] = useState<string | null>(null)
   const [busyStatNodeId, setBusyStatNodeId] = useState<string | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const [notice, setNotice] = useState<string | null>(null)
 
   useEffect(() => {
     if (!catalogLoaded && !catalogLoading) void loadCatalogs()
@@ -115,8 +113,6 @@ export default function CharacterLaboratory() {
 
     let cancelled = false
     setSelectedCatalogId(null)
-    setError(null)
-    setNotice(null)
     void (async () => {
       try {
         const startingRewards = await ensureCharacterInitialAstralCoreRewards(characterId)
@@ -147,7 +143,6 @@ export default function CharacterLaboratory() {
         }
       } catch (loadError) {
         console.error("Failed to load constellation progression", loadError)
-        if (!cancelled) setError(loadError instanceof Error ? loadError.message : "Could not load character progression.")
       }
     })()
 
@@ -221,15 +216,13 @@ export default function CharacterLaboratory() {
     if (!character?.user_id) return
     try {
       await runSync(character.user_id)
-    } catch {
-      setNotice(`${message} It is saved locally and will sync when the connection is available.`)
+    } catch (syncError) {
+      console.warn(`${message} It is saved locally and will sync when the connection is available.`, syncError)
     }
   }, [character?.user_id])
 
   const handleInitialCoreSelect = async (coreId: string | null) => {
     if (!characterId || !coreId || !character) return
-    setError(null)
-    setNotice(null)
     try {
       await assignInitialAstralCoreToCharacter(characterId, coreId)
       await loadCharacter(characterId)
@@ -238,7 +231,7 @@ export default function CharacterLaboratory() {
       await refreshProgress()
       void syncCharacter("Starting Astral Core assigned.")
     } catch (assignError) {
-      setError(assignError instanceof Error ? assignError.message : "Could not assign the starting Astral Core.")
+      console.error("Could not assign the starting Astral Core.", assignError)
     }
   }
 
@@ -247,30 +240,25 @@ export default function CharacterLaboratory() {
     const ownershipKey = moduleKey(catalog.id, module.id)
     const existing = ownedModulesById[ownershipKey]
     setBusyModuleId(ownershipKey)
-    setError(null)
-    setNotice(null)
-
     try {
       if (existing) {
         if (!isPurchasedModule(existing)) {
-          setNotice("This module was granted by the class and cannot be cancelled here.")
           return
         }
-        const cancellation = await cancelCharacterModulePurchase({
+        await cancelCharacterModulePurchase({
           characterId: character.id,
           moduleId: module.id,
           catalogId: catalog.id,
         })
         await refreshCharacterLaboratoryData(character.id)
         await refreshProgress()
-        setNotice(`${module.name} removed from this catalog. ${cancellation.refunded} CG refunded.`)
         void syncCharacter(`${module.name} purchase cancelled.`)
       } else {
         const cost = getModulePrice(module, catalog)
         if (cost === null) throw new Error("The module price could not be calculated.")
         if (cg < cost) throw new Error(`Not enough CG. ${module.name} costs ${cost} CG.`)
 
-        const purchase = await purchaseCharacterModule({
+        await purchaseCharacterModule({
           characterId: character.id,
           moduleId: module.id,
           catalogId: catalog.id,
@@ -278,11 +266,10 @@ export default function CharacterLaboratory() {
         })
         await refreshCharacterLaboratoryData(character.id)
         await refreshProgress()
-        setNotice(`${module.name} added to this catalog for ${purchase.cost} CG.`)
         void syncCharacter(`${module.name} purchased.`)
       }
     } catch (toggleError) {
-      setError(toggleError instanceof Error ? toggleError.message : "The module could not be updated.")
+      console.error("The module could not be updated.", toggleError)
     } finally {
       setBusyModuleId(null)
     }
@@ -291,8 +278,6 @@ export default function CharacterLaboratory() {
   const handleUnlockClass = async (core: AstralCore) => {
     if (!character || !core.catalog_id || busyCoreId || core.id === character.initial_astral_core_id) return
     setBusyCoreId(core.id)
-    setError(null)
-    setNotice(null)
     try {
       // Resolve the configured reward definition before creating its character_perks FK.
       if (core.unlock_rewards_config?.unlock_perk_id) {
@@ -301,7 +286,7 @@ export default function CharacterLaboratory() {
           throw new Error("This class references an unlock perk that is missing from the Perks catalog. Fix its reward configuration before unlocking the class.")
         }
       }
-      const result = await purchaseCharacterCoreClass({
+      await purchaseCharacterCoreClass({
         characterId: character.id,
         coreId: core.id,
         catalogId: core.catalog_id,
@@ -310,14 +295,9 @@ export default function CharacterLaboratory() {
       await ensureCharacterStatTreeRootRewards(character.id)
       await refreshCharacterLaboratoryData(character.id)
       await refreshProgress()
-      const rewards = [
-        result.modulesGranted ? `${result.modulesGranted} module(s)` : "",
-        result.perkGranted ? "1 perk" : "",
-      ].filter(Boolean)
-      setNotice(`${core.name} unlocked for ${result.cost} CG.${rewards.length ? ` Rewards added: ${rewards.join(", ")}.` : ""}`)
       void syncCharacter(`${core.name} class unlocked.`)
     } catch (unlockError) {
-      setError(unlockError instanceof Error ? unlockError.message : "The class could not be unlocked.")
+      console.error("The class could not be unlocked.", unlockError)
     } finally {
       setBusyCoreId(null)
     }
@@ -326,8 +306,6 @@ export default function CharacterLaboratory() {
   const handlePurchasePerk = async (perk: Perk, core: AstralCore) => {
     if (!character || !core.catalog_id || busyPerkId) return
     setBusyPerkId(perk.id)
-    setError(null)
-    setNotice(null)
     try {
       const result = await purchaseCharacterPerk({
         characterId: character.id,
@@ -336,12 +314,9 @@ export default function CharacterLaboratory() {
         catalogId: core.catalog_id,
       })
       await refreshCharacterLaboratoryData(character.id)
-      setNotice(result.earned
-        ? `${perk.name} earned. Levels ${result.levelsUsed}/${result.totalLevels} are now committed.`
-        : `${perk.name} removed. ${result.levelCost} levels released (${result.levelsUsed}/${result.totalLevels} used).`)
       void syncCharacter(result.earned ? `${perk.name} earned.` : `${perk.name} removed.`)
     } catch (purchaseError) {
-      setError(purchaseError instanceof Error ? purchaseError.message : "The perk or restriction could not be earned.")
+      console.error("The perk or restriction could not be earned.", purchaseError)
     } finally {
       setBusyPerkId(null)
     }
@@ -350,8 +325,6 @@ export default function CharacterLaboratory() {
   const handlePurchaseStatNode = async (node: StatTreeNode, selectedStat?: PrimaryStatTreeStat) => {
     if (!character || !selectedCatalog || busyStatNodeId) return
     setBusyStatNodeId(node.id)
-    setError(null)
-    setNotice(null)
     try {
       const result = await purchaseCharacterStatTreeNode({
         characterId: character.id,
@@ -360,14 +333,11 @@ export default function CharacterLaboratory() {
         selectedStat,
       })
       await refreshCharacterLaboratoryData(character.id)
-      setNotice(result.owned
-        ? `${result.effectiveStat.toUpperCase()} ${node.value > 0 ? `+${node.value}` : node.value} unlocked. Stat progressions ${result.levelsUsed}/${result.totalLevels}.`
-        : `${result.effectiveStat.toUpperCase()} progression removed. ${result.levelsUsed}/${result.totalLevels} stat progressions remain in use.`)
       void syncCharacter(result.owned
         ? `${node.stat.toUpperCase()} stat star unlocked.`
         : `${node.stat.toUpperCase()} stat star removed.`)
     } catch (purchaseError) {
-      setError(purchaseError instanceof Error ? purchaseError.message : "The stat upgrade could not be unlocked.")
+      console.error("The stat upgrade could not be unlocked.", purchaseError)
     } finally {
       setBusyStatNodeId(null)
     }
@@ -396,8 +366,6 @@ export default function CharacterLaboratory() {
     if (index < 0 || ringCatalogs.length < 2) return
     const nextIndex = (index + direction + ringCatalogs.length) % ringCatalogs.length
     setSelectedCatalogId(ringCatalogs[nextIndex].id)
-    setError(null)
-    setNotice(null)
   }
 
   if (!data) return <p className="character-section-empty">Select a character to open the Laboratory.</p>
@@ -429,7 +397,6 @@ export default function CharacterLaboratory() {
         </header>
         <p className="laboratory-intro">Choose an initial Astral Core to establish the character's alignment and receive its creation and unlock rewards.</p>
         <InitialAstralCoreSelector value={character?.initial_astral_core_id ?? null} onChange={handleInitialCoreSelect} />
-        {error && <p className="laboratory-message is-error" role="alert">{error}</p>}
       </div>
     )
   }
@@ -471,9 +438,6 @@ export default function CharacterLaboratory() {
         </div>
       </header>
 
-      {error && <p className="laboratory-message is-error" role="alert">{error}</p>}
-      {notice && <p className="laboratory-message" role="status">{notice}</p>}
-
       {selectedCatalog ? (
         <LaboratoryConstellationView
           catalog={selectedCatalog}
@@ -500,7 +464,7 @@ export default function CharacterLaboratory() {
           onUnlockClass={(core) => { void handleUnlockClass(core) }}
           onPurchasePerk={(perk, core) => { void handlePurchasePerk(perk, core) }}
           onPurchaseStatNode={(node, selectedStat) => { void handlePurchaseStatNode(node, selectedStat) }}
-          onBack={() => { setSelectedCatalogId(null); setError(null); setNotice(null) }}
+          onBack={() => { setSelectedCatalogId(null); }}
           onPrevious={() => navigateConstellation(-1)}
           onNext={() => navigateConstellation(1)}
         />
@@ -509,7 +473,7 @@ export default function CharacterLaboratory() {
           <ConstellationWheel
             catalogs={catalogs}
             coresByCatalog={coresByCatalog}
-            onSelect={(catalog) => { setSelectedCatalogId(catalog.id); setError(null); setNotice(null) }}
+            onSelect={(catalog) => { setSelectedCatalogId(catalog.id); }}
             anchorCatalogId={initialCatalogId}
             dimmedCatalogIds={dimmedCatalogIds}
           />

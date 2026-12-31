@@ -18,6 +18,7 @@ export interface SlotCellProps {
   onDragOver?: (e: React.DragEvent) => void
   onDrop?: (e: React.DragEvent) => void
   colorlessIcon?: boolean
+  /** Requested icon size. The rendered icon is capped to fit the fixed slot. */
   iconSize?: number
 }
 
@@ -54,17 +55,21 @@ export default function SlotCell({
   iconSize = 24,
 }: SlotCellProps) {
   const isEdit = mode === "edit"
+  // Slot dimensions belong to the surrounding layout, not to the requested
+  // image size. 36px matches the Self Core module display while keeping the
+  // standard slot compact; the image/tint source remains at native resolution.
+  const displayIconSize = Math.min(Math.max(iconSize, 0), 36)
 
   if (!module) {
     if (!isEdit) {
       return (
-        <div className={"slot-cell slot-cell--empty" + (iconSize >= 64 ? " slot-cell--native-icon" : "")} aria-label="Empty slot" title={`Slot ${index + 1}`}>
+        <div className="slot-cell slot-cell--empty" aria-label="Empty slot" title={`Slot ${index + 1}`}>
           <span className="slot-cell-empty-mark">·</span>
         </div>
       )
     }
     return (
-      <button type="button" className={"slot-cell slot-cell--empty slot-cell--editable" + (iconSize >= 64 ? " slot-cell--native-icon" : "")} onClick={onClick} aria-label={`Añadir módulo al slot ${index + 1}`}>
+      <button type="button" className="slot-cell slot-cell--empty slot-cell--editable" onClick={onClick} aria-label={`Añadir módulo al slot ${index + 1}`}>
         <span className="slot-cell-add">+</span>
       </button>
     )
@@ -72,7 +77,7 @@ export default function SlotCell({
 
   const cell = (
     <div
-      className={"slot-cell slot-cell--filled" + (isEdit ? " slot-cell--editable" : "") + (iconSize >= 64 ? " slot-cell--native-icon" : "")}
+      className={"slot-cell slot-cell--filled" + (isEdit ? " slot-cell--editable" : "")}
       onClick={isEdit ? onClick : undefined}
       onDragOver={onDragOver}
       onDrop={onDrop}
@@ -86,7 +91,7 @@ export default function SlotCell({
         />
       )}
       <span className="slot-cell-module-content">
-        <CatalogModuleIcon module={module} alt={module.name} size={iconSize} colorless={colorlessIcon} />
+        <CatalogModuleIcon module={module} alt={module.name} size={displayIconSize} colorless={colorlessIcon} />
       </span>
       {isEdit && onRemove && (
         <button type="button" className="slot-cell-remove" onClick={(event) => { event.stopPropagation(); onRemove() }} aria-label={`Quitar ${module.name}`}>

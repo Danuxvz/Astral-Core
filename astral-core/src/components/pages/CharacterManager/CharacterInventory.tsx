@@ -149,11 +149,11 @@ function InventoryItemCard({
             {equipped && <span>Equipped</span>}
           </div>
           <div className="character-inventory-card-actions">
+            {editing && <button type="button" className="character-inventory-icon-action is-remove" onClick={onRemove} aria-label={`Remove ${item.name} from inventory`} title="Remove from inventory">X</button>}
             {equipped ? <button type="button" className="character-inventory-action is-remove" onClick={onUnequip}>Unequip</button>
               : <button type="button" className="character-inventory-action" onClick={onEquip} disabled={!canEquip}>Equip</button>}
             {item.item_type === "equipment" && <>
               <button type="button" className="character-inventory-icon-action" onClick={() => setEditing((current) => !current)} aria-label={`${editing ? "Close editor for" : "Edit"} ${item.name}`} title="Customize this equipment">✎</button>
-              {editing && <button type="button" className="character-inventory-icon-action is-remove" onClick={onRemove} aria-label={`Remove ${item.name} from inventory`} title="Remove from inventory">×</button>}
             </>}
             <button type="button" className="character-inventory-disclosure-toggle" onClick={onToggleExpanded} aria-expanded={expanded} aria-label={`${expanded ? "Collapse" : "Expand"} ${item.name} details`} title={expanded ? "Collapse details" : "Expand details"}>
               <span className={`persisted-disclosure-indicator is-chevron${expanded ? " is-open" : ""}`} aria-hidden="true">⌄</span>

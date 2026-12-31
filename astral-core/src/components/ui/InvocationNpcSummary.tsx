@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react"
+import type { Module } from "../../types/Types"
 import { fetchPublishedInvocationNpc, type PublishedCharacterSummary } from "../../services/CharacterPublishingService"
 import { buildNpcSecondaryDisplay, fetchNpcSecondaryStatValues, type NpcSecondaryDisplay } from "../../services/NpcSecondaryStatService"
 import { useComputedSecondaryStats } from "../../manager/DerivedStats"
@@ -14,8 +15,9 @@ interface InvocationNpcSummaryProps {
   inheritStats?: boolean
   inheritSkills?: boolean
   skillStats?: string[]
-  /** Modules inside the invocation range module, excluding that range module and all earlier slots. */
-  skillSlots?: GridSlot[]
+  /** Title and modules inside the invocation range, excluding that range module and earlier slots. */
+  skillTitle?: string
+  skillModules?: Module[]
 }
 
 const PRIMARY_STATS = [
@@ -79,7 +81,8 @@ export default function InvocationNpcSummary({
   inheritStats = false,
   inheritSkills = false,
   skillStats = [],
-  skillSlots,
+  skillTitle,
+  skillModules,
 }: InvocationNpcSummaryProps) {
   const characterStats = useComputedSecondaryStats()
   const [npc, setNpc] = useState<PublishedCharacterSummary | null>(null)
@@ -115,7 +118,16 @@ export default function InvocationNpcSummary({
   if (loading) return <div className="invocation-npc-summary is-loading">Loading...</div>
   if (error || !npc) return <div className="invocation-npc-summary is-unavailable">NPC could not be loaded.</div>
 
-  const hasContainingSkill = skillSlots !== undefined
+  const hasContainingSkill = Boolean(skillTitle?.trim()) && skillModules !== undefined
+  const containingSkillSlots: GridSlot[] = (skillModules ?? []).map((module, position) => ({
+    id: `invocation-skill-${npcId}-${position}`,
+    skill_id: `invocation-skill-${npcId}`,
+    module_id: module.id,
+    position,
+    sp_cost: module.tier,
+    catalog_id: module.source_catalog_id ?? module.origin_catalog_id ?? null,
+    module,
+  }))
   const inheritedPrimary = new Set(skillStats.map((stat) => stat.trim().toUpperCase()))
   const npcSkillDetails = inheritSkills && hasContainingSkill ? [] : npc.skillDetails
   const displayedSecondary = (secondaryDisplay?.secondary ?? npc.secondary.map((stat) => ({
@@ -168,10 +180,11 @@ export default function InvocationNpcSummary({
         <div className="invocation-npc-skill-grid">
           {npcSkillDetails.map((skill, index) => <article className="invocation-npc-skill" key={`${skill.id}:${index}`}>
             <strong>{skill.name}</strong>
-            <SlotGrid slots={skill.modules as GridSlot[]} mode="view" />
+            <SlotGrid slots={skill.modules as GridSlot[]} mode="view" flat iconSize={20} />
           </article>)}
           {hasContainingSkill && <article className="invocation-npc-skill invocation-npc-skill--containing">
-              <SlotGrid slots={skillSlots ?? []} mode="view" />
+            <strong>{skillTitle}</strong>
+            <SlotGrid slots={containingSkillSlots} mode="view" flat iconSize={20} />
           </article>}
         </div>
       </section>}
