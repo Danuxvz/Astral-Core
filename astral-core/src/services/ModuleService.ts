@@ -3,7 +3,7 @@ import { db } from "../db/Dexie"
 import type { Module, ModuleVariantOverrides } from "../types/Types"
 import { moduleWithVariantRows } from "./moduleVariants"
 
-const CACHE_KEY = "astral_modules_canonical_v4"
+const CACHE_KEY = "astral_modules_canonical_v5"
 const CACHE_TTL = 10 * 60 * 1000
 
 function mapModuleRow(row: any): Module & { sync_status: "synced"; updated_at: string } {
@@ -20,18 +20,31 @@ function mapModuleRow(row: any): Module & { sync_status: "synced"; updated_at: s
 async function attachVariants(modules: Module[]): Promise<Module[]> {
   if (!modules.length) return []
   const ids = modules.map((module) => module.id)
-  const { data, error } = await supabase
-    .from("module_variants")
-    .select("module_id,catalog_id,overrides,extra_tags,removed_tags,updated_at")
-    .in("module_id", ids)
-  if (error) throw new Error(`Could not load module constellation overlays. Run the normalized module migration first. ${error.message}`)
+  const supabaseClient = supabase as any
+  const [catalogVariants, itemVariants] = await Promise.all([
+    supabaseClient.from("module_variants")
+      .select("module_id,catalog_id,overrides,extra_tags,removed_tags,updated_at")
+      .in("module_id", ids),
+    supabaseClient.from("module_item_variants")
+      .select("module_id,overrides,extra_tags,removed_tags,updated_at")
+      .in("module_id", ids),
+  ])
+  if (catalogVariants.error) throw new Error(`Could not load module constellation overlays. ${catalogVariants.error.message}`)
+  if (itemVariants.error) throw new Error(`Could not load item-only module overlays. Run the item-only module variant migration first. ${itemVariants.error.message}`)
+
   const grouped = new Map<string, any[]>()
-  for (const row of data ?? []) {
+  for (const row of catalogVariants.data ?? []) {
     const list = grouped.get(row.module_id) ?? []
     list.push(row)
     grouped.set(row.module_id, list)
   }
-  return modules.map((module) => moduleWithVariantRows(module, grouped.get(module.id) ?? []))
+  const itemByModule = new Map<string, any>()
+  for (const row of itemVariants.data ?? []) itemByModule.set(row.module_id, row)
+  return modules.map((module) => moduleWithVariantRows(
+    module,
+    grouped.get(module.id) ?? [],
+    itemByModule.get(module.id) ?? null,
+  ))
 }
 
 export async function fetchModules(): Promise<Module[]> {
@@ -204,6 +217,45 @@ export async function saveModuleVariant(input: {
   localStorage.removeItem("astral_catalogs_last_fetch")
   await db.modules.delete(input.module_id).catch(() => undefined)
   return !isEmptyOverlay
+}
+
+
+export async function saveModuleItemVariant(input: {
+  module_id: string
+  overrides: ModuleVariantOverrides
+  extra_tags: string[]
+  removed_tags: string[]
+}): Promise<boolean> {
+  const isEmptyOverlay = Object.keys(input.overrides).length === 0
+    && input.extra_tags.length === 0
+    && input.removed_tags.length === 0
+  const supabaseClient = supabase as any
+
+  if (isEmptyOverlay) {
+    const { error } = await supabaseClient.from("module_item_variants").delete().eq("module_id", input.module_id)
+    if (error) throw error
+  } else {
+    const { error } = await supabaseClient.from("module_item_variants").upsert({
+      module_id: input.module_id,
+      overrides: input.overrides,
+      extra_tags: input.extra_tags,
+      removed_tags: input.removed_tags,
+      updated_at: new Date().toISOString(),
+    }, { onConflict: "module_id" })
+    if (error) throw error
+  }
+
+  localStorage.removeItem(CACHE_KEY)
+  await db.modules.delete(input.module_id).catch(() => undefined)
+  return !isEmptyOverlay
+}
+
+export async function deleteModuleItemVariant(moduleId: string): Promise<void> {
+  const supabaseClient = supabase as any
+  const { error } = await supabaseClient.from("module_item_variants").delete().eq("module_id", moduleId)
+  if (error) throw error
+  localStorage.removeItem(CACHE_KEY)
+  await db.modules.delete(moduleId).catch(() => undefined)
 }
 
 export async function deleteModuleVariant(moduleId: string, catalogId: string): Promise<void> {

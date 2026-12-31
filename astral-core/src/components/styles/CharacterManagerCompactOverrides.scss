@@ -112,8 +112,12 @@
   padding: 0.16rem 0.38rem;
   border: 1px solid #405873;
   background: transparent;
+  color: #edf2f8;
+  font: inherit;
   font-size: 0.68rem;
+  cursor: pointer;
 }
+.character-summary-perk:hover { border-color: #8bb8ff; background: rgba(139, 184, 255, 0.1); }
 
 .character-summary-equipment-grid {
   display: flex;

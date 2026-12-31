@@ -195,6 +195,13 @@
 .character-section-nav button:hover { background: #202e40; color: var(--cm-text); }
 .character-section-nav button.is-active { background: var(--cm-panel-active); color: #f1f6ff; font-weight: 700; }
 .character-section-nav button.is-active::after { position: absolute; right: 0; bottom: 0; left: 0; height: 3px; background: var(--cm-accent); content: ""; }
+.character-section-panel {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+.character-section-panel[hidden] { display: none; }
 .character-section-content {
   flex: 1 1 auto;
   min-height: 330px;
@@ -479,8 +486,14 @@
   border: 1px solid #405873;
   background: #1d3049;
   color: #edf2f8;
+  font: inherit;
   font-size: 0.78rem;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.14s ease, background 0.14s ease;
 }
+.character-summary-perk:hover { border-color: #8bb8ff; background: #263f5e; }
+.character-summary-perk:focus-visible { outline: 2px solid #8bb8ff; outline-offset: 2px; }
 .character-summary-perk-icon,
 .character-summary-equipment-icon { color: #c8dcf6; font-size: 1.05rem; }
 .character-summary-empty,

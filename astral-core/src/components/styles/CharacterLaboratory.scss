@@ -634,3 +634,11 @@
   .character-laboratory > .laboratory-header .laboratory-currencies { display: flex; flex-direction: column; align-items: stretch; gap: 0.18rem; }
   .character-laboratory > .laboratory-header .laboratory-currencies > span { justify-content: center; padding: 0.2rem 0.32rem; font-size: 0.63rem; line-height: 1.1; }
 }
+
+
+.character-laboratory > .laboratory-message.is-error {
+  margin: 0.7rem 0;
+  border-color: #a34e59;
+  background: rgba(103, 35, 45, 0.28);
+  color: #ffd3d7;
+}

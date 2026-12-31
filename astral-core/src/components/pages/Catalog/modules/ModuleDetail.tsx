@@ -12,7 +12,15 @@ import { resolveModuleVariant } from "../../../../services/moduleVariants"
 import "../../../styles/DetailPanel.scss"
 import "../../../styles/CatalogVariantControls.scss"
 
-interface ModuleDetailProps { item: Module; catalogContext?: Catalog | null; fixedCatalogId?: string | null; fixedCatalogContext?: boolean }
+interface ModuleDetailProps {
+  item: Module
+  catalogContext?: Catalog | null
+  fixedCatalogId?: string | null
+  fixedCatalogContext?: boolean
+  onVariantChange?: (catalogId: string | null) => void
+  /** Restricts version tabs to the copies owned by a character. Null represents the base copy. */
+  availableCatalogIds?: (string | null)[]
+}
 interface DerivedTag { slug: string; value?: ReactNode; category?: string }
 
 function deriveSubheaderTags(module: Module, tagsBySlug: Record<string, TagModel>): DerivedTag[] {
@@ -29,31 +37,44 @@ function deriveSubheaderTags(module: Module, tagsBySlug: Record<string, TagModel
   return out
 }
 
-export default function ModuleDetail({ item, catalogContext, fixedCatalogId, fixedCatalogContext = false }: ModuleDetailProps) {
+export default function ModuleDetail({ item, catalogContext, fixedCatalogId, fixedCatalogContext = false, onVariantChange, availableCatalogIds }: ModuleDetailProps) {
   const catalogs = useCatalogStore((state) => state.catalogs)
   const catalogLoaded = useCatalogStore((state) => state.loaded)
   const loadCatalogs = useCatalogStore((state) => state.loadCatalogs)
   const tagLoaded = useTagStore((state) => state.loaded)
   const loadTags = useTagStore((state) => state.loadTags)
   const tagsBySlug = useTagStore((state) => state.tagsBySlug)
+  const availableCatalogIdSet = useMemo(
+    () => availableCatalogIds === undefined ? null : new Set(availableCatalogIds.filter((id): id is string => Boolean(id))),
+    [availableCatalogIds],
+  )
+  const showBaseVersion = availableCatalogIds === undefined || availableCatalogIds.includes(null)
   const memberships = useMemo(() => catalogs
-    .filter((catalog) => (catalog.modules ?? []).includes(item.id))
+    .filter((catalog) => (catalog.modules ?? []).includes(item.id)
+      && (!availableCatalogIdSet || availableCatalogIdSet.has(catalog.id)))
     .sort((a, b) => {
       if (a.id === item.origin_catalog_id) return -1
       if (b.id === item.origin_catalog_id) return 1
       if (Boolean(a.is_central) !== Boolean(b.is_central)) return a.is_central ? 1 : -1
       return (a.alignment_position ?? Number.MAX_SAFE_INTEGER) - (b.alignment_position ?? Number.MAX_SAFE_INTEGER)
         || a.name.localeCompare(b.name)
-    }), [catalogs, item.id, item.origin_catalog_id])
+    }), [catalogs, item.id, item.origin_catalog_id, availableCatalogIdSet])
   const effectiveFixedCatalogId = fixedCatalogId ?? catalogContext?.id ?? null
+  const hasExplicitSourceSelection = Object.prototype.hasOwnProperty.call(item, "source_catalog_id")
+  const requestedCatalogId = catalogContext?.id
+    ?? (hasExplicitSourceSelection
+      ? item.source_catalog_id ?? null
+      : item.origin_catalog_id
+        ?? memberships.find((catalog) => !catalog.is_central)?.id
+        ?? memberships[0]?.id
+        ?? null)
   const initialCatalogId = fixedCatalogContext
     ? effectiveFixedCatalogId
-    : catalogContext?.id
-      ?? item.source_catalog_id
-      ?? item.origin_catalog_id
-      ?? memberships.find((catalog) => !catalog.is_central)?.id
-      ?? memberships[0]?.id
-      ?? null
+    : availableCatalogIds === undefined
+      ? requestedCatalogId
+      : requestedCatalogId !== null && availableCatalogIdSet?.has(requestedCatalogId)
+        ? requestedCatalogId
+        : memberships[0]?.id ?? null
   const [selectedCatalogId, setSelectedCatalogId] = useState<string | null>(initialCatalogId)
 
   useEffect(() => { if (!catalogLoaded) void loadCatalogs() }, [catalogLoaded, loadCatalogs])
@@ -62,27 +83,38 @@ export default function ModuleDetail({ item, catalogContext, fixedCatalogId, fix
 
   const selectedCatalog = fixedCatalogContext
     ? catalogContext ?? catalogs.find((catalog) => catalog.id === effectiveFixedCatalogId) ?? null
-    : memberships.find((catalog) => catalog.id === selectedCatalogId) ?? null
-  const activeModule = resolveModuleVariant(item, fixedCatalogContext ? effectiveFixedCatalogId : selectedCatalog?.id ?? null)
+    : selectedCatalogId
+      ? memberships.find((catalog) => catalog.id === selectedCatalogId)
+        ?? catalogs.find((catalog) => catalog.id === selectedCatalogId)
+        ?? null
+      : null
+  const activeModule = resolveModuleVariant(item, fixedCatalogContext ? effectiveFixedCatalogId : selectedCatalogId)
+  const selectedCatalogIsAbyssal = selectedCatalog?.is_central === true
   const subheaderTags = useMemo(() => deriveSubheaderTags(activeModule, tagsBySlug), [activeModule, tagsBySlug])
 
   return (
     <article className="module-detail">
       <header className="module-detail-header">
-        <div className="module-detail-icon"><CatalogModuleIcon module={activeModule} alt={activeModule.name} size={64} catalogContext={selectedCatalog} /></div>
+        <div className="module-detail-icon"><CatalogModuleIcon module={activeModule} alt={activeModule.name} size={64} catalogContext={selectedCatalog} allowAbyssalTint={availableCatalogIds !== undefined && selectedCatalogIsAbyssal} /></div>
         <h2 className="module-detail-name">{activeModule.name}</h2>
         <TierDots tier={activeModule.tier} size={8} />
       </header>
 
-      {!fixedCatalogContext && memberships.length > 0 && <nav className="module-detail-variant-tabs" aria-label="Module constellation version">
+      {!fixedCatalogContext && (showBaseVersion || memberships.length > 0) && <nav className="module-detail-variant-tabs" aria-label="Module constellation version">
+        {showBaseVersion && <button
+          type="button"
+          className={`module-detail-variant-tab${selectedCatalogId === null ? " is-active" : ""}`}
+          onClick={() => { setSelectedCatalogId(null); onVariantChange?.(null) }}
+          aria-pressed={selectedCatalogId === null}
+        >Base</button>}
         {memberships.map((catalog) => <button
           key={catalog.id}
           type="button"
           className={`module-detail-variant-tab${catalog.id === selectedCatalogId ? " is-active" : ""}${catalog.is_central ? " is-abyssal" : ""}`}
           style={{ "--variant-color": catalog.color || "#7aa2f7" } as React.CSSProperties}
-          onClick={() => setSelectedCatalogId(catalog.id)}
+          onClick={() => { setSelectedCatalogId(catalog.id); onVariantChange?.(catalog.id) }}
           aria-pressed={catalog.id === selectedCatalogId}
-        ><span className="module-detail-variant-dot" />{catalog.name}</button>)}
+        ><span className="module-detail-variant-dot" />{availableCatalogIds !== undefined && catalog.is_central ? "Abyssal" : catalog.name}</button>)}
       </nav>}
 
       {subheaderTags.length > 0 && <div className="module-detail-subheader-tags">{subheaderTags.map((tag, index) => <Tag key={`${tag.slug}-${index}`} slug={tag.slug} value={tag.value} category={tag.category} />)}</div>}

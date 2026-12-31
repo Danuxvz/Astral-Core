@@ -110,6 +110,7 @@ export default function CharacterJobsEditor() {
             {data.jobs.map((job) => {
               const selectedCatalogJob = catalogJobs.find((catalogJob) => catalogJob.id === job.job_id)
               const displayTitle = selectedCatalogJob?.name || job.title || "No job selected"
+              const hasCatalogJob = Boolean(selectedCatalogJob || job.job_id)
 
               return (
                 <article className="character-job-row" key={job.id}>
@@ -121,14 +122,16 @@ export default function CharacterJobsEditor() {
                           {selectedCatalogJob?.expert && <span className="character-job-expert-tag">Expert</span>}
                         </div>
                         {job.source_perk_id ? (
-                          <span className="character-job-expert-tag">Granted by perk</span>
-                        ) : <button
-                          type="button"
-                          className="character-job-picker-trigger"
-                          onClick={() => setJobPickerTargetId(job.id)}
-                        >
-                          {selectedCatalogJob || job.job_id ? "Change job" : "Select job"}
-                        </button>}
+                          <span className="character-job-expert-tag">perk</span>
+                        ) : !hasCatalogJob ? (
+                          <button
+                            type="button"
+                            className="character-job-picker-trigger"
+                            onClick={() => setJobPickerTargetId(job.id)}
+                          >
+                            Select job
+                          </button>
+                        ) : null}
                       </div>
 
                       {selectedCatalogJob?.description && (
@@ -148,7 +151,7 @@ export default function CharacterJobsEditor() {
                           <RichText text={selectedCatalogJob.expert_effect} />
                         </div>
                       )}
-                      {!selectedCatalogJob && job.title && (
+                      {!selectedCatalogJob && job.title && !job.job_id && (
                         <small className="character-job-legacy-title">Previously entered job. Choose a catalog entry to link it.</small>
                       )}
                     </div>

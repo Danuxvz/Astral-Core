@@ -276,3 +276,11 @@
   .stat-tree-choice-dialog { padding: 1rem; }
   .stat-tree-choice-options { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
+
+
+.stat-tree-available-notice.is-error {
+  border-color: #a34e59;
+  background: rgba(103, 35, 45, 0.32);
+  color: #ffd3d7;
+}
+.stat-tree-available-notice.is-error strong { color: #ff858e; }

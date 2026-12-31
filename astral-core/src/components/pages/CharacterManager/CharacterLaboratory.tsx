@@ -71,6 +71,7 @@ export default function CharacterLaboratory() {
   const [busyCoreId, setBusyCoreId] = useState<string | null>(null)
   const [busyPerkId, setBusyPerkId] = useState<string | null>(null)
   const [busyStatNodeId, setBusyStatNodeId] = useState<string | null>(null)
+  const [actionError, setActionError] = useState<string | null>(null)
 
   useEffect(() => {
     if (!catalogLoaded && !catalogLoading) void loadCatalogs()
@@ -240,6 +241,7 @@ export default function CharacterLaboratory() {
     const ownershipKey = moduleKey(catalog.id, module.id)
     const existing = ownedModulesById[ownershipKey]
     setBusyModuleId(ownershipKey)
+    setActionError(null)
     try {
       if (existing) {
         if (!isPurchasedModule(existing)) {
@@ -270,6 +272,7 @@ export default function CharacterLaboratory() {
       }
     } catch (toggleError) {
       console.error("The module could not be updated.", toggleError)
+      setActionError(toggleError instanceof Error ? toggleError.message : "The module could not be updated.")
     } finally {
       setBusyModuleId(null)
     }
@@ -437,6 +440,8 @@ export default function CharacterLaboratory() {
           <div className="laboratory-currencies"><span>CG <strong>{cg}</strong></span><span>SP <strong>{sp}</strong></span></div>
         </div>
       </header>
+
+      {actionError && <p className="laboratory-message is-error" role="alert">{actionError}</p>}
 
       {selectedCatalog ? (
         <LaboratoryConstellationView

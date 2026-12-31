@@ -15,6 +15,7 @@ import { useModuleStore } from "../../../../db/store/ModuleStore"
 import { getCreatorIdentity } from "../../../../services/CreatorService"
 import { saveItem, deleteItem } from "../../../../services/ItemService"
 import { fetchAllSkillsFull } from "../../../../services/SkillService"
+import { resolveItemModuleVariant } from "../../../../services/moduleVariants"
 import { resolveDraftUserId, clearDraftForOrigin } from "../../../../services/DraftService"
 import IconUploader from "../../../ui/IconUploader"
 import RichTextEditor from "../../../ui/RichTextEditor"
@@ -153,11 +154,12 @@ export default function ItemEditor({
   const gridSlots: GridSlot[] = useMemo(() => {
     const slots: GridSlot[] = moduleIds.map((id, index) => {
       const module = modulesById[id]
-      return module ? { id: `item-${itemId}-${index}`, skill_id: itemId, module_id: id, position: index, sp_cost: module.tier, module } : null
+      const effectiveModule = module && itemType === "component" ? resolveItemModuleVariant(module) : module
+      return effectiveModule ? { id: `item-${itemId}-${index}`, skill_id: itemId, module_id: id, position: index, sp_cost: effectiveModule.tier, module: effectiveModule } : null
     })
     slots.push(null)
     return slots
-  }, [itemId, moduleIds, modulesById])
+  }, [itemId, itemType, moduleIds, modulesById])
 
   const stateSnapshot = useMemo(() => JSON.stringify({
     name, description, itemType, icon, passiveEffects, statModifiers, skillIds, moduleIds, isPublished,
@@ -425,8 +427,7 @@ export default function ItemEditor({
           onClose={() => setModulePickerIndex(null)}
           sortMode="catalog"
           colorlessIcons
-          showCatalogSelector
-          defaultCatalogId={null}
+          variantTypeFilter="item-only"
         />
       )}
       {showSkillPicker && <ItemSkillPickerModal selectedIds={skillIds} userId={userId} onChange={setSkillIds} onSkillCreated={(skill) => setSkillsById((current) => ({ ...current, [skill.id]: skill }))} onClose={() => setShowSkillPicker(false)} />}

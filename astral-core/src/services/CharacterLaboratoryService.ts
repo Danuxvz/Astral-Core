@@ -111,7 +111,7 @@ export async function cancelCharacterModulePurchase(input: {
   const { characterId, moduleId, catalogId } = input
   return db.transaction(
     "rw",
-    [db.character_secondary_stats, db.character_modules, db.character_constellation_progress, db.character_perks, db.perks, db.astral_cores, db.catalogs, db.stat_modifiers, db.sync_queue],
+    [db.character_secondary_stats, db.character_modules, db.character_constellation_progress, db.character_perks, db.perks, db.astral_cores, db.catalogs, db.stat_modifiers, db.sync_queue, db.character_skills, db.character_skill_modules],
     async () => {
       const [stats, learned, catalog] = await Promise.all([
         db.character_secondary_stats.get(characterId),
@@ -120,6 +120,18 @@ export async function cancelCharacterModulePurchase(input: {
       ])
       if (!stats || !learned) throw new Error("This module is not owned from the selected constellation.")
       if (!(learned.is_purchase === true || Number(learned.purchase_cost ?? 0) > 0)) throw new Error("This module was not added through a Laboratory purchase and cannot be cancelled here.")
+
+      // Only persisted character_skills count here. Drafts live in the separate
+      // drafts table and intentionally do not prevent a purchase cancellation.
+      const savedSkills = await db.character_skills.where({ character_id: characterId }).toArray()
+      const savedSkillIds = savedSkills.map((skill) => skill.id)
+      if (savedSkillIds.length > 0) {
+        const savedSkillModules = await db.character_skill_modules
+          .where("character_skill_id").anyOf(savedSkillIds).toArray()
+        if (savedSkillModules.some((entry) => entry.module_id === moduleId)) {
+          throw new Error("This module is used by a saved skill. Remove it from that skill before cancelling the purchase.")
+        }
+      }
 
       const refunded = Math.max(0, Math.ceil(Number(learned.purchase_cost ?? 0)))
       const existingProgress = await db.character_constellation_progress.where("[character_id+catalog_id]").equals([characterId, catalogId]).first()

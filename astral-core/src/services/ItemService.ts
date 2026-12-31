@@ -10,9 +10,10 @@ import type {
 } from "../types/Types"
 import { fetchModulesByIds } from "./ModuleService"
 import { fetchSkillsByIdsFull } from "./SkillService"
+import { resolveItemModuleVariant } from "./moduleVariants"
 
 // Bump the key when a new item relation is introduced so stale local catalogs refresh.
-const CACHE_KEY = "astral_items_last_fetch_v2"
+const CACHE_KEY = "astral_items_last_fetch_v3"
 const CACHE_TTL = import.meta.env.DEV ? 5_000 : 10 * 60 * 1000
 
 interface ItemPassiveEffectRow extends ItemPassiveEffect { item_id: string; position: number }
@@ -38,17 +39,21 @@ function mapItemRow(
 ): Item {
   const resolvedPassiveEffects = passiveEffects.length > 0 ? passiveEffects : parseLegacyPassiveEffect(row)
   const resolvedSkillIds = skillIds.length > 0 ? skillIds : row.skill_id ? [String(row.skill_id)] : []
+  const itemType = (row.item_type ?? "equipment") as ItemType
   return {
     ...row,
     contentType: row.content_type ?? "item",
-    item_type: (row.item_type ?? "equipment") as ItemType,
+    item_type: itemType,
     icon: row.icon ?? "",
     passive_effects_data: resolvedPassiveEffects,
     skill_ids: resolvedSkillIds,
     module_ids: moduleIds,
     stat_modifiers_data: statModifiers,
     skills: resolvedSkillIds.map((id) => skillById[id]).filter((skill): skill is SkillWithModules => Boolean(skill)),
-    modules: moduleIds.map((id) => moduleById[id]).filter((module): module is Module => Boolean(module)),
+    modules: moduleIds
+      .map((id) => moduleById[id])
+      .filter((module): module is Module => Boolean(module))
+      .map((module) => itemType === "component" ? resolveItemModuleVariant(module) : module),
   } as Item
 }
 

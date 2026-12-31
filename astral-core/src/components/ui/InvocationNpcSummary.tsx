@@ -150,15 +150,15 @@ export default function InvocationNpcSummary({
             const characterValue = characterStats?.[stat.computedKey]
             const hasCharacterValue = inherited && typeof characterValue === "number" && Number.isFinite(characterValue)
             const die = hasCharacterValue ? characterValue : npc.primary[stat.npcKey]
-            const inheritedLabel = hasCharacterValue ? " · Character" : inherited ? " · Inherited" : ""
+            const inheritedLabel = hasCharacterValue ? "Character" : inherited ? " · Inherited" : ""
             const title = hasCharacterValue
-              ? `Uses the character's ${stat.label} die when this invocation is used.`
+              ? `Uses the character's ${stat.label} for invocation.`
               : inherited
-                ? `Inherits the character's ${stat.label} die when an active character sheet is available.`
+                ? `Inherits the character's ${stat.label}.`
                 : undefined
             return <div className={inherited ? "is-inherited" : ""} key={stat.label} title={title}>
               <div className="invocation-npc-primary-die"><StatDie stat={stat.statKey} size={18} /><strong>d{die}</strong></div>
-              <span>{stat.label}{inheritedLabel}</span>
+              <span>{inheritedLabel}</span>
             </div>
           })}
         </div>

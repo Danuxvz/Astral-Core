@@ -11,6 +11,7 @@ import { useComputedSecondaryStats } from "../../../manager/DerivedStats"
 import { buildCharacterSkillView, buildPerkGrantedSkills } from "../../../manager/characterSkillUtils"
 import SkillCard from "../Catalog/skills/SkillCard"
 import SkillDetailView from "../Catalog/skills/SkillDetailView"
+import PerkDetail from "../Catalog/perks/PerkDetail"
 import ContentDetailModal from "../../ui/ContentDetailModal"
 import RichText from "../../ui/RichText"
 import "../../styles/CharacterManagerCompactOverrides.scss"
@@ -62,6 +63,7 @@ export default function CharacterSummary({ onPublishableChange }: CharacterSumma
   const [perkModuleRows, setPerkModuleRows] = useState<CharacterPerkModule[]>([])
   const [referencesLoaded, setReferencesLoaded] = useState(false)
   const [selectedSkill, setSelectedSkill] = useState<SkillWithModules | null>(null)
+  const [selectedPerk, setSelectedPerk] = useState<Perk | null>(null)
   const restrictionDefs = useSkillRestrictionStore((state) => state.defs)
   const restrictionsLoaded = useSkillRestrictionStore((state) => state.loaded)
   const loadRestrictionDefs = useSkillRestrictionStore((state) => state.load)
@@ -208,7 +210,7 @@ export default function CharacterSummary({ onPublishableChange }: CharacterSumma
     {referencesLoaded && perkGroups.length > 0 && <section className="character-summary-block">
       <div className="character-summary-block-heading"><h3>Perks</h3></div>
       <div className="character-summary-perk-groups">
-        {perkGroups.map((group) => <div className="character-summary-perk-group" key={group.coreId}><h4>{group.coreName}</h4><div className="character-summary-perk-list">{group.perks.map(({ key, perk }) => <div className="character-summary-perk" key={key}>{perk.icon && <span className="character-summary-perk-icon">{perk.icon}</span>}<span>{perk.name}</span></div>)}</div></div>)}
+        {perkGroups.map((group) => <div className="character-summary-perk-group" key={group.coreId}><h4>{group.coreName}</h4><div className="character-summary-perk-list">{group.perks.map(({ key, perk }) => <button type="button" className="character-summary-perk" key={key} onClick={() => setSelectedPerk(perk)} aria-label={`View ${perk.name}`} title={`View ${perk.name}`}>{perk.icon && <span className="character-summary-perk-icon">{perk.icon}</span>}<span>{perk.name}</span></button>)}</div></div>)}
       </div>
     </section>}
 
@@ -234,6 +236,7 @@ export default function CharacterSummary({ onPublishableChange }: CharacterSumma
     </section>}
 
     <ContentDetailModal item={selectedSkill} DetailView={SummarySkillDetail} onClose={() => setSelectedSkill(null)} />
+    <ContentDetailModal item={selectedPerk} DetailView={PerkDetail} onClose={() => setSelectedPerk(null)} />
     <section className="character-summary-publishable">
       <label className="character-summary-publishable-control"><input type="checkbox" checked={data.character.status === "active"} onChange={(event) => { void onPublishableChange(event.target.checked) }} /><span><strong>Public</strong></span></label>
     </section>

@@ -26,6 +26,8 @@ import { resolveModuleVariant } from "../../../../services/moduleVariants"
 import SlotGrid, { type GridSlot } from "../../../ui/SlotGrid"
 import SlotListView from "../../../ui/SlotListView"
 import ModulePickerModal from "../../../ui/ModulePickerModal"
+import ContentDetailModal from "../../../ui/ContentDetailModal"
+import ModuleDetail from "../../Catalog/modules/ModuleDetail"
 import HoverPopup from "../../../ui/HoverPopup"
 import BatteryIcon from "../../../ui/BatteryIcon"
 import SkillTypeIcon from "../../../ui/SkillTypeIcon"
@@ -119,7 +121,9 @@ export default function SkillEditor({
 				statB: initialData.stat_b,
 				moduleIds: initialData.modules.map((m) => m?.module_id ?? null),
 				moduleCatalogIds: initialData.modules.map((m) =>
-					m?.catalog_id ?? m?.module?.source_catalog_id ?? m?.module?.origin_catalog_id ?? null
+					m?.catalog_id === undefined
+						? m?.module?.source_catalog_id ?? m?.module?.origin_catalog_id ?? null
+						: m.catalog_id
 				),
 				restrictionIds: initialData.restriction_ids,
 			}
@@ -148,6 +152,7 @@ export default function SkillEditor({
 	const [restrictionIds, setRestrictionIds] = useState<string[]>(seeded.restrictionIds)
 
 	const [pickerIndex, setPickerIndex] = useState<number | null>(null)
+	const [selectedModuleIndex, setSelectedModuleIndex] = useState<number | null>(null)
 	const [detailed, setDetailed] = useState(false)
 	const [saving, setSaving] = useState(false)
 	const [deleting, setDeleting] = useState(false)
@@ -186,8 +191,7 @@ export default function SkillEditor({
 				if (!id) return null
 				const base = modulesById[id] ?? initialModulesById[id] ?? null
 				if (!base) return null
-				const catalogId = moduleCatalogIds[index] ?? base.origin_catalog_id ?? null
-				return resolveModuleVariant(base, catalogId)
+				return resolveModuleVariant(base, moduleCatalogIds[index] ?? null)
 			}),
 		[moduleIds, moduleCatalogIds, modulesById, initialModulesById]
 	)
@@ -237,13 +241,32 @@ export default function SkillEditor({
 							module_id: m.id,
 							position: i,
 							sp_cost: m.tier,
-							catalog_id: moduleCatalogIds[i] ?? m.source_catalog_id ?? m.origin_catalog_id ?? null,
+							catalog_id: moduleCatalogIds[i] ?? null,
 							module: m,
 						}
 					: null
 			),
 		[modules, moduleCatalogIds, skillId]
 	)
+
+	const selectedDetailModule = selectedModuleIndex === null
+		? null
+		: (() => {
+				const id = moduleIds[selectedModuleIndex]
+				if (!id) return null
+				const base = modulesById[id] ?? initialModulesById[id] ?? null
+				return base ? { ...base, source_catalog_id: moduleCatalogIds[selectedModuleIndex] ?? null } : null
+			})()
+	const ModuleDetailWithVersion = useMemo(() => function SelectedStudioSkillModuleDetail({ item }: { item: Module }) {
+		return <ModuleDetail item={item} onVariantChange={(catalogId) => {
+			if (selectedModuleIndex === null) return
+			setModuleCatalogIds((current) => {
+				const next = [...current]
+				next[selectedModuleIndex] = catalogId
+				return next
+			})
+		}} />
+	}, [selectedModuleIndex])
 
 	const availableRestrictions = allRestrictions.filter(
 		(r) => !restrictionIds.includes(r.id)
@@ -285,7 +308,7 @@ export default function SkillEditor({
 		})
 		setModuleCatalogIds((prev) => {
 			const next = [...prev]
-			next[index] = module.source_catalog_id ?? module.origin_catalog_id ?? null
+			next[index] = module.source_catalog_id ?? null
 			return next
 		})
 	}
@@ -416,7 +439,7 @@ export default function SkillEditor({
 						module_id: mid,
 						position: i,
 						sp_cost: m.tier,
-						catalog_id: moduleCatalogIds[i] ?? m.source_catalog_id ?? m.origin_catalog_id ?? null,
+						catalog_id: moduleCatalogIds[i] ?? null,
 					}
 				})
 				.filter(Boolean) as any[]
@@ -573,7 +596,7 @@ export default function SkillEditor({
 					</button>
 				</div>
 				{detailed ? (
-					<SlotListView slots={gridSlots} />
+					<SlotListView slots={gridSlots} onModuleClick={(_, index) => setSelectedModuleIndex(index)} />
 				) : (
 					<SlotGrid
 						slots={gridSlots}
@@ -643,6 +666,8 @@ export default function SkillEditor({
 					</div>
 				</div>
 			)}
+
+			<ContentDetailModal item={selectedDetailModule} DetailView={ModuleDetailWithVersion} onClose={() => setSelectedModuleIndex(null)} />
 
 			{pickerIndex !== null && (
 				<ModulePickerModal

@@ -317,3 +317,45 @@
 .catalog-module-icon[data-colorless="true"] .module-icon--image {
   filter: grayscale(1);
 }
+
+
+.skill-editor-invocation-options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem 0.65rem;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid #405873;
+  border-radius: 7px;
+  background: rgba(16, 30, 48, 0.82);
+}
+.skill-editor-invocation-options > .skill-editor-row-label { flex: 0 0 100%; }
+.skill-editor-invocation-options label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 30px;
+  padding: 0.3rem 0.5rem;
+  border: 1px solid #354d6b;
+  border-radius: 5px;
+  background: #162a43;
+  color: #cbdcf0;
+  font-size: 0.73rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+.skill-editor-invocation-options label:hover {
+  border-color: #7199c7;
+  background: #1c3554;
+  color: #f0f5fc;
+}
+.skill-editor-invocation-options input {
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  accent-color: #8bb8ff;
+}
+.skill-editor-invocation-options input:focus-visible {
+  outline: 2px solid #8bb8ff;
+  outline-offset: 2px;
+}

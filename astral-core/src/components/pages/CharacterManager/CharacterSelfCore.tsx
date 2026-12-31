@@ -283,7 +283,7 @@ export default function CharacterSelfCore() {
             await updateJob(existing.id, jobFields); changed = true
           }
         }
-      } catch (jobError) { console.error("Could not reconcile jobs granted by perks", jobError) }
+      } catch (jobError) { console.error("Could not reconcile perk jobs", jobError) }
       finally { jobReconcileBusy.current = false; if (changed) void syncCharacter() }
     }
     void reconcile()

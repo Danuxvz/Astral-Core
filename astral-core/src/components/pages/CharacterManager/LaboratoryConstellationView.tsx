@@ -80,6 +80,7 @@ export default function LaboratoryConstellationView({
   const classIsUnlocked = (core: AstralCore) => core.id === initialAstralCoreId || ownedCoreIds.includes(core.id)
   const statProgressionsUsed = new Set(ownedStatNodeIds).size
   const statProgressionsRemaining = Math.max(0, totalLevels - statProgressionsUsed)
+  const statProgressionsExcess = Math.max(0, statProgressionsUsed - totalLevels)
 
   const handleStatNodeClick = (node: StatTreeNode) => {
     if (node.stat === "stat" && !ownedStatNodeIds.includes(node.id)) { setPendingStatNode(node); return }
@@ -159,13 +160,16 @@ export default function LaboratoryConstellationView({
         </div>
       </div>
 
-      { statProgressionsRemaining > 0 && <div className="stat-tree-available-notice" style={{ "--stat-tree-notice-color": color } as React.CSSProperties} role="status"><strong>{statProgressionsRemaining}</strong> mejora{statProgressionsRemaining === 1 ? "" : "s"} de stats pendiente{statProgressionsRemaining === 1 ? "" : "s"} por escoger</div>}
+      {statProgressionsExcess > 0
+        ? <div className="stat-tree-available-notice is-error" role="alert"><strong>{statProgressionsExcess}</strong> mejoras de estadística por remover</div>
+        : statProgressionsRemaining > 0
+          ? <div className="stat-tree-available-notice" style={{ "--stat-tree-notice-color": color } as React.CSSProperties} role="status"><strong>{statProgressionsRemaining}</strong> mejora{statProgressionsRemaining === 1 ? "" : "s"} de stats pendiente{statProgressionsRemaining === 1 ? "" : "s"} por escoger</div>
+          : null}
 
       <div className="cv-dome-wrapper">
         <svg className="cv-dome" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMin slice" aria-hidden="true">
           <defs><linearGradient id="laboratory-cv-dome-gradient" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor={color} stopOpacity={0.28} /><stop offset="100%" stopColor={color} stopOpacity={0} /></linearGradient></defs>
-          <path d="M 0,440 Q 800,-240 1600,440 L 1600,900 L 0,900 Z" fill="url(#laboratory-cv-dome-gradient)" />
-          <path d="M 0,440 Q 800,-240 1600,440" fill="none" stroke={color} strokeWidth={2} strokeOpacity={0.55} />
+          <path d="M 0,500 Q 800,-360 1600,500 L 1600,900 L 0,900 Z" fill="url(#laboratory-cv-dome-gradient)" />
         </svg>
         <header className="cv-header">
           {!isCentral && <button type="button" className="cv-arrow cv-arrow--left" onClick={onPrevious} aria-label="Previous constellation"><ArrowIcon direction="left" /></button>}
@@ -173,6 +177,11 @@ export default function LaboratoryConstellationView({
           {!isCentral && <button type="button" className="cv-arrow cv-arrow--right" onClick={onNext} aria-label="Next constellation"><ArrowIcon direction="right" /></button>}
         </header>
         <div className="cv-body">
+          {cores.length > 0 && <section className="cv-cores"><div className="cv-cores-label">Astral Cores</div><div className="cv-cores-list">{cores.map((core) => {
+            const unlocked = classIsUnlocked(core)
+            return <button key={core.id} type="button" className={`astral-core-chip${unlocked ? " is-owned" : " is-unowned"}`} style={{ "--core-color": color } as React.CSSProperties} onClick={() => openCoreWithPerks(core)}><span className="astral-core-chip-icon">{core.icon ? <ModuleIcon icon={core.icon} alt="" size={20} /> : "◆"}</span><span className="astral-core-chip-name">{core.name}</span></button>
+          })}</div></section>}
+
           {mode === "modules" ? (
             <section className="cv-modules-shop laboratory-modules-shop">
               {TIERS.map((tier) => {
@@ -191,10 +200,7 @@ export default function LaboratoryConstellationView({
             <StatTreeView catalog={catalog} cores={cores} interactive initialAstralCoreId={initialAstralCoreId} unlockedCoreIds={ownedCoreIds} ownedNodeIds={ownedStatNodeIds} ownedStatByNodeId={ownedStatByNodeId} levelsUsed={statProgressionsUsed} totalLevels={totalLevels} busyNodeId={busyStatNodeId} onNodeClick={handleStatNodeClick} />
           )}
 
-          {cores.length > 0 && <section className="cv-cores"><div className="cv-cores-label">Astral Cores</div><div className="cv-cores-list">{cores.map((core) => {
-            const unlocked = classIsUnlocked(core)
-            return <button key={core.id} type="button" className={`astral-core-chip${unlocked ? " is-owned" : " is-unowned"}`} style={{ "--core-color": color } as React.CSSProperties} onClick={() => openCoreWithPerks(core)}><span className="astral-core-chip-icon">{core.icon ? <ModuleIcon icon={core.icon} alt="" size={20} /> : "◆"}</span><span className="astral-core-chip-name">{core.name}</span></button>
-          })}</div></section>}
+
         </div>
       </div>
 

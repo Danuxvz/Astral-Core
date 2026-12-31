@@ -9,6 +9,8 @@ import { usePerkStore } from "../../../db/store/PerkStore"
 import SlotGrid, { type GridSlot } from "../../ui/SlotGrid"
 import SlotListView from "../../ui/SlotListView"
 import ModulePickerModal from "../../ui/ModulePickerModal"
+import ContentDetailModal from "../../ui/ContentDetailModal"
+import ModuleDetail from "../Catalog/modules/ModuleDetail"
 import { resolveModuleVariant } from "../../../services/moduleVariants"
 import BatteryIcon from "../../ui/BatteryIcon"
 import SkillTypeIcon from "../../ui/SkillTypeIcon"
@@ -85,7 +87,11 @@ export default function CharacterSkillEditorModal({
 
   const [skillId] = useState(draftPayload?.skillId ?? (isEditing && initialData?.created_by === ownerId ? initialData.id : crypto.randomUUID()))
   const seededModuleIds = draftPayload?.moduleIds ?? (initialData ? initialData.modules.map((slot) => slot?.module_id ?? null) : Array(BASE_SLOT_COUNT).fill(null))
-  const seededModuleCatalogIds = draftPayload?.moduleCatalogIds ?? (initialData ? initialData.modules.map((slot) => slot?.catalog_id ?? null) : Array(BASE_SLOT_COUNT).fill(null))
+  const seededModuleCatalogIds = draftPayload?.moduleCatalogIds ?? (initialData ? initialData.modules.map((slot) =>
+    slot?.catalog_id === undefined
+      ? slot?.module?.source_catalog_id ?? slot?.module?.origin_catalog_id ?? null
+      : slot.catalog_id
+  ) : Array(BASE_SLOT_COUNT).fill(null))
   const [name, setName] = useState(draftPayload?.name ?? initialData?.name ?? "")
   const [description, setDescription] = useState(draftPayload?.description ?? initialData?.description ?? "")
   const [statA, setStatA] = useState<StatKey>(draftPayload?.statA ?? initialData?.stat_a ?? "mig")
@@ -97,6 +103,7 @@ export default function CharacterSkillEditorModal({
   const [invocationInheritStats, setInvocationInheritStats] = useState(draftPayload?.invocationInheritStats ?? Boolean(initialData?.invocation_inherit_stats))
   const [invocationInheritSkills, setInvocationInheritSkills] = useState(draftPayload?.invocationInheritSkills ?? Boolean(initialData?.invocation_inherit_skills))
   const [pickerIndex, setPickerIndex] = useState<number | null>(null)
+  const [selectedModuleIndex, setSelectedModuleIndex] = useState<number | null>(null)
   const [detailed, setDetailed] = useState(false)
   const [saving, setSaving] = useState(false)
   const [deleting, setDeleting] = useState(false)
@@ -108,6 +115,42 @@ export default function CharacterSkillEditorModal({
     const base = ownedModuleById[id] ?? allModules.find((module) => module.id === id) ?? null
     return base ? resolveModuleVariant(base, moduleCatalogIds[index] ?? null) : null
   }), [moduleIds, moduleCatalogIds, ownedModuleById, allModules])
+  const ownedCatalogIdsByModule = useMemo(() => {
+    const result: Record<string, (string | null)[]> = {}
+    for (const row of ownedCharacterModules) {
+      const sourceCatalogId = row.catalog_id
+        ?? (row.source === "catalog" ? row.source_id ?? null : null)
+      const sources = result[row.module_id] ?? (result[row.module_id] = [])
+      if (sourceCatalogId) {
+        if (!sources.includes(sourceCatalogId)) sources.push(sourceCatalogId)
+      } else if (!sources.includes(null)) {
+        // A null source denotes the character's base/Self Core copy.
+        sources.push(null)
+      }
+    }
+    return result
+  }, [ownedCharacterModules])
+
+  useEffect(() => {
+    setModuleCatalogIds((current) => {
+      let changed = false
+      const next = current.map((catalogId, index) => {
+        const moduleId = moduleIds[index]
+        if (!moduleId) return catalogId
+        const availableVersions = ownedCatalogIdsByModule[moduleId]
+        if (!availableVersions?.length || availableVersions.includes(catalogId)) return catalogId
+
+        const preferredOrigin = ownedModuleById[moduleId]?.origin_catalog_id ?? null
+        const fallback = preferredOrigin && availableVersions.includes(preferredOrigin)
+          ? preferredOrigin
+          : availableVersions.find((id) => id !== null) ?? null
+        changed = true
+        return fallback
+      })
+      return changed ? next : current
+    })
+  }, [moduleIds, ownedCatalogIdsByModule, ownedModuleById])
+
   const restrictionById = useMemo(() => Object.fromEntries(ownedRestrictions.map((restriction) => [restriction.id, restriction])), [ownedRestrictions])
   const statRequirements = useMemo(() => getSkillStatRequirements(modules), [modules])
   const effectiveStatA = statRequirements[0] ?? statA
@@ -145,22 +188,29 @@ export default function CharacterSkillEditorModal({
     module,
   }) : null), [modules, moduleCatalogIds, initialData?.id])
 
+  const selectedDetailModule = selectedModuleIndex === null
+    ? null
+    : (() => {
+        const id = moduleIds[selectedModuleIndex]
+        if (!id) return null
+        const base = ownedModuleById[id] ?? allModules.find((module) => module.id === id) ?? null
+        return base ? { ...base, source_catalog_id: moduleCatalogIds[selectedModuleIndex] ?? null } : null
+      })()
+  const ModuleDetailWithVersion = useMemo(() => function SelectedSkillModuleDetail({ item }: { item: Module }) {
+    const ownedVersions = ownedCatalogIdsByModule[item.id] ?? []
+    return <ModuleDetail item={item} availableCatalogIds={ownedVersions} onVariantChange={(catalogId) => {
+      if (selectedModuleIndex === null) return
+      setModuleCatalogIds((current) => {
+        const next = [...current]
+        next[selectedModuleIndex] = catalogId
+        return next
+      })
+    }} />
+  }, [selectedModuleIndex, ownedCatalogIdsByModule])
+
   const availableRestrictions = ownedRestrictions.filter((restriction) => !restrictionIds.includes(restriction.id))
   const canAddRestriction = restrictionIds.length < restrictionLimit && availableRestrictions.length > 0
   const ownedModuleIds = ownedModules.map((module) => module.id)
-  const ownedCatalogIdsByModule = useMemo(() => {
-    const result: Record<string, (string | null)[]> = {}
-    for (const row of ownedCharacterModules) {
-      const sourceCatalogId = row.catalog_id
-        ?? (row.source === "catalog" ? row.source_id ?? null : null)
-      if (sourceCatalogId) {
-        const sources = result[row.module_id] ?? (result[row.module_id] = [])
-        if (!sources.includes(sourceCatalogId)) sources.push(sourceCatalogId)
-      }
-    }
-    return result
-  }, [ownedCharacterModules])
-
   const makePayload = (): CharacterSkillSavePayload => ({
     skillId,
     name: name.trim(),
@@ -191,8 +241,8 @@ export default function CharacterSkillEditorModal({
     latestPayloadRef.current = makePayload()
   }, [snapshot])
 
-  // Closing the modal without pressing Save commits the current form into the
-  // local Drafts collection. It never charges SP or changes the active skill.
+  // Dismissing the editor by clicking outside or pressing Escape preserves the
+  // current form as a draft. Explicit Cancel/X suppresses this cleanup save.
   useEffect(() => () => {
     if (saveCompletedRef.current || latestSnapshotRef.current === lastPersistedRef.current) return
     const payload = latestPayloadRef.current
@@ -202,13 +252,22 @@ export default function CharacterSkillEditorModal({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
+  const handleCancel = () => {
+    if (saving || deleting) return
+    // Explicit cancellation discards only this editing session. If this editor
+    // was opened from a saved draft, that prior draft remains unchanged.
+    saveCompletedRef.current = true
+    onClose()
+  }
+
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !saving && !deleting && pickerIndex === null) onClose()
+      if (event.key === "Escape" && !saving && !deleting && pickerIndex === null && selectedModuleIndex === null) onClose()
     }
     window.addEventListener("keydown", onKey)
     return () => window.removeEventListener("keydown", onKey)
-  }, [onClose, saving, deleting, pickerIndex])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [onClose, saving, deleting, pickerIndex, selectedModuleIndex])
 
   const setModuleAt = (index: number, module: Module) => {
     const candidate = modules.map((current, currentIndex) => currentIndex === index ? module : current)
@@ -277,12 +336,12 @@ export default function CharacterSkillEditorModal({
 
   const dialog = (
     <div className="character-skill-editor-backdrop" onMouseDown={(event) => {
-      if (event.target === event.currentTarget && !saving && !deleting && pickerIndex === null) onClose()
+      if (event.target === event.currentTarget && !saving && !deleting && pickerIndex === null && selectedModuleIndex === null) onClose()
     }}>
       <section className="character-skill-editor-modal" role="dialog" aria-modal="true" aria-labelledby="character-skill-editor-title">
         <header className="character-skill-editor-header">
           <div><span className="character-section-eyebrow">Character skills</span><h2 id="character-skill-editor-title">{isEditing ? "Edit skill" : "Create skill"}</h2></div>
-          <button type="button" className="character-skill-modal-close" onClick={onClose} disabled={saving || deleting} aria-label="Close">×</button>
+          <button type="button" className="character-skill-modal-close" onClick={handleCancel} disabled={saving || deleting} aria-label="Close">×</button>
         </header>
 
         <form className="character-skill-editor-form" onSubmit={handleSubmit}>
@@ -320,7 +379,7 @@ export default function CharacterSkillEditorModal({
 
             <section className="skill-editor-slots-section">
               <div className="skill-editor-slots-header"><span className="skill-editor-row-label">Modules</span><button type="button" className="skill-editor-view-toggle" onClick={() => setDetailed((value) => !value)}>{detailed ? "Compact view" : "Detailed view"}</button></div>
-              {detailed ? <SlotListView slots={gridSlots} /> : <SlotGrid slots={gridSlots} mode="edit" colorlessIcons={false} iconSize={64} onSlotClick={(index) => setPickerIndex(index)} onSlotRemove={removeModule} onSlotDrop={moveModule} />}
+              {detailed ? <SlotListView slots={gridSlots} versionLabelMode="selected" onModuleClick={(_, index) => setSelectedModuleIndex(index)} /> : <SlotGrid slots={gridSlots} mode="edit" colorlessIcons={false} iconSize={64} onSlotClick={(index) => setPickerIndex(index)} onSlotRemove={removeModule} onSlotDrop={moveModule} />}
             </section>
 
             <section className="skill-editor-desc-section"><span className="skill-editor-row-label">Description</span><textarea className="skill-editor-textarea" value={description} onChange={(event) => setDescription(event.target.value)} placeholder="Describe the skill…" rows={4} /></section>
@@ -330,12 +389,14 @@ export default function CharacterSkillEditorModal({
             <label className="character-skill-publish-control"><input type="checkbox" checked={publish} onChange={(event) => setPublish(event.target.checked)} /><span><strong>Publish this skill</strong><small>Published skills become visible in the public Compendium.</small></span></label>
             <div className="character-skill-editor-actions">
               {onDelete && <button type="button" className="character-skill-delete-button" onClick={() => void handleDelete()} disabled={saving || deleting}>{deleting ? "Removing…" : "Remove skill"}</button>}
-              <button type="button" className="character-skill-cancel-button" onClick={onClose} disabled={saving || deleting}>Cancel</button>
+              <button type="button" className="character-skill-cancel-button" onClick={handleCancel} disabled={saving || deleting}>Cancel</button>
               <button type="submit" className="skill-editor-save" disabled={saving || deleting || spAfterSave < 0}>{saving ? "Saving…" : `Save · ${totalSP} SP`}</button>
             </div>
           </footer>
         </form>
       </section>
+
+      <ContentDetailModal item={selectedDetailModule} DetailView={ModuleDetailWithVersion} onClose={() => setSelectedModuleIndex(null)} />
 
       {pickerIndex !== null && <ModulePickerModal
         availableModules={ownedModules}

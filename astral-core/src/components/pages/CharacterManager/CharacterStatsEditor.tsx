@@ -97,13 +97,11 @@ export default function CharacterStatsEditor() {
           })}
           <div className="character-stats-secondary-field character-slot-stat">
             <div className="character-stats-secondary-value"><span>EQUIP</span><strong>{slots.equipmentUsed}/{slots.equipmentAvailable}</strong></div>
-            <small>Slots used / available</small>
             <label htmlFor="character-secondary-equip">Temporary modifier</label>
             <FormInput id="character-secondary-equip" type="number" step={1} value={data.secondaryStats.equip_temp ?? 0} onChange={(event) => updateSecondary("equip_temp", Number(event.target.value))} />
           </div>
           <div className="character-stats-secondary-field character-slot-stat">
             <div className="character-stats-secondary-value"><span>JOBS</span><strong>{slots.jobsUsed}/{slots.jobsAvailable}</strong></div>
-            <small>Slots used / available</small>
             <label htmlFor="character-secondary-jobs">Temporary modifier</label>
             <FormInput id="character-secondary-jobs" type="number" step={1} value={data.secondaryStats.jobs_temp ?? 0} onChange={(event) => updateSecondary("jobs_temp", Number(event.target.value))} />
           </div>

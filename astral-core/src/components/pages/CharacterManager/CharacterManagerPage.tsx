@@ -42,6 +42,7 @@ export default function CharacterManagerPage() {
   const updateCharacter = useCharacterStore((state) => state.updateCharacter)
   const patchCharacter = useCharacterManagerStore((state) => state.patchCharacter)
   const isLoadingCharacter = useCharacterStore((state) => state.isLoading)
+  const loadedCharacterId = useCharacterStore((state) => state.data?.character.id ?? null)
   const characterLoadError = useCharacterStore((state) => state.error)
   const [sidebarOpen, setSidebarOpen] = useState(true)
   const [hasLoadedLocalRoster, setHasLoadedLocalRoster] = useState(false)
@@ -104,8 +105,8 @@ export default function CharacterManagerPage() {
   }, [sessionLoading, userId, loadCharacters, loadCharacter, clearCharacterList, clearCharacter])
 
   useEffect(() => {
-    clearCharacter()
     if (selectedCharacterId) void loadCharacter(selectedCharacterId)
+    else clearCharacter()
   }, [selectedCharacterId, loadCharacter, clearCharacter])
 
   const selectedCharacter = characters.find((character) => character.id === selectedCharacterId) ?? null
@@ -233,7 +234,7 @@ export default function CharacterManagerPage() {
         <section className="character-workspace">
           <CharacterSectionNav activeSection={activeSection} onSelect={setActiveSection} />
 
-          {sessionLoading || (userId && !hasLoadedLocalRoster) || (!hasLoadedLocalRoster && isLoadingCharacters) || (selectedCharacterId && isLoadingCharacter) ? (
+          {sessionLoading || (userId && !hasLoadedLocalRoster) || (!hasLoadedLocalRoster && isLoadingCharacters) || (selectedCharacterId && isLoadingCharacter && loadedCharacterId !== selectedCharacterId) ? (
             <div className="character-manager-message">Loading your characters…</div>
           ) : !session ? (
             <div className="character-manager-message"><h2>Sign in to manage characters</h2><p>{""}</p></div>
@@ -244,7 +245,7 @@ export default function CharacterManagerPage() {
           ) : (
             <>
               {syncError && <div className="character-manager-sync-warning" role="status">{syncError}</div>}
-              <CharacterSectionContent section={activeSection} onPublishableChange={handlePublishableChange} />
+              <CharacterSectionContent key={selectedCharacterId ?? "no-character"} section={activeSection} onPublishableChange={handlePublishableChange} />
             </>
           )}
         </section>

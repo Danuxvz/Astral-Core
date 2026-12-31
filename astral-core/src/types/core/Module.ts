@@ -48,6 +48,15 @@ export interface ModuleVariant {
   updated_at?: string
 }
 
+/** A standalone overlay for Component items; it is independent of Catalogs. */
+export interface ItemModuleVariant {
+  module_id: string
+  overrides: ModuleVariantOverrides
+  extra_tags: string[]
+  removed_tags: string[]
+  updated_at?: string
+}
+
 /** One canonical record per conceptual module. */
 export interface Module extends BaseContent {
   tier: number
@@ -64,6 +73,8 @@ export interface Module extends BaseContent {
   /** Original constellation used as the default catalogue presentation. */
   origin_catalog_id?: string | null
   variants?: ModuleVariant[]
+  /** Runtime-only overlay used by Component items; never creates a Catalog. */
+  item_only_variant?: ItemModuleVariant | null
   /** Runtime-only source selection for a module chosen from a constellation. */
   source_catalog_id?: string | null
   /** Published NPC linked to a range module whose range_type is invocation. */

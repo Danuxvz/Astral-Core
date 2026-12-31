@@ -105,6 +105,12 @@ interface CharacterStore {
   removeStatModifier: (modId: string) => Promise<void>
 }
 
+// Keep the last complete local snapshot for each character in memory. When the
+// roster selection changes, the previous character can be replaced immediately
+// by its cached local copy while Dexie is refreshed in the background.
+const characterDataCache = new Map<string, CharacterFullData>()
+let characterLoadSequence = 0
+
 export const useCharacterStore = create<CharacterStore>((set, get) => ({
   data: null,
   isLoading: false,
@@ -112,8 +118,17 @@ export const useCharacterStore = create<CharacterStore>((set, get) => ({
 
   /* ----------------- loadCharacter ----------------- */
   loadCharacter: async (characterId, silent = false) => {
-    if (!silent) set({ isLoading: true, error: null })
-    else set({ error: null })
+    const requestSequence = ++characterLoadSequence
+    const cachedData = characterDataCache.get(characterId) ?? null
+    const currentData = get().data?.character.id === characterId ? get().data : null
+    const immediateData = cachedData ?? currentData
+
+    if (immediateData) {
+      set({ data: immediateData, isLoading: false, error: null })
+    } else {
+      set({ data: null, isLoading: !silent, error: null })
+    }
+
     try {
       const [
         character,
@@ -139,8 +154,10 @@ export const useCharacterStore = create<CharacterStore>((set, get) => ({
         db.stat_modifiers.where({ character_id: characterId }).toArray(),
       ])
 
+      if (requestSequence !== characterLoadSequence) return
       if (!character || !stats || !secondaryStats) {
-        set({ error: 'Character data incomplete', isLoading: false })
+        if (immediateData) set({ data: immediateData, isLoading: false, error: null })
+        else set({ error: "Character data incomplete", isLoading: false })
         return
       }
 
@@ -155,30 +172,35 @@ export const useCharacterStore = create<CharacterStore>((set, get) => ({
           ])
         : [[], []]
 
-      set({
-        data: {
-          character,
-          stats,
-          secondaryStats,
-          skills,
-          skillModules: filteredSkillModules,
-          skillRestrictions: filteredSkillRestrictions,
-          modules,
-          items,
-          jobs,
-          perks,
-          archetypes,
-          statModifiers,
-        },
-        isLoading: false,
-      })
+      if (requestSequence !== characterLoadSequence) return
+      const loadedData: CharacterFullData = {
+        character,
+        stats,
+        secondaryStats,
+        skills,
+        skillModules: filteredSkillModules,
+        skillRestrictions: filteredSkillRestrictions,
+        modules,
+        items,
+        jobs,
+        perks,
+        archetypes,
+        statModifiers,
+      }
+      characterDataCache.set(characterId, loadedData)
+      set({ data: loadedData, isLoading: false, error: null })
     } catch (err) {
-      console.error('Failed to load character', err)
-      set({ error: 'Failed to load character', isLoading: false })
+      if (requestSequence !== characterLoadSequence) return
+      console.error("Failed to load character", err)
+      if (immediateData) set({ data: immediateData, error: null, isLoading: false })
+      else set({ error: "Failed to load character", isLoading: false })
     }
   },
 
-  clearCharacter: () => set({ data: null, error: null }),
+  clearCharacter: () => {
+    characterLoadSequence += 1
+    set({ data: null, error: null, isLoading: false })
+  },
 
   /* ----------------- character meta ----------------- */
   updateCharacter: async (partial) => {
@@ -475,3 +497,8 @@ export const useCharacterStore = create<CharacterStore>((set, get) => ({
     })
   },
 }))
+
+
+useCharacterStore.subscribe((state) => {
+  if (state.data) characterDataCache.set(state.data.character.id, state.data)
+})

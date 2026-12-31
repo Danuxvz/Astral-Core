@@ -231,3 +231,37 @@
   outline: 2px solid #c4b5fd;
   outline-offset: 2px;
 }
+
+
+.module-variant-editor-scope {
+  display: flex;
+  gap: 0.3rem;
+  padding: 0.22rem;
+  border: 1px solid #344d70;
+  border-radius: 7px;
+  background: #0b1a2f;
+}
+.module-variant-editor-scope button {
+  flex: 1 1 0;
+  min-height: 32px;
+  padding: 0.35rem 0.55rem;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: transparent;
+  color: #9eb2cf;
+  font: inherit;
+  font-size: 0.72rem;
+  font-weight: 750;
+  cursor: pointer;
+}
+.module-variant-editor-scope button:hover { background: rgba(95, 133, 184, 0.14); color: #edf4ff; }
+.module-variant-editor-scope button.is-active {
+  border-color: #597ca9;
+  background: #24466e;
+  color: #fff;
+}
+.module-variant-editor-context {
+  color: #9eb2cf;
+  font-size: 0.69rem;
+}
+.module-variant-editor-context strong { color: #dce8f8; }
