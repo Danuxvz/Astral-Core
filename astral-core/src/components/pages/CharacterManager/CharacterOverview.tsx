@@ -125,20 +125,23 @@ export default function CharacterOverview({ character, onCreateCharacter, onImag
               {PRIMARY_STATS.map(({ key, tempKey, label }) => {
                 const base = activeData.stats[key]
                 const statKey = String(key).replace("_dice", "")
-                const permanentModifier = activeData.statModifiers
-                  .filter((item) => item.stat === statKey && item.type === "flat")
+                const permanentUpgrade = activeData.statModifiers
+                  .filter((item) => item.stat === statKey && item.type === "flat" && (item.source_type === "stat_progression" || item.source_type === "stat_tree_root"))
+                  .reduce((sum, item) => sum + item.value, 0)
+                const otherFlatModifier = activeData.statModifiers
+                  .filter((item) => item.stat === statKey && item.type === "flat" && item.source_type !== "stat_progression" && item.source_type !== "stat_tree_root")
                   .reduce((sum, item) => sum + item.value, 0)
                 const temporaryModifier = activeData.stats[tempKey]
-                const totalModifier = permanentModifier + temporaryModifier
+                const totalModifier = permanentUpgrade + otherFlatModifier + temporaryModifier
                 const tone = modifierTone(totalModifier)
-                const upgradedBase = base + permanentModifier
+                const upgradedBase = base + permanentUpgrade
                 return (
                   <div className="character-primary-stat" key={key}>
-                    <strong className={`character-primary-die ${tone}`}>d{clampPrimaryDie(upgradedBase + temporaryModifier)}</strong>
+                    <strong className={`character-primary-die ${tone}`}>d{clampPrimaryDie(upgradedBase + otherFlatModifier + temporaryModifier)}</strong>
                     <span className="character-stat-label">{label}</span>
-                    {totalModifier !== 0 && (
-                      <small className={`character-stat-modifier ${tone}`}>
-                        d{base}{permanentModifier !== 0 ? ` + (${permanentModifier})` : ""}{temporaryModifier !== 0 ? ` + (${temporaryModifier})` : ""}
+                    {(otherFlatModifier !== 0 || temporaryModifier !== 0) && (
+                      <small className={`character-stat-modifier ${modifierTone(otherFlatModifier + temporaryModifier)}`}>
+                        d{upgradedBase}{otherFlatModifier !== 0 ? ` + (${otherFlatModifier})` : ""}{temporaryModifier !== 0 ? ` + (${temporaryModifier})` : ""}
                       </small>
                     )}
                   </div>

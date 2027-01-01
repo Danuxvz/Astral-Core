@@ -39,6 +39,7 @@ import CharacterSkillTemplateModal from "./CharacterSkillTemplateModal"
 import SkillDetailView from "../Catalog/skills/SkillDetailView"
 import CharacterValueStrip from "./CharacterValueStrip"
 import "../../styles/CharacterSkills.scss"
+import "../../styles/CharacterSkillsCollapse.scss"
 import "../../styles/CharacterSkillDrafts.scss"
 import "../../styles/CharacterManagerCompactOverrides.scss"
 
@@ -730,7 +731,7 @@ export default function CharacterSkills() {
               setDraggingSkillIndex(index)
             }} onDragEnd={() => setDraggingSkillIndex(null)} aria-hidden="true" />
             <div className={`character-skill-card-content${draggingSkillIndex === index ? " is-dragging" : ""}`} draggable={false}>
-              <SkillDetailView item={entry.skill} restrictionDefinitions={restrictionDefinitions} showTags={false} iconOnlyModuleToggle showRestrictionTitle={false} />
+              <SkillDetailView item={entry.skill} restrictionDefinitions={restrictionDefinitions} showTags={false} iconOnlyModuleToggle showRestrictionTitle={true} collapsible />
             </div>
             {entry.kind === "draft" ? <>
               <span className="character-skill-card-origin">Draft</span>

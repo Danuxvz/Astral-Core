@@ -3,12 +3,14 @@ import { useCharacterStore } from "../../../manager/CharacterStore"
 import { db } from "../../../db/Dexie"
 import { runSync } from "../../../db/sync/SyncManager"
 import { fetchItemsByIds } from "../../../services/ItemService"
+import { reconcileCharacterResourceMaxima } from "../../../manager/ResourceMaxima"
 
 /** Mirrors each equipped equipment copy's catalog bonuses into the existing stat_modifiers table. */
 export default function CharacterEquipmentModifierSync() {
   const data = useCharacterStore((state) => state.data)
   const addStatModifier = useCharacterStore((state) => state.addStatModifier)
   const removeStatModifier = useCharacterStore((state) => state.removeStatModifier)
+  const updateSecondaryStats = useCharacterStore((state) => state.updateSecondaryStats)
   const characterId = data?.character.id ?? null
   const ownerId = data?.character.user_id ?? data?.character.created_by ?? null
   const equippedRows = data?.items ?? []
@@ -17,6 +19,19 @@ export default function CharacterEquipmentModifierSync() {
     .map((row) => `${row.id}:${row.item_id}`)
     .sort()
     .join("|"), [equippedRows])
+
+  // The first local character snapshot can arrive before later equipment or
+  // stat-tree modifiers are reconciled. Keep full resources full as the
+  // effective maximum grows, without restoring HP/EP already spent.
+  useEffect(() => {
+    if (!data?.stats || !data.secondaryStats) return
+    const result = reconcileCharacterResourceMaxima(data.stats, data.secondaryStats, data.statModifiers)
+    if (result.changed) {
+      void updateSecondaryStats(result.patch).catch((error) => {
+        console.error("Could not reconcile character HP/EP with effective stat maxima", error)
+      })
+    }
+  }, [characterId, data?.stats, data?.secondaryStats, data?.statModifiers, updateSecondaryStats])
 
   useEffect(() => {
     if (!characterId) return

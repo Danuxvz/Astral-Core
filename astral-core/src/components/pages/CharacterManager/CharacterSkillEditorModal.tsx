@@ -386,7 +386,7 @@ export default function CharacterSkillEditorModal({
           </div>
 
           <footer className="character-skill-editor-footer">
-            <label className="character-skill-publish-control"><input type="checkbox" checked={publish} onChange={(event) => setPublish(event.target.checked)} /><span><strong>Publish this skill</strong><small>Published skills become visible in the public Compendium.</small></span></label>
+            <label className="character-skill-publish-control"><input type="checkbox" checked={publish} onChange={(event) => setPublish(event.target.checked)} /><span><strong>Publish skill</strong></span></label>
             <div className="character-skill-editor-actions">
               {onDelete && <button type="button" className="character-skill-delete-button" onClick={() => void handleDelete()} disabled={saving || deleting}>{deleting ? "Removing…" : "Remove skill"}</button>}
               <button type="button" className="character-skill-cancel-button" onClick={handleCancel} disabled={saving || deleting}>Cancel</button>

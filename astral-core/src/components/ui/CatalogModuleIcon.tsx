@@ -13,20 +13,24 @@ interface CatalogModuleIconProps {
   size?: number
   alt?: string
   catalogContext?: Catalog | null
+  /** Selected catalog version carried by a skill-module slot relationship. */
+  catalogId?: string | null
   allowAbyssalTint?: boolean
   colorless?: boolean
 }
 
-export default function CatalogModuleIcon({ module, size = 40, alt, catalogContext, allowAbyssalTint = false, colorless = false }: CatalogModuleIconProps) {
+export default function CatalogModuleIcon({ module, size = 40, alt, catalogContext, catalogId, allowAbyssalTint = false, colorless = false }: CatalogModuleIconProps) {
   const catalogsLoaded = useCatalogStore((state) => state.loaded)
   const loadCatalogs = useCatalogStore((state) => state.loadCatalogs)
   const catalogs = useCatalogStore((state) => state.catalogs)
+  const selectedCatalog = useCatalogStore((state) => catalogId ? state.catalogById[catalogId] ?? null : null)
+  const resolvedCatalogContext = catalogContext ?? selectedCatalog
   useEffect(() => { if (!catalogsLoaded) void loadCatalogs() }, [catalogsLoaded, loadCatalogs])
 
   const memberships = catalogs.filter((catalog) => (catalog.modules ?? []).includes(module.id))
-  const abyssalWheelContext = Boolean(allowAbyssalTint && isCentralCatalog(catalogContext))
-  const explicitContext = catalogContext && (!isCentralCatalog(catalogContext) || abyssalWheelContext)
-    ? catalogContext
+  const abyssalWheelContext = Boolean(allowAbyssalTint && isCentralCatalog(resolvedCatalogContext))
+  const explicitContext = resolvedCatalogContext && (!isCentralCatalog(resolvedCatalogContext) || abyssalWheelContext)
+    ? resolvedCatalogContext
     : null
   const sourceCatalog = module.source_catalog_id
     ? catalogs.find((catalog) => catalog.id === module.source_catalog_id)

@@ -51,13 +51,9 @@ export default function CharacterStatsEditor() {
         <header><h3>Primary Stats</h3><p>{""}</p></header>
         <div className="character-stats-primary-grid">
           {PRIMARY_STATS.map(({ key, tempKey, label }) => {
-            const statKey = String(key).replace("_dice", "")
-            const permanentBonus = data.statModifiers
-              .filter((item) => item.stat === statKey && item.type === "flat")
-              .reduce((sum, item) => sum + item.value, 0)
             return (
               <div className="character-stats-primary-field" key={key}>
-                <label htmlFor={`character-stat-${key}`}>{label}{permanentBonus !== 0 ? ` · Permanent ${permanentBonus > 0 ? "+" : ""}${permanentBonus}` : ""}</label>
+                <label htmlFor={`character-stat-${key}`}>{label}</label>
                 <FormSelect id={`character-stat-${key}`} value={data.stats[key]} onChange={(event) => updatePrimary(key, Number(event.target.value))}>
                   {[6, 8, 10, 12].map((die) => <option key={die} value={die}>d{die}</option>)}
                 </FormSelect>

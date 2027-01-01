@@ -8,6 +8,7 @@ import type {
   PrimaryStatTreeStat,
 } from "../types/Types"
 import { markDirty } from "../manager/syncHelper"
+import { reconcileCharacterResourceMaxima } from "../manager/ResourceMaxima"
 import {
   statTreeRootId,
   getReachableStatTreeNodeIds,
@@ -16,6 +17,19 @@ import {
 } from "../types/Types"
 
 const STAT_PROGRESSION_SOURCE = "stat_progression" as const
+
+async function reconcileResourcesInTransaction(characterId: string): Promise<void> {
+  const [stats, secondary, modifiers] = await Promise.all([
+    db.character_stats.get(characterId),
+    db.character_secondary_stats.get(characterId),
+    db.stat_modifiers.where({ character_id: characterId }).toArray(),
+  ])
+  if (!stats || !secondary) return
+  const result = reconcileCharacterResourceMaxima(stats, secondary, modifiers)
+  if (result.changed) {
+    await db.character_secondary_stats.put(markDirty({ ...secondary, ...result.patch }))
+  }
+}
 
 export function getPurchasedStatTreeNodeIds(modifiers: StatModifier[]): Set<string> {
   return new Set(
@@ -36,7 +50,7 @@ function rootRewardSourceId(coreId: string, stat: string, occurrence: number): s
 export async function ensureCharacterStatTreeRootRewards(characterId: string): Promise<void> {
   await db.transaction(
     "rw",
-    [db.characters, db.character_unlocked_cores, db.catalogs, db.astral_cores, db.stat_modifiers, db.sync_queue],
+    [db.characters, db.character_unlocked_cores, db.catalogs, db.astral_cores, db.stat_modifiers, db.character_stats, db.character_secondary_stats, db.sync_queue],
     async () => {
       const [character, unlockedRows, catalogs, cores, existingModifiers] = await Promise.all([
         db.characters.get(characterId),
@@ -114,6 +128,8 @@ export async function ensureCharacterStatTreeRootRewards(characterId: string): P
         })
         await db.stat_modifiers.add(row)
       }
+
+      await reconcileResourcesInTransaction(characterId)
     },
   )
 }
@@ -132,7 +148,7 @@ export async function purchaseCharacterStatTreeNode(input: {
   const { characterId, catalogId, nodeId, selectedStat } = input
   return db.transaction(
     "rw",
-    [db.characters, db.character_constellation_progress, db.character_unlocked_cores, db.catalogs, db.stat_modifiers, db.sync_queue],
+    [db.characters, db.character_constellation_progress, db.character_unlocked_cores, db.catalogs, db.stat_modifiers, db.character_stats, db.character_secondary_stats, db.sync_queue],
     async () => {
       const [character, catalog, progress, unlockedRows, statModifiers] = await Promise.all([
         db.characters.get(characterId),
@@ -191,6 +207,7 @@ export async function purchaseCharacterStatTreeNode(input: {
           action: "delete",
           created_at: new Date().toISOString(),
         })
+        await reconcileResourcesInTransaction(characterId)
         return {
           node,
           effectiveStat,
@@ -225,6 +242,7 @@ export async function purchaseCharacterStatTreeNode(input: {
         type: "flat",
       })
       await db.stat_modifiers.add(modifier)
+      await reconcileResourcesInTransaction(characterId)
       return {
         node,
         effectiveStat,

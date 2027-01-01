@@ -11,7 +11,6 @@ import { useComputedSecondaryStats } from "../../../manager/DerivedStats"
 import { buildCharacterSkillView, buildPerkGrantedSkills } from "../../../manager/characterSkillUtils"
 import SkillCard from "../Catalog/skills/SkillCard"
 import SkillDetailView from "../Catalog/skills/SkillDetailView"
-import PerkDetail from "../Catalog/perks/PerkDetail"
 import ContentDetailModal from "../../ui/ContentDetailModal"
 import RichText from "../../ui/RichText"
 import "../../styles/CharacterManagerCompactOverrides.scss"
@@ -63,7 +62,6 @@ export default function CharacterSummary({ onPublishableChange }: CharacterSumma
   const [perkModuleRows, setPerkModuleRows] = useState<CharacterPerkModule[]>([])
   const [referencesLoaded, setReferencesLoaded] = useState(false)
   const [selectedSkill, setSelectedSkill] = useState<SkillWithModules | null>(null)
-  const [selectedPerk, setSelectedPerk] = useState<Perk | null>(null)
   const restrictionDefs = useSkillRestrictionStore((state) => state.defs)
   const restrictionsLoaded = useSkillRestrictionStore((state) => state.loaded)
   const loadRestrictionDefs = useSkillRestrictionStore((state) => state.load)
@@ -191,14 +189,20 @@ export default function CharacterSummary({ onPublishableChange }: CharacterSumma
       <div className="character-summary-primary-grid" aria-label="Primary stats">
         {PRIMARY_STATS.map(({ key, tempKey, label }) => {
           const statKey = String(key).replace("_dice", "")
-          const permanentBonus = data.statModifiers.filter((entry) => entry.stat === statKey && entry.type === "flat").reduce((sum, entry) => sum + entry.value, 0)
+          const permanentUpgrade = data.statModifiers
+            .filter((entry) => entry.stat === statKey && entry.type === "flat" && (entry.source_type === "stat_progression" || entry.source_type === "stat_tree_root"))
+            .reduce((sum, entry) => sum + entry.value, 0)
+          const otherFlatModifier = data.statModifiers
+            .filter((entry) => entry.stat === statKey && entry.type === "flat" && entry.source_type !== "stat_progression" && entry.source_type !== "stat_tree_root")
+            .reduce((sum, entry) => sum + entry.value, 0)
           const temporaryBonus = data.stats[tempKey]
           const computedKey = `${statKey}Dice` as "migDice" | "dexDice" | "wlpDice" | "intDice" | "stlDice"
-          const totalModifier = permanentBonus + temporaryBonus
+          const totalModifier = permanentUpgrade + otherFlatModifier + temporaryBonus
+          const displayedBase = data.stats[key] + permanentUpgrade
           return <div className="character-summary-primary-stat" key={key}>
-            <strong className={modifierTone(totalModifier)}>d{computed[computedKey]}</strong>
+            <strong className={modifierTone(totalModifier)}>{`d${computed[computedKey]}`}</strong>
             <span>{label}</span>
-            {totalModifier !== 0 && <small className={`character-stat-modifier ${modifierTone(totalModifier)}`}>d{data.stats[key]}{permanentBonus ? ` + (${permanentBonus})` : ""}{temporaryBonus ? ` + (${temporaryBonus})` : ""}</small>}
+            {(otherFlatModifier !== 0 || temporaryBonus !== 0) && <small className={`character-stat-modifier ${modifierTone(otherFlatModifier + temporaryBonus)}`}>d{displayedBase}{otherFlatModifier ? ` + (${otherFlatModifier})` : ""}{temporaryBonus ? ` + (${temporaryBonus})` : ""}</small>}
           </div>
         })}
       </div>
@@ -210,7 +214,7 @@ export default function CharacterSummary({ onPublishableChange }: CharacterSumma
     {referencesLoaded && perkGroups.length > 0 && <section className="character-summary-block">
       <div className="character-summary-block-heading"><h3>Perks</h3></div>
       <div className="character-summary-perk-groups">
-        {perkGroups.map((group) => <div className="character-summary-perk-group" key={group.coreId}><h4>{group.coreName}</h4><div className="character-summary-perk-list">{group.perks.map(({ key, perk }) => <button type="button" className="character-summary-perk" key={key} onClick={() => setSelectedPerk(perk)} aria-label={`View ${perk.name}`} title={`View ${perk.name}`}>{perk.icon && <span className="character-summary-perk-icon">{perk.icon}</span>}<span>{perk.name}</span></button>)}</div></div>)}
+        {perkGroups.map((group) => <div className="character-summary-perk-group" key={group.coreId}><h4>{group.coreName}</h4><div className="character-summary-perk-list">{group.perks.map(({ key, perk }) => <div className="character-summary-perk" key={key}>{perk.icon && <span className="character-summary-perk-icon">{perk.icon}</span>}<span>{perk.name}</span></div>)}</div></div>)}
       </div>
     </section>}
 
@@ -236,7 +240,6 @@ export default function CharacterSummary({ onPublishableChange }: CharacterSumma
     </section>}
 
     <ContentDetailModal item={selectedSkill} DetailView={SummarySkillDetail} onClose={() => setSelectedSkill(null)} />
-    <ContentDetailModal item={selectedPerk} DetailView={PerkDetail} onClose={() => setSelectedPerk(null)} />
     <section className="character-summary-publishable">
       <label className="character-summary-publishable-control"><input type="checkbox" checked={data.character.status === "active"} onChange={(event) => { void onPublishableChange(event.target.checked) }} /><span><strong>Public</strong></span></label>
     </section>

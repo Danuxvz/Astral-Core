@@ -71,6 +71,7 @@ function renderNode(
       index={node.index}
       mode={mode}
       colorlessIcon={colorlessIcons}
+      catalogId={node.slot?.catalog_id ?? node.slot?.module?.source_catalog_id ?? null}
       iconSize={iconSize}
       onClick={onSlotClick ? () => onSlotClick(node.index) : undefined}
       onRemove={onSlotRemove ? () => onSlotRemove(node.index) : undefined}
@@ -127,6 +128,7 @@ export default function SlotGrid({
             index={index}
             mode={mode}
             colorlessIcon={shouldUseColorlessIcons}
+            catalogId={slot?.catalog_id ?? slot?.module?.source_catalog_id ?? null}
             iconSize={iconSize}
             onClick={onSlotClick ? () => onSlotClick(index) : undefined}
             onRemove={onSlotRemove ? () => onSlotRemove(index) : undefined}

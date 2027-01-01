@@ -73,12 +73,16 @@ export function fetchSkillsByIdsFull(ids: string[]): Promise<SkillWithModules[]>
   return request
 }
 
-export async function saveSkill(payload: {
+type SaveSkillPayload = {
   id: string; created_by: string; creator_tag?: string | null; name: string; description: string
   source: "core" | "item"; stat_a: string; stat_b: string; slots: number; sp_cost: number; ep_cost: number
   modules: { id: string; module_id: string; position: number; sp_cost: number; module_restriction_id?: string | null; catalog_id?: string | null }[]
   restrictions: string[]; status?: "active" | "hidden" | "flagged" | "removed"
-}): Promise<void> {
+}
+
+const skillSaveQueues = new Map<string, Promise<void>>()
+
+async function performSkillSave(payload: SaveSkillPayload): Promise<void> {
   const { error: skillErr } = await supabase.from("skills").upsert({
     id: payload.id, created_by: payload.created_by, creator_tag: payload.creator_tag ?? null,
     name: payload.name, description: payload.description, content_type: "skill", source: payload.source,
@@ -96,13 +100,45 @@ export async function saveSkill(payload: {
     })))
     if (error) throw error
   }
+
+  const uniqueRestrictionIds = [...new Set(payload.restrictions.filter(Boolean))]
   const { error: deleteRestrictionsError } = await supabase.from("skill_restrictions").delete().eq("skill_id", payload.id)
   if (deleteRestrictionsError) throw deleteRestrictionsError
-  if (payload.restrictions.length) {
-    const { error } = await supabase.from("skill_restrictions").insert([...new Set(payload.restrictions)].map((restrictionId) => ({ skill_id: payload.id, restriction_id: restrictionId })))
+
+  // A DELETE can be silently filtered by row-level security. Check that old
+  // links really disappeared before adding the replacement set, so a 409 is
+  // not left as the only clue that stale relation rows remain.
+  const { data: remainingRestrictions, error: verifyRestrictionsError } = await supabase
+    .from("skill_restrictions")
+    .select("restriction_id")
+    .eq("skill_id", payload.id)
+  if (verifyRestrictionsError) throw verifyRestrictionsError
+  const wantedRestrictions = new Set(uniqueRestrictionIds)
+  const staleRestriction = (remainingRestrictions ?? []).find((row: { restriction_id: string }) => !wantedRestrictions.has(row.restriction_id))
+  if (staleRestriction) {
+    throw new Error("Existing skill restrictions could not be cleared. Check the DELETE policy for skill_restrictions.")
+  }
+
+  if (uniqueRestrictionIds.length) {
+    const { error } = await supabase.from("skill_restrictions").upsert(
+      uniqueRestrictionIds.map((restrictionId) => ({ skill_id: payload.id, restriction_id: restrictionId })),
+      { onConflict: "skill_id,restriction_id", ignoreDuplicates: true },
+    )
     if (error) throw error
   }
   localStorage.removeItem(CACHE_KEY)
+}
+
+/** Serializes relation replacement for a single skill and makes retries idempotent. */
+export async function saveSkill(payload: SaveSkillPayload): Promise<void> {
+  const previous = skillSaveQueues.get(payload.id) ?? Promise.resolve()
+  const operation = previous.catch(() => undefined).then(() => performSkillSave(payload))
+  skillSaveQueues.set(payload.id, operation)
+  try {
+    await operation
+  } finally {
+    if (skillSaveQueues.get(payload.id) === operation) skillSaveQueues.delete(payload.id)
+  }
 }
 
 export async function deleteSkill(id: string): Promise<void> {
