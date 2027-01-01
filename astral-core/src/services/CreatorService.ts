@@ -1,4 +1,3 @@
-
 import { supabase } from "../db/Supabase"
 import type { Session } from "@supabase/supabase-js"
 import type { DraftContentType } from "../types/Types"
@@ -23,28 +22,31 @@ export function isAdminSession(session: Session | null): boolean {
 }
 
 /**
- * Returns the same name displayed in the application header.
- * Email is used only when neither full_name nor name is available.
+ * Resolve the public creator label from auth metadata.
+ * Prefer a provider username over a person's display/full name; only use the
+ * email as a last resort for providers that expose no username or name.
  */
 export function getCreatorDisplayName(session: Session | null): string | null {
   if (!session?.user) return null
 
   const metadata = session.user.user_metadata ?? {}
+  const identityMetadata = (session.user.identities ?? [])
+    .map((identity) => identity.identity_data as Record<string, unknown> | null)
+    .filter((identity): identity is Record<string, unknown> => Boolean(identity))
+  const usernameFields = ["username", "user_name", "preferred_username", "global_name", "preferredUsername"]
+  const candidates = [
+    ...usernameFields.map((field) => metadata[field]),
+    ...identityMetadata.flatMap((identity) => usernameFields.map((field) => identity[field])),
+    metadata.full_name,
+    metadata.name,
+  ]
 
-  const fullName = metadata.full_name
-  if (typeof fullName === "string" && fullName.trim()) {
-    return fullName.trim()
-  }
-
-  const name = metadata.name
-  if (typeof name === "string" && name.trim()) {
-    return name.trim()
+  for (const candidate of candidates) {
+    if (typeof candidate === "string" && candidate.trim()) return candidate.trim()
   }
 
   const email = session.user.email
-  return typeof email === "string" && email.trim()
-    ? email.trim()
-    : null
+  return typeof email === "string" && email.trim() ? email.trim() : null
 }
 
 export function getCreatorIdentity(

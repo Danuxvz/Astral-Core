@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react"
 import { fetchJobById, fetchJobs } from "../../../services/JobService"
+import { JOB_EFFECT_PRESETS } from "../../../types/core/Job"
 import type { Job } from "../../../types/Types"
 import { useCharacterStore } from "../../../manager/CharacterStore"
 import { getCharacterSlotStats } from "../../../manager/CharacterSlotStats"
 import "../../styles/CharacterJobsSlotCount.scss"
+import "../../styles/CharacterJobsEffect.scss"
 import RichText from "../../ui/RichText"
 import { FormInput } from "../../ui/FormControls"
 import CharacterJobPickerModal from "./CharacterJobPickerModal"
@@ -111,6 +113,14 @@ export default function CharacterJobsEditor() {
               const selectedCatalogJob = catalogJobs.find((catalogJob) => catalogJob.id === job.job_id)
               const displayTitle = selectedCatalogJob?.name || job.title || "No job selected"
               const hasCatalogJob = Boolean(selectedCatalogJob || job.job_id)
+              const catalogEffect = selectedCatalogJob?.effects ?? ""
+              const savedOverride = job.custom_effect && job.effect.trim() ? job.effect : ""
+              const displayedEffect = savedOverride || catalogEffect || job.effect
+              const effectOptions = [...new Set([
+                ...(catalogEffect ? [catalogEffect] : []),
+                ...JOB_EFFECT_PRESETS,
+                ...(savedOverride && !JOB_EFFECT_PRESETS.includes(savedOverride as typeof JOB_EFFECT_PRESETS[number]) && savedOverride !== catalogEffect ? [savedOverride] : []),
+              ])]
 
               return (
                 <article className="character-job-row" key={job.id}>
@@ -139,17 +149,43 @@ export default function CharacterJobsEditor() {
                           <RichText text={selectedCatalogJob.description} />
                         </div>
                       )}
-                      {selectedCatalogJob?.effects && (
-                        <div className="character-job-catalog-effects">
-                          <strong>Effect</strong>
-                          <RichText text={selectedCatalogJob.effects} />
+
+                      {selectedCatalogJob && catalogEffect && (
+                        <div className="character-job-effect-control">
+                          <label className="character-job-effect-label" htmlFor={`character-job-effect-${job.id}`}>
+                            Effect for this character
+                          </label>
+                          <select
+                            id={`character-job-effect-${job.id}`}
+                            className="character-job-effect-select"
+                            value={displayedEffect}
+                            onChange={(event) => {
+                              const selectedEffect = event.target.value
+                              void updateJob(job.id, {
+                                effect: selectedEffect === catalogEffect ? "" : selectedEffect,
+                                custom_effect: selectedEffect !== catalogEffect,
+                              })
+                            }}
+                          >
+                            <option value={catalogEffect}>Catalog default</option>
+                            {effectOptions.filter((effect) => effect !== catalogEffect).map((effect) => (
+                              <option key={effect} value={effect}>{effect}</option>
+                            ))}
+                          </select>
+                          <div className="character-job-selected-effect">
+                            <RichText text={displayedEffect} />
+                          </div>
                         </div>
                       )}
+
                       {selectedCatalogJob?.expert && selectedCatalogJob.expert_effect && (
                         <div className="character-job-catalog-effects character-job-expert-effect">
                           <strong>Expert effect</strong>
                           <RichText text={selectedCatalogJob.expert_effect} />
                         </div>
+                      )}
+                      {!selectedCatalogJob && !job.job_id && job.effect && (
+                        <div className="character-job-selected-effect"><RichText text={job.effect} /></div>
                       )}
                       {!selectedCatalogJob && job.title && !job.job_id && (
                         <small className="character-job-legacy-title">Previously entered job. Choose a catalog entry to link it.</small>

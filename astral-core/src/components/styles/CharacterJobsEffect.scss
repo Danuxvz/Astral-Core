@@ -1,0 +1,31 @@
+.character-job-effect-control {
+  display: grid;
+  gap: 0.45rem;
+  margin-top: 0.75rem;
+  min-width: 0;
+}
+
+.character-job-effect-label {
+  color: var(--text-secondary, #a8b4c7);
+  font-size: 0.78rem;
+  font-weight: 650;
+}
+
+.character-job-effect-select {
+  width: 100%;
+  min-width: 0;
+  padding: 0.55rem 0.7rem;
+  border: 1px solid var(--border-color, rgba(120, 145, 180, 0.35));
+  border-radius: 8px;
+  background: var(--surface-raised, #172033);
+  color: var(--text-primary, #edf2fa);
+  font: inherit;
+  font-size: 0.85rem;
+}
+
+.character-job-selected-effect {
+  color: var(--text-primary, #dce5f2);
+  font-size: 0.86rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}

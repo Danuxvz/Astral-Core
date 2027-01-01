@@ -76,14 +76,10 @@ export default function CharacterManagerPage() {
       setSyncError(null)
       setHasLoadedLocalRoster(false)
 
-      // IndexedDB is the fast first paint. Sync in the background, then refresh
-      // the roster and selected sheet silently after any remote rows arrive.
+      // IndexedDB is the fast first paint. Network sync runs independently and
+      // refreshes the selected character after remote rows have been merged.
       await loadCharacters(userId)
       if (cancelled) return
-      // Remember which characters were already cached before the remote refresh.
-      // If this is a first-time sync, the selection created after the pull will
-      // load once through the selectedCharacterId effect below; loading it again
-      // here caused a second full Dexie read immediately after the first one.
       const initiallyCachedCharacterIds = new Set(
         useCharacterManagerStore.getState().characters.map((character) => character.id),
       )
@@ -103,6 +99,29 @@ export default function CharacterManagerPage() {
     void initialize()
     return () => { cancelled = true }
   }, [sessionLoading, userId, loadCharacters, loadCharacter, clearCharacterList, clearCharacter])
+
+  // A scheduled full re-fetch runs well after the local screen is visible.
+  // Rehydrate Zustand from Dexie when it finishes so remote corrections are
+  // reflected without forcing the user to reload or change characters.
+  useEffect(() => {
+    if (!userId) return
+    let cancelled = false
+    const handleFullRefresh = (event: Event) => {
+      const detail = (event as CustomEvent<{ userId?: string }>).detail
+      if (detail?.userId !== userId) return
+      void (async () => {
+        await loadCharacters(userId)
+        if (cancelled) return
+        const selectedId = useCharacterManagerStore.getState().selectedCharacterId
+        if (selectedId) await loadCharacter(selectedId, true)
+      })().catch((error) => console.warn("Could not rehydrate character data after background refresh", error))
+    }
+    window.addEventListener("astral-core:character-full-refresh", handleFullRefresh)
+    return () => {
+      cancelled = true
+      window.removeEventListener("astral-core:character-full-refresh", handleFullRefresh)
+    }
+  }, [userId, loadCharacters, loadCharacter])
 
   useEffect(() => {
     if (selectedCharacterId) void loadCharacter(selectedCharacterId)
