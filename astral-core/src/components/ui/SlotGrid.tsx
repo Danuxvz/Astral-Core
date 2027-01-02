@@ -38,7 +38,6 @@ function buildTree(slots: GridSlot[]): SlotNode[] {
   const stack: SlotNode[] = []
   slots.forEach((slot, index) => {
     const type = slot?.module?.module_type
-    if (type === "special") { roots.push({ index, slot, children: [] }); return }
     const node: SlotNode = { index, slot, children: [] }
     if (type === "range") {
       if (stack.length > 0) stack[stack.length - 1].children.push(node)
@@ -75,6 +74,7 @@ function renderNode(
       mode={mode}
       colorlessIcon={colorlessIcons}
       catalogId={node.slot?.catalog_id ?? node.slot?.module?.source_catalog_id ?? null}
+      itemVariant={Boolean(node.slot?.item_variant)}
       iconSize={iconSize}
       onClick={onSlotClick ? () => onSlotClick(node.index) : undefined}
       onRemove={onSlotRemove ? () => onSlotRemove(node.index) : undefined}
@@ -140,6 +140,7 @@ export default function SlotGrid({
             mode={mode}
             colorlessIcon={shouldUseColorlessIcons}
             catalogId={slot?.catalog_id ?? slot?.module?.source_catalog_id ?? null}
+            itemVariant={Boolean(slot?.item_variant)}
             iconSize={iconSize}
             onClick={onSlotClick ? () => onSlotClick(index) : undefined}
             onRemove={onSlotRemove ? () => onSlotRemove(index) : undefined}

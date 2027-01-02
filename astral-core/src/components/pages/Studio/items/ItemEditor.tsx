@@ -24,6 +24,7 @@ import ModulePickerModal from "../../../ui/ModulePickerModal"
 import ItemSkillPickerModal from "./ItemSkillPickerModal"
 import SkillCompactDetailView from "../../Catalog/skills/SkillCompactDetailView"
 import "../../../styles/ItemEditor.scss"
+import "../../../styles/ItemEditorActiveSkillActions.scss"
 import "../../../styles/ItemCostFields.scss"
 import "../../../styles/ItemModuleSlots.scss"
 
@@ -328,9 +329,22 @@ export default function ItemEditor({
           <div className="item-editor-section-header"><span className="item-editor-label">Active effects</span><button type="button" className="item-editor-add-btn" onClick={() => setShowSkillPicker(true)}>+ Add skills</button></div>
           {skillIds.length === 0 ? <div className="item-editor-empty">No active skills linked.</div> : <div className="item-editor-linked-list">{skillIds.map((id) => {
             const skill = skillsById[id]
+            const removeButton = <button
+              type="button"
+              className="item-editor-remove-btn"
+              onClick={() => setSkillIds((current) => current.filter((skillId) => skillId !== id))}
+              aria-label={`Remove ${skill?.name ?? "skill"}`}
+              title={`Remove ${skill?.name ?? "skill"}`}
+            >×</button>
             return <div key={id} className="item-editor-linked-skill">
-              <div className="item-editor-linked-skill-actions"><button type="button" className="item-editor-remove-btn" onClick={() => setSkillIds((current) => current.filter((skillId) => skillId !== id))} aria-label={`Remove ${skill?.name ?? "skill"}`} title={`Remove ${skill?.name ?? "skill"}`}>×</button></div>
-              {skill ? <SkillCompactDetailView item={skill} /> : <div className="item-editor-missing-skill"><strong>Unavailable skill</strong><span>This linked skill is no longer published or could not be loaded.</span></div>}
+              {skill ? (
+                <SkillCompactDetailView item={skill} headerAction={removeButton} />
+              ) : (
+                <div className="item-editor-missing-skill">
+                  <div className="item-editor-missing-skill-header"><strong>Unavailable skill</strong>{removeButton}</div>
+                  <span>This linked skill is no longer published or could not be loaded.</span>
+                </div>
+              )}
             </div>
           })}</div>}
         </section>

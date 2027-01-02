@@ -4,7 +4,7 @@ export function resolveModuleVariant(module: Module, catalogId?: string | null):
   const variant = catalogId
     ? (module.variants ?? []).find((entry) => entry.catalog_id === catalogId)
     : undefined
-  if (!variant) return { ...module, icon_tint: true, source_catalog_id: catalogId ?? null }
+  if (!variant) return { ...module, icon_tint: true, source_catalog_id: catalogId ?? null, source_item_variant: false }
 
   const removed = new Set(variant.removed_tags ?? [])
   const overrides = { ...(variant.overrides ?? {}) }
@@ -24,13 +24,14 @@ export function resolveModuleVariant(module: Module, catalogId?: string | null):
     tags: [...new Set(tags)],
     variants: module.variants,
     source_catalog_id: catalogId ?? null,
+    source_item_variant: false,
   }
 }
 
 /** Resolve the standalone item-only overlay, without consulting a Catalog. */
 export function resolveItemModuleVariant(module: Module): Module {
   const variant = module.item_only_variant
-  if (!variant) return { ...module, source_catalog_id: null }
+  if (!variant) return { ...module, source_catalog_id: null, source_item_variant: true }
 
   const removed = new Set(variant.removed_tags ?? [])
   const overrides = { ...(variant.overrides ?? {}) }
@@ -47,6 +48,7 @@ export function resolveItemModuleVariant(module: Module): Module {
     variants: module.variants,
     item_only_variant: variant,
     source_catalog_id: null,
+    source_item_variant: true,
   }
 }
 

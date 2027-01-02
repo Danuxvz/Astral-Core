@@ -20,15 +20,17 @@ export interface SlotCellProps {
   colorlessIcon?: boolean
   /** Selected catalog version for this skill slot, if any. */
   catalogId?: string | null
+  /** This slot uses the standalone Item version. */
+  itemVariant?: boolean
   /** Requested icon size. The rendered icon is capped to fit the fixed slot. */
   iconSize?: number
 }
 
-function ModulePreview({ module, colorlessIcon, catalogId }: { module: Module; colorlessIcon: boolean; catalogId?: string | null }) {
+function ModulePreview({ module, colorlessIcon, catalogId, itemVariant }: { module: Module; colorlessIcon: boolean; catalogId?: string | null; itemVariant: boolean }) {
   return (
     <div className="slot-module-preview">
       <div className="slot-module-preview-header">
-        <CatalogModuleIcon module={module} size={22} alt="" colorless={colorlessIcon} catalogId={catalogId} allowAbyssalTint={Boolean(catalogId)} />
+        <CatalogModuleIcon module={module} size={22} alt="" colorless={colorlessIcon || itemVariant} whiteTint={itemVariant} catalogId={catalogId} allowAbyssalTint={Boolean(catalogId)} />
         <span className="slot-module-preview-name">{module.name}</span>
         <TierDots tier={module.tier} size={7} />
       </div>
@@ -55,12 +57,10 @@ export default function SlotCell({
   onDrop,
   colorlessIcon = false,
   catalogId,
+  itemVariant = false,
   iconSize = 24,
 }: SlotCellProps) {
   const isEdit = mode === "edit"
-  // Slot dimensions belong to the surrounding layout, not to the requested
-  // image size. 36px matches the Self Core module display while keeping the
-  // standard slot compact; the image/tint source remains at native resolution.
   const displayIconSize = Math.min(Math.max(iconSize, 0), 36)
 
   if (!module) {
@@ -94,7 +94,7 @@ export default function SlotCell({
         />
       )}
       <span className="slot-cell-module-content">
-        <CatalogModuleIcon module={module} alt={module.name} size={displayIconSize} colorless={colorlessIcon} catalogId={catalogId} allowAbyssalTint={Boolean(catalogId)} />
+        <CatalogModuleIcon module={module} alt={module.name} size={displayIconSize} colorless={colorlessIcon || itemVariant} whiteTint={itemVariant} catalogId={catalogId} allowAbyssalTint={Boolean(catalogId)} />
       </span>
       {isEdit && onRemove && (
         <button type="button" className="slot-cell-remove" onClick={(event) => { event.stopPropagation(); onRemove() }} aria-label={`Quitar ${module.name}`}>
@@ -105,7 +105,7 @@ export default function SlotCell({
   )
 
   return (
-    <HoverPopup content={<ModulePreview module={module} colorlessIcon={colorlessIcon} catalogId={catalogId} />} maxWidth={340}>
+    <HoverPopup content={<ModulePreview module={module} colorlessIcon={colorlessIcon} catalogId={catalogId} itemVariant={itemVariant} />} maxWidth={340}>
       {cell}
     </HoverPopup>
   )

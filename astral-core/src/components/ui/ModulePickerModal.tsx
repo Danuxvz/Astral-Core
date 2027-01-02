@@ -37,12 +37,20 @@ interface ModulePickerModalProps {
   defaultCatalogId?: string | null
   catalogIdFilter?: string | null
   variantTypeFilter?: "none" | "catalog" | "abyssal" | "all" | "item-only"
+  /** Select the Item overlay by default (used when creating an Item skill). */
+  defaultItemVariant?: boolean
+  /** Hide quick version shortcuts when versions are selected in the detail view. */
+  hideAbyssalToggle?: boolean
   /** Displays the quantity available for each module without changing other picker behavior. */
   availabilityCountsByModule?: Record<string, number>
   /** Always select a module's configured origin constellation version. */
   fixedOriginVariant?: boolean
   /** Raise this picker above a parent modal when the picker is opened from it. */
   stackOnTop?: boolean
+}
+
+function isCentralCatalog(catalog: Catalog | null | undefined): boolean {
+  return Boolean(catalog && (catalog.is_central || /abyss|abiss|abismo/i.test(catalog.name)))
 }
 
 const SORT_MODES: SortOption<Module, Record<string, Catalog[]>>[] = [
@@ -52,7 +60,7 @@ const SORT_MODES: SortOption<Module, Record<string, Catalog[]>>[] = [
 function ModulePreview({ module, catalog, baseOnly = false, itemOnly = false }: { module: Module; catalog?: Catalog | null; baseOnly?: boolean; itemOnly?: boolean }) {
   const effective = itemOnly ? resolveItemModuleVariant(module) : baseOnly ? module : resolveModuleVariant(module, catalog?.id ?? null)
   return <div className="module-picker-preview">
-    <div className="module-picker-preview-header"><CatalogModuleIcon module={effective} alt="" size={22} catalogContext={itemOnly || baseOnly ? null : catalog} colorless={baseOnly || itemOnly} /><span className="module-picker-preview-name">{effective.name}</span><TierDots tier={effective.tier} size={7} /></div>
+    <div className="module-picker-preview-header"><CatalogModuleIcon module={effective} alt="" size={22} catalogContext={itemOnly || baseOnly ? null : catalog} colorless={baseOnly || itemOnly} whiteTint={itemOnly} /><span className="module-picker-preview-name">{effective.name}</span><TierDots tier={effective.tier} size={7} /></div>
     {effective.description && <div className="module-picker-preview-desc"><RichText text={effective.description} /></div>}
     <ModuleTagList module={effective} className="module-picker-preview-tags" />
     {module.invocation_npc_id && <InvocationNpcSummary npcId={module.invocation_npc_id} />}
@@ -63,7 +71,8 @@ export default function ModulePickerModal({
   onPick, onClose, selectedIds = [], sortMode = "catalog", catalogContext, availableModules,
   additionalModules = [], ownedModuleIds, showUnownedToggle = false, colorlessIcons = false,
   ownedCatalogIdsByModule, showCatalogSelector = false, defaultCatalogId = null,
-  catalogIdFilter, variantTypeFilter = "all", availabilityCountsByModule, fixedOriginVariant = false, stackOnTop = false,
+  catalogIdFilter, variantTypeFilter = "all", defaultItemVariant = false,
+  hideAbyssalToggle = false, availabilityCountsByModule, fixedOriginVariant = false, stackOnTop = false,
 }: ModulePickerModalProps) {
   const modules = useModuleStore((state) => state.modules)
   const loadModules = useModuleStore((state) => state.load)
@@ -75,7 +84,6 @@ export default function ModulePickerModal({
   const [activeFilters, setActiveFilters] = useState<Record<string, FilterValue[]>>({})
   const [showUnowned, setShowUnowned] = useState(false)
   const [currentSort, setCurrentSort] = useState<ModulePickerSortMode>(sortMode)
-  const [sourceForModule, setSourceForModule] = useState<string | null>(null)
   const [abyssalMode, setAbyssalMode] = useState(false)
   const itemOnlyMode = variantTypeFilter === "item-only"
   const baseOnlyMode = !itemOnlyMode && (colorlessIcons || (showCatalogSelector && defaultCatalogId === null) || variantTypeFilter === "none")
@@ -88,7 +96,7 @@ export default function ModulePickerModal({
   const hasAbyssalOptions = useMemo(() => !fixedOriginVariant && pickerModules.some((module) => {
     const ownedIds = ownedCatalogIdsByModule?.[module.id]
     return catalogs.some((catalog) =>
-      Boolean(catalog.is_central)
+      isCentralCatalog(catalog)
       && (catalog.modules ?? []).includes(module.id)
       && (catalogIdFilter === undefined || catalog.id === catalogIdFilter)
       && (!ownedCatalogIdsByModule || Boolean(ownedIds?.includes(catalog.id)))
@@ -112,14 +120,14 @@ export default function ModulePickerModal({
     const preferredCatalogId = (module: Module) => {
       if (fixedOriginVariant) return module.origin_catalog_id ?? null
       const memberships = catalogs.filter((catalog) => (catalog.modules ?? []).includes(module.id))
-      const origin = memberships.find((catalog) => catalog.id === module.origin_catalog_id)
-        ?? memberships.find((catalog) => !catalog.is_central)
-        ?? memberships[0]
-      const abyssal = memberships.find((catalog) => catalog.is_central)
+      const origin = memberships.find((catalog) => catalog.id === module.origin_catalog_id && !isCentralCatalog(catalog))
+        ?? memberships.find((catalog) => !isCentralCatalog(catalog))
+        ?? memberships.find((catalog) => isCentralCatalog(catalog))
+      const abyssal = memberships.find((catalog) => isCentralCatalog(catalog))
       if (abyssalMode && memberships.length <= 2 && abyssal) return abyssal.id
       return origin?.id ?? module.origin_catalog_id ?? null
     }
-    const version = (module: Module) => itemOnlyMode
+    const version = (module: Module) => itemOnlyMode || defaultItemVariant
       ? resolveItemModuleVariant(module)
       : resolveModuleVariant(module, preferredCatalogId(module))
     const filtered = pickerModules.filter((module) => {
@@ -151,7 +159,7 @@ export default function ModulePickerModal({
       if (currentSort === "core") return coreName(a).localeCompare(coreName(b)) || av.name.localeCompare(bv.name)
       return currentSort === "type" ? type || cat || av.name.localeCompare(bv.name) : cat || type || av.name.localeCompare(bv.name)
     })] as [number, Module[]])
-  }, [pickerModules, search, activeFilters, moduleToCatalogs, currentSort, catalogs, coresByCatalog, abyssalMode, itemOnlyMode, fixedOriginVariant])
+  }, [pickerModules, search, activeFilters, moduleToCatalogs, currentSort, catalogs, coresByCatalog, abyssalMode, itemOnlyMode, defaultItemVariant, fixedOriginVariant])
 
   const sourceOptions = (module: Module): (Catalog | null)[] => {
     if (itemOnlyMode || baseOnlyMode) return [null]
@@ -163,9 +171,9 @@ export default function ModulePickerModal({
     const ownedIds = ownedCatalogIdsByModule?.[module.id]
     if (catalogIdFilter !== undefined && !memberships.some((catalog) => catalog.id === catalogIdFilter)) return []
     const sortSources = (options: Catalog[]) => [...options].sort((a, b) => {
+      if (isCentralCatalog(a) !== isCentralCatalog(b)) return isCentralCatalog(a) ? 1 : -1
       if (a.id === module.origin_catalog_id) return -1
       if (b.id === module.origin_catalog_id) return 1
-      if (Boolean(a.is_central) !== Boolean(b.is_central)) return a.is_central ? 1 : -1
       return (a.alignment_position ?? Number.MAX_SAFE_INTEGER) - (b.alignment_position ?? Number.MAX_SAFE_INTEGER)
         || a.name.localeCompare(b.name)
     })
@@ -179,11 +187,14 @@ export default function ModulePickerModal({
   }
 
   const selectModule = (module: Module, catalog: Catalog | null) => {
-    const selectedCatalogId = fixedOriginVariant ? module.origin_catalog_id ?? null : catalog?.id ?? null
-    const effective = itemOnlyMode
-      ? resolveItemModuleVariant(module)
-      : resolveModuleVariant(module, selectedCatalogId)
-    onPick({ ...effective, source_catalog_id: itemOnlyMode ? null : selectedCatalogId })
+    if (itemOnlyMode || defaultItemVariant) {
+      const effective = resolveItemModuleVariant(module)
+      onPick({ ...effective, source_catalog_id: null, source_item_variant: true })
+    } else {
+      const selectedCatalogId = fixedOriginVariant ? module.origin_catalog_id ?? null : catalog?.id ?? null
+      const effective = resolveModuleVariant(module, selectedCatalogId)
+      onPick({ ...effective, source_catalog_id: selectedCatalogId, source_item_variant: false })
+    }
     onClose()
   }
 
@@ -192,14 +203,14 @@ export default function ModulePickerModal({
       <header className="module-picker-header"><h3>Select module</h3><button type="button" className="module-picker-close" onClick={onClose} aria-label="Close">×</button></header>
       <SearchBar value={search} onChange={setSearch} placeholder="Search modules…" trailing={<SortToggle modes={SORT_MODES} currentKey={currentSort} onChange={(key) => setCurrentSort(key as ModulePickerSortMode)} />} />
       {showUnownedToggle && <label className="module-picker-unowned-toggle"><input type="checkbox" checked={showUnowned} onChange={(event) => setShowUnowned(event.target.checked)} /><span>Show unowned modules</span></label>}
-      {hasAbyssalOptions && !baseOnlyMode && !itemOnlyMode && (
+      {hasAbyssalOptions && !hideAbyssalToggle && !baseOnlyMode && !itemOnlyMode && !defaultItemVariant && (
         <div className="module-picker-variant-toolbar">
           <span className="module-picker-variant-label">Variant</span>
           <button
             type="button"
             className={`module-picker-abyssal-toggle${abyssalMode ? " is-active" : ""}`}
             aria-pressed={abyssalMode}
-            onClick={() => { setAbyssalMode((active) => !active); setSourceForModule(null) }}
+            onClick={() => setAbyssalMode((active) => !active)}
           >
             <span className="module-picker-abyssal-indicator" aria-hidden="true" />
             Abyssal
@@ -214,41 +225,39 @@ export default function ModulePickerModal({
             const selected = selectedIds.includes(module.id)
             const options = sourceOptions(module)
             const availableCount = availabilityCountsByModule?.[module.id]
-            const isOwned = (ownedModuleIds ? ownedSet.has(module.id) : true) && options.length > 0 && (availableCount === undefined || availableCount > 0)
-            const chooseSource = sourceForModule === module.id
+            const hasAvailableSource = options.length > 0 || itemOnlyMode || defaultItemVariant
+            const isOwned = (ownedModuleIds ? ownedSet.has(module.id) : true) && hasAvailableSource && (availableCount === undefined || availableCount > 0)
             const findOption = (catalogId: string | null | undefined): Catalog | null =>
               catalogId ? options.find((option) => option?.id === catalogId) ?? null : null
             const defaultOption: Catalog | null = fixedOriginVariant
               ? options[0] ?? null
-              : findOption(defaultCatalogId)
-                ?? findOption(module.origin_catalog_id)
+              : findOption(module.origin_catalog_id && !isCentralCatalog(catalogs.find((catalog) => catalog.id === module.origin_catalog_id)) ? module.origin_catalog_id : null)
+                ?? options.find((option) => Boolean(option && !isCentralCatalog(option)))
+                ?? findOption(defaultCatalogId)
                 ?? findOption(catalogContext?.id)
-                ?? options.find((option) => Boolean(option && !option.is_central))
+                ?? options.find((option) => isCentralCatalog(option))
                 ?? options[0]
                 ?? null
-            const abyssalOption = options.find((option) => Boolean(option?.is_central)) ?? null
-            const allMemberships = catalogs.filter((catalog) => (catalog.modules ?? []).includes(module.id))
-            const needsManualSourceChoice = !fixedOriginVariant && !itemOnlyMode && allMemberships.length > 2 && options.length > 1
-            const quickOption = abyssalMode && !needsManualSourceChoice && abyssalOption
+            const abyssalOption = options.find((option) => isCentralCatalog(option)) ?? null
+            const quickOption = abyssalMode && abyssalOption
               ? abyssalOption
               : defaultOption
             return <div className={`module-picker-entry${availabilityCountsByModule ? " has-availability" : ""}`} key={module.id}>
-              <HoverPopup content={<ModulePreview module={module} catalog={quickOption} baseOnly={baseOnlyMode} itemOnly={itemOnlyMode} />} maxWidth={320}>
+              <HoverPopup content={<ModulePreview module={module} catalog={quickOption} baseOnly={baseOnlyMode} itemOnly={itemOnlyMode || defaultItemVariant} />} maxWidth={320}>
                 <button type="button" className={`module-picker-cell${selected ? " is-selected" : ""}${!isOwned ? " is-unowned" : ""}`} onClick={() => {
-                  if (!isOwned) return
-                  if (needsManualSourceChoice && !baseOnlyMode) setSourceForModule(chooseSource ? null : module.id)
-                  else selectModule(module, quickOption)
+                  if (isOwned) selectModule(module, quickOption)
                 }} disabled={!isOwned} aria-label={isOwned ? module.name : `${module.name}, not owned`} aria-pressed={selected} title={module.name}>
-                  <CatalogModuleIcon module={itemOnlyMode ? resolveItemModuleVariant(module) : module} alt="" size={28} catalogContext={itemOnlyMode ? null : quickOption} colorless={baseOnlyMode || itemOnlyMode} />
+                  <CatalogModuleIcon
+                    module={itemOnlyMode || defaultItemVariant ? resolveItemModuleVariant(module) : module}
+                    alt=""
+                    size={28}
+                    catalogContext={itemOnlyMode || defaultItemVariant ? null : quickOption}
+                    colorless={baseOnlyMode || itemOnlyMode || defaultItemVariant}
+                    whiteTint={itemOnlyMode || defaultItemVariant}
+                  />
                 </button>
               </HoverPopup>
               {availabilityCountsByModule && <small className="module-picker-availability-count">x {Math.max(0, availableCount ?? 0)}</small>}
-              {chooseSource && <div className="module-picker-source-choice">
-                <strong>Choose constellation version</strong>
-                {options.map((catalog) => <button key={catalog?.id ?? "base"} type="button" onClick={() => selectModule(module,catalog)}>
-                  <span className="module-picker-source-swatch" style={{ background: catalog?.color ?? "#94a3b8" }} />{catalog?.name ?? "No constellation"}
-                </button>)}
-              </div>}
             </div>
           })}</div>
         </section>)}

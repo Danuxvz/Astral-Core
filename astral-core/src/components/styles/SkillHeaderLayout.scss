@@ -1,0 +1,68 @@
+/* Shared compact header and module disclosure layout for all skill surfaces. */
+.skill-detail .module-detail-header {
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.skill-detail-title-row {
+  display: inline-flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 0;
+}
+.skill-detail-title-row .module-detail-name {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.skill-detail-title-row .skill-detail-stats {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 0.1rem;
+}
+.skill-detail-costs { flex: 0 0 auto; margin-left: auto; }
+.skill-detail-collapse-toggle { flex: 0 0 1.75rem; }
+.skill-detail-header-action { display: inline-flex; flex: 0 0 auto; align-items: center; margin-left: 0.15rem; }
+.skill-detail-slot-content {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+.skill-detail-slot-content > :first-child { flex: 1 1 auto; min-width: 0; }
+.skill-detail-view-toggle {
+  flex: 0 0 1.75rem;
+  width: 1.75rem;
+  height: 1.75rem;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.skill-detail-view-toggle svg { transition: transform 160ms ease; }
+.skill-detail-view-toggle.is-expanded svg { transform: rotate(180deg); }
+.skill-card-top .skill-card-stats {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 0.1rem;
+  margin-left: 0.15rem;
+}
+.skill-card-top .skill-card-costs { margin-left: auto; }
+@media (max-width: 520px) {
+  .skill-detail .module-detail-header { flex-wrap: wrap; }
+  .skill-detail-title-row { flex: 1 1 auto; }
+  .skill-detail-title-row .module-detail-name { font-size: 1.05rem; }
+  .skill-detail-costs { margin-left: auto; }
+}
+
+.skill-editor-header { gap: 0.45rem; }
+.skill-editor-header .skill-editor-name { flex: 1 1 8rem; min-width: 4rem; }
+.skill-editor-header .skill-editor-stats { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 0.2rem; }
+.skill-editor-slots-content { display: flex; align-items: center; gap: 0.5rem; min-width: 0; }
+.skill-editor-slots-body { flex: 1 1 auto; min-width: 0; }
+.skill-editor-view-toggle { flex: 0 0 1.75rem; width: 1.75rem; height: 1.75rem; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
+.skill-editor-view-toggle svg { transition: transform 160ms ease; }
+.skill-editor-view-toggle.is-expanded svg { transform: rotate(180deg); }
+@media (max-width: 520px) { .skill-editor-header { flex-wrap: wrap; } .skill-editor-header .skill-editor-name { flex: 1 1 8rem; } }

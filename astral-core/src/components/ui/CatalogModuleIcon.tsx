@@ -16,10 +16,22 @@ interface CatalogModuleIconProps {
   /** Selected catalog version carried by a skill-module slot relationship. */
   catalogId?: string | null
   allowAbyssalTint?: boolean
+  /** Suppress constellation tint for generic module uses. */
   colorless?: boolean
+  /** Render the standalone Item version with a white icon tint. */
+  whiteTint?: boolean
 }
 
-export default function CatalogModuleIcon({ module, size = 40, alt, catalogContext, catalogId, allowAbyssalTint = false, colorless = false }: CatalogModuleIconProps) {
+export default function CatalogModuleIcon({
+  module,
+  size = 40,
+  alt,
+  catalogContext,
+  catalogId,
+  allowAbyssalTint = false,
+  colorless = false,
+  whiteTint = false,
+}: CatalogModuleIconProps) {
   const catalogsLoaded = useCatalogStore((state) => state.loaded)
   const loadCatalogs = useCatalogStore((state) => state.loadCatalogs)
   const catalogs = useCatalogStore((state) => state.catalogs)
@@ -49,14 +61,15 @@ export default function CatalogModuleIcon({ module, size = 40, alt, catalogConte
     : resolveModuleVariant(module as Module, preferred?.id ?? null)
   const tintAllowed = !colorless && Boolean(preferred?.color)
     && (!isCentralCatalog(preferred) || abyssalWheelContext)
-  const tintColor = tintAllowed ? preferred?.color ?? undefined : undefined
+  const tintColor = whiteTint ? "#ffffff" : tintAllowed ? preferred?.color ?? undefined : undefined
 
   return <span
-    className={"catalog-module-icon" + (isCentralCatalog(preferred) && tintAllowed ? " catalog-module-icon--abyssal" : "")}
+    className={"catalog-module-icon" + (isCentralCatalog(preferred) && tintAllowed && !whiteTint ? " catalog-module-icon--abyssal" : "")}
     data-module-id={module.id}
-    data-catalog-context={preferred?.id ?? ""}
+    data-catalog-context={whiteTint ? "item" : preferred?.id ?? ""}
     data-colorless={colorless ? "true" : "false"}
-    style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", color: colorless ? "#ffffff" : undefined }}
+    data-item-variant={whiteTint ? "true" : "false"}
+    style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", color: colorless || whiteTint ? "#ffffff" : undefined }}
   >
     <ModuleIcon icon={effective.icon} alt={alt ?? effective.name} size={size} tintColor={tintColor} />
   </span>

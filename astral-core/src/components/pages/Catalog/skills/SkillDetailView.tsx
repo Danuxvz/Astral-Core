@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useState, type ReactNode } from "react"
 import type { Module, SkillRestrictionDef, SkillWithModules } from "../../../../types/Types"
 import SlotGrid from "../../../ui/SlotGrid"
 import SlotListView from "../../../ui/SlotListView"
@@ -11,6 +11,7 @@ import SkillModuleTagDisplay from "../../../ui/SkillModuleTagDisplay"
 import { getSkillStatRequirements } from "../../../../services/skillModuleRules"
 import { useSkillRestrictionStore } from "../../../../db/store/SkillRestrictionStore"
 import "../../../styles/DetailPanel.scss"
+import "../../../styles/SkillHeaderLayout.scss"
 
 interface SkillDetailViewProps {
   item: SkillWithModules
@@ -23,9 +24,11 @@ interface SkillDetailViewProps {
   /** Render a compact, collapsed-by-default card in the Character Skills list. */
   collapsible?: boolean
   restrictionDefinitions?: SkillRestrictionDef[]
+  /** Optional control placed directly beside the title in the skill header. */
+  headerAction?: ReactNode
 }
 
-export default function SkillDetailView({ item, showTags = true, showSpCost = true, compact = false, initiallyDetailed = false, iconOnlyModuleToggle = false, showRestrictionTitle = true, collapsible = false, restrictionDefinitions = [] }: SkillDetailViewProps) {
+export default function SkillDetailView({ item, showTags = true, showSpCost = true, compact = false, initiallyDetailed = false, collapsible = true, restrictionDefinitions = [], headerAction }: SkillDetailViewProps) {
   const [detailed, setDetailed] = useState(initiallyDetailed)
   const [expanded, setExpanded] = useState(false)
   const isCollapsed = collapsible && !expanded
@@ -64,8 +67,10 @@ export default function SkillDetailView({ item, showTags = true, showSpCost = tr
     <article className={`module-detail skill-detail${compact ? " skill-detail-compact" : ""}${collapsible ? ` skill-detail-collapsible ${isCollapsed ? "is-collapsed" : "is-expanded"}` : ""}`}>
       <header className="module-detail-header">
         <SkillTypeIcon modules={modules} />
-        <h2 className="module-detail-name">{item.name}</h2>
-        <span className="skill-detail-stats"><StatDie stat={statA} size={26} /><span className="skill-detail-stat-plus">+</span><StatDie stat={statB} size={26} /></span>
+        <div className="skill-detail-title-row">
+          <h2 className="module-detail-name">{item.name}</h2>
+          <span className="skill-detail-stats"><StatDie stat={statA} size={26} /><span className="skill-detail-stat-plus">+</span><StatDie stat={statB} size={26} /></span>
+        </div>
         <div className="skill-detail-costs">
           {!isCollapsed && showSpCost && <span className="skill-detail-sp">{item.spCost} SP</span>}
           {!isCollapsed && totalEP !== 0 && <span className="skill-detail-ep"><BatteryIcon size={14} />{totalEP} EP</span>}
@@ -82,39 +87,27 @@ export default function SkillDetailView({ item, showTags = true, showSpCost = tr
             <path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
         </button>}
+        {headerAction && <div className="skill-detail-header-action">{headerAction}</div>}
       </header>
       <section className="skill-detail-slots">
-        {iconOnlyModuleToggle ? (
-          <div className="skill-detail-slot-content">
-            {isCollapsed ? <SlotGrid slots={item.modules} mode="view" /> : detailed ? <SlotListView slots={item.modules} /> : <SlotGrid slots={item.modules} mode="view" />}
-            {!isCollapsed && <button
-              type="button"
-              className={`skill-detail-view-toggle${detailed ? " is-expanded" : ""}`}
-              onClick={() => setDetailed((value) => !value)}
-              aria-label={detailed ? "Collapse module details" : "Expand module details"}
-              aria-expanded={detailed}
-              title={detailed ? "Collapse module details" : "Expand module details"}
-            >
-              <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false">
-                <path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-            </button>}
-          </div>
-        ) : (
-          <>
-            <div className="skill-detail-slots-header">
-              <span className="skill-detail-slots-title">Modules</span>
-              <button type="button" className="skill-detail-view-toggle skill-detail-view-toggle--text" onClick={() => setDetailed((value) => !value)}>
-                {detailed ? "Compact view" : "Detailed view"}
-              </button>
-            </div>
-            {detailed ? <SlotListView slots={item.modules} /> : <SlotGrid slots={item.modules} mode="view" />}
-          </>
-        )}
+        {!isCollapsed && <div className="skill-detail-slot-content">
+          {detailed ? <SlotListView slots={item.modules} /> : <SlotGrid slots={item.modules} mode="view" />}
+          <button
+            type="button"
+            className={`skill-detail-view-toggle${detailed ? " is-expanded" : ""}`}
+            onClick={() => setDetailed((value) => !value)}
+            aria-label={detailed ? "Collapse module details" : "Expand module details"}
+            aria-expanded={detailed}
+            title={detailed ? "Collapse module details" : "Expand module details"}
+          >
+            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false">
+              <path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </button>
+        </div>}
       </section>
       {restrictionIds.length > 0 && (
         <section className="skill-detail-restrictions">
-          {showRestrictionTitle && <h3 className="skill-detail-section-title">Restrictions</h3>}
           {restrictionIds.map((restrictionId) => {
             const definition = byId[restrictionId]
             return <div key={restrictionId} className="skill-detail-restriction"><div className="skill-detail-restriction-name">{definition?.name ?? restrictionId}</div>{!isCollapsed && definition?.description && <div className="skill-detail-restriction-desc">{definition.description}</div>}</div>

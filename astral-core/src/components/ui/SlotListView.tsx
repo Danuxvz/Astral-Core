@@ -25,7 +25,6 @@ function buildTree(slots: GridSlot[]): Node[] {
   slots.forEach((slot, index) => {
     const type = slot?.module?.module_type
     if (!slot?.module) return
-    if (type === "special") { roots.push({ index, slot, children: [] }); return }
     const node: Node = { index, slot, children: [] }
     if (type === "range") {
       if (stack.length > 0) stack[stack.length - 1].children.push(node)
@@ -60,15 +59,18 @@ function SlotListRow({
   )
   if (!module) return null
   const sourceIsAbyssal = sourceCatalog?.is_central === true
-  const catalogNames = versionLabelMode === "selected"
-    ? (sourceCatalog ? (sourceIsAbyssal ? "Abyssal" : sourceCatalog.name) : "Base")
-    : catalogs
-        .filter((catalog) => !catalog.is_central && !/abyss|abiss|abismo/i.test(catalog.name))
-        .map((catalog) => catalog.name)
-        .join(" · ")
+  const itemVariant = Boolean(node.slot?.item_variant)
+  const catalogNames = itemVariant
+    ? "Item"
+    : versionLabelMode === "selected"
+      ? (sourceCatalog ? (sourceIsAbyssal ? "Abyssal" : sourceCatalog.name) : "Base")
+      : catalogs
+          .filter((catalog) => !catalog.is_central && !/abyss|abiss|abismo/i.test(catalog.name))
+          .map((catalog) => catalog.name)
+          .join(" · ")
 
   const content = <>
-    <div className="slot-list-icon"><CatalogModuleIcon module={module} alt="" size={30} catalogContext={sourceCatalog} allowAbyssalTint={versionLabelMode === "selected" && sourceIsAbyssal} /></div>
+    <div className="slot-list-icon"><CatalogModuleIcon module={module} alt="" size={30} catalogContext={itemVariant ? null : sourceCatalog} colorless={itemVariant} whiteTint={itemVariant} allowAbyssalTint={versionLabelMode === "selected" && sourceIsAbyssal} /></div>
     <div className="slot-list-body">
       <div className="slot-list-title">{module.name}</div>
       {module.description && <div className="slot-list-desc"><RichText text={module.description} /></div>}

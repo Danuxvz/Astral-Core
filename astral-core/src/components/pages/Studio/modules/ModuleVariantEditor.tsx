@@ -127,7 +127,7 @@ export default function ModuleVariantEditor({ module }: Props) {
       setSavedVariant(hasOverrides)
       await Promise.all([loadCatalogs(true), useModuleStore.getState().load(true)])
       setMessage(scope === "item"
-        ? hasOverrides ? "Item-only version saved." : "Item-only overrides cleared; Components inherit the base module."
+        ? hasOverrides ? "Item version saved." : "Item overrides cleared; Item Skills and Components inherit the base module."
         : hasOverrides
           ? "Constellation overrides saved."
           : "Module linked to this constellation. The base version is inherited because there are no overrides.")
@@ -156,7 +156,7 @@ export default function ModuleVariantEditor({ module }: Props) {
       setSavedVariant(false)
       setForm(toEditable(workingModule))
       setMessage(scope === "item"
-        ? "Item-only overrides removed. Components now use the base module."
+        ? "Item overrides removed. Item Skills and Components now use the base module."
         : "Constellation overrides removed. The base module is shown again.")
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Could not remove this version.")
@@ -166,20 +166,20 @@ export default function ModuleVariantEditor({ module }: Props) {
   }
 
   const canEdit = scope === "item" || Boolean(catalogId && chosenCatalog)
-  const title = scope === "item" ? "Item-only version" : "Constellation version"
+  const title = scope === "item" ? "Item version" : "Constellation version"
 
   return <section className="module-variant-editor">
     <div className="module-variant-editor-heading">
       <div>
         <span>MODULE VERSIONS</span>
         <h3>Version overlays</h3>
-        <p>Keep the canonical module shared while customizing how it appears in a specific context.</p>
+        <p>The Item version is used by Components and Item-source Skills. It is not a constellation and never appears in the constellation wheel.</p>
       </div>
     </div>
 
     <div className="module-variant-editor-scope" role="tablist" aria-label="Module version scope">
       <button type="button" role="tab" aria-selected={scope === "catalog"} className={scope === "catalog" ? "is-active" : ""} onClick={() => setScope("catalog")}>Constellation</button>
-      <button type="button" role="tab" aria-selected={scope === "item"} className={scope === "item" ? "is-active" : ""} onClick={() => setScope("item")}>Item only</button>
+      <button type="button" role="tab" aria-selected={scope === "item"} className={scope === "item" ? "is-active" : ""} onClick={() => setScope("item")}>Item</button>
     </div>
 
     {scope === "catalog" && <label className="module-variant-editor-catalog">
@@ -212,7 +212,7 @@ export default function ModuleVariantEditor({ module }: Props) {
       </div>
       <div className="module-variant-editor-actions">
         <button type="button" onClick={() => void remove()} disabled={busy || !savedVariant} className="is-danger">Remove overrides</button>
-        <button type="button" onClick={() => void save()} disabled={busy}>{busy ? "Saving…" : scope === "item" ? "Save item-only version" : "Save constellation version"}</button>
+        <button type="button" onClick={() => void save()} disabled={busy}>{busy ? "Saving…" : scope === "item" ? "Save Item version" : "Save constellation version"}</button>
       </div>
       {message && <p className="module-variant-editor-message" role="status">{message}</p>}
     </>}

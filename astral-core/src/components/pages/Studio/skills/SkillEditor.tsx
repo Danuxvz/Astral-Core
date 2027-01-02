@@ -22,7 +22,7 @@ import {
 	getSkillModuleEpCost,
 	getSkillStatRequirements,
 } from "../../../../services/skillModuleRules"
-import { resolveModuleVariant } from "../../../../services/moduleVariants"
+import { resolveItemModuleVariant, resolveModuleVariant } from "../../../../services/moduleVariants"
 import SlotGrid, { type GridSlot } from "../../../ui/SlotGrid"
 import SlotListView from "../../../ui/SlotListView"
 import ModulePickerModal from "../../../ui/ModulePickerModal"
@@ -37,6 +37,7 @@ import "../../../styles/SkillEditor.scss"
 interface SkillEditorProps {
 	initialData?: SkillWithModules
 	draftPayload?: SkillDraftPayload
+	skillSource?: "core" | "item"
 	originId: string | null
 	onSaved: (id: string) => void
 	onDeleted: (id: string) => void
@@ -86,12 +87,19 @@ function RestrictionPill({
 export default function SkillEditor({
 	initialData,
 	draftPayload,
+	skillSource,
 	originId,
 	onSaved,
 	onDeleted,
 	onDraftSave,
 	onDraftClear,
 }: SkillEditorProps) {
+	// Item skills are a separate source context, not a real constellation.
+	// Preserve the source when an existing skill is reopened in the Creator.
+	const effectiveSkillSource = skillSource ?? initialData?.source ?? draftPayload?.source ?? "core"
+	// Item is the default only in the explicit Item Studio skill-creation flow.
+	// Existing Item-sourced skills opened elsewhere still pick their base constellation.
+	const defaultItemVariant = skillSource === "item"
 	const { session } = useSession()
 	const adminMode = useAdminModeStore((s) => s.adminMode)
 	const identity = useMemo(
@@ -109,6 +117,7 @@ export default function SkillEditor({
 				statB: draftPayload.statB,
 				moduleIds: draftPayload.moduleIds,
 				moduleCatalogIds: draftPayload.moduleCatalogIds ?? draftPayload.moduleIds.map(() => null),
+				moduleItemVariants: draftPayload.moduleItemVariants ?? draftPayload.moduleIds.map(() => defaultItemVariant),
 				restrictionIds: draftPayload.restrictionIds,
 			}
 		}
@@ -120,11 +129,11 @@ export default function SkillEditor({
 				statA: initialData.stat_a,
 				statB: initialData.stat_b,
 				moduleIds: initialData.modules.map((m) => m?.module_id ?? null),
-				moduleCatalogIds: initialData.modules.map((m) =>
-					m?.catalog_id === undefined
-						? m?.module?.source_catalog_id ?? m?.module?.origin_catalog_id ?? null
-						: m.catalog_id
-				),
+				moduleCatalogIds: initialData.modules.map((m) => {
+					if (!m || m.item_variant) return null
+					return m.catalog_id ?? m.module?.source_catalog_id ?? m.module?.origin_catalog_id ?? null
+				}),
+				moduleItemVariants: initialData.modules.map((m) => Boolean(m?.item_variant)),
 				restrictionIds: initialData.restriction_ids,
 			}
 		}
@@ -136,9 +145,10 @@ export default function SkillEditor({
 			statB: "dex" as StatKey,
 			moduleIds: Array(BASE_SLOT_COUNT).fill(null),
 			moduleCatalogIds: Array(BASE_SLOT_COUNT).fill(null),
+			moduleItemVariants: Array(BASE_SLOT_COUNT).fill(defaultItemVariant),
 			restrictionIds: [],
 		}
-	}, [initialData, draftPayload])
+	}, [initialData, draftPayload, defaultItemVariant])
 
 	const [skillId] = useState(seeded.skillId)
 	const [name, setName] = useState(seeded.name)
@@ -149,6 +159,7 @@ export default function SkillEditor({
 	const [statB, setStatB] = useState<StatKey>(seeded.statB)
 	const [moduleIds, setModuleIds] = useState<(string | null)[]>(seeded.moduleIds)
 	const [moduleCatalogIds, setModuleCatalogIds] = useState<(string | null)[]>(seeded.moduleCatalogIds)
+	const [moduleItemVariants, setModuleItemVariants] = useState<boolean[]>(seeded.moduleItemVariants)
 	const [restrictionIds, setRestrictionIds] = useState<string[]>(seeded.restrictionIds)
 
 	const [pickerIndex, setPickerIndex] = useState<number | null>(null)
@@ -191,9 +202,11 @@ export default function SkillEditor({
 				if (!id) return null
 				const base = modulesById[id] ?? initialModulesById[id] ?? null
 				if (!base) return null
-				return resolveModuleVariant(base, moduleCatalogIds[index] ?? null)
+				return moduleItemVariants[index]
+					? resolveItemModuleVariant(base)
+					: resolveModuleVariant(base, moduleCatalogIds[index] ?? base.origin_catalog_id ?? null)
 			}),
-		[moduleIds, moduleCatalogIds, modulesById, initialModulesById]
+		[moduleIds, moduleCatalogIds, moduleItemVariants, modulesById, initialModulesById]
 	)
 
 	const statRequirements = useMemo(
@@ -221,7 +234,12 @@ export default function SkillEditor({
 		}
 		setModuleIds(resize)
 		setModuleCatalogIds(resize)
-	}, [totalSlots, restrictionsLoaded])
+		setModuleItemVariants((previous) => {
+			if (previous.length === totalSlots) return previous
+			if (previous.length < totalSlots) return [...previous, ...Array(totalSlots - previous.length).fill(defaultItemVariant)]
+			return previous.slice(0, totalSlots)
+		})
+	}, [totalSlots, restrictionsLoaded, defaultItemVariant])
 
 	const totalSP = modules.reduce((sum, m) => sum + (m?.tier ?? 0), 0)
 	const restrictionEP = restrictionIds.reduce(
@@ -241,12 +259,13 @@ export default function SkillEditor({
 							module_id: m.id,
 							position: i,
 							sp_cost: m.tier,
-							catalog_id: moduleCatalogIds[i] ?? null,
+							catalog_id: moduleItemVariants[i] ? null : moduleCatalogIds[i] ?? m.source_catalog_id ?? null,
+							item_variant: Boolean(moduleItemVariants[i]),
 							module: m,
 						}
 					: null
 			),
-		[modules, moduleCatalogIds, skillId]
+		[modules, moduleCatalogIds, moduleItemVariants, skillId]
 	)
 
 	const selectedDetailModule = selectedModuleIndex === null
@@ -255,18 +274,37 @@ export default function SkillEditor({
 				const id = moduleIds[selectedModuleIndex]
 				if (!id) return null
 				const base = modulesById[id] ?? initialModulesById[id] ?? null
-				return base ? { ...base, source_catalog_id: moduleCatalogIds[selectedModuleIndex] ?? null } : null
+				if (!base) return null
+				return moduleItemVariants[selectedModuleIndex]
+					? resolveItemModuleVariant(base)
+					: { ...base, source_catalog_id: moduleCatalogIds[selectedModuleIndex] ?? base.origin_catalog_id ?? null, source_item_variant: false }
 			})()
 	const ModuleDetailWithVersion = useMemo(() => function SelectedStudioSkillModuleDetail({ item }: { item: Module }) {
-		return <ModuleDetail item={item} onVariantChange={(catalogId) => {
-			if (selectedModuleIndex === null) return
-			setModuleCatalogIds((current) => {
-				const next = [...current]
-				next[selectedModuleIndex] = catalogId
-				return next
-			})
-		}} />
-	}, [selectedModuleIndex])
+		return <ModuleDetail
+			item={item}
+			allowItemVariant
+			hideBaseVersion
+			itemVariant={selectedModuleIndex !== null ? Boolean(moduleItemVariants[selectedModuleIndex]) : false}
+			onItemVariantChange={(isItemVariant) => {
+				if (selectedModuleIndex === null) return
+				setModuleItemVariants((current) => {
+					const next = [...current]
+					next[selectedModuleIndex] = isItemVariant
+					return next
+				})
+				if (isItemVariant) setModuleCatalogIds((current) => current.map((id, index) => index === selectedModuleIndex ? null : id))
+			}}
+			onVariantChange={(catalogId) => {
+				if (selectedModuleIndex === null) return
+				setModuleItemVariants((current) => current.map((value, index) => index === selectedModuleIndex ? false : value))
+				setModuleCatalogIds((current) => {
+					const next = [...current]
+					next[selectedModuleIndex] = catalogId
+					return next
+				})
+			}}
+		/>
+	}, [selectedModuleIndex, effectiveSkillSource, moduleItemVariants])
 
 	const availableRestrictions = allRestrictions.filter(
 		(r) => !restrictionIds.includes(r.id)
@@ -308,7 +346,12 @@ export default function SkillEditor({
 		})
 		setModuleCatalogIds((prev) => {
 			const next = [...prev]
-			next[index] = module.source_catalog_id ?? null
+			next[index] = module.source_item_variant ? null : module.source_catalog_id ?? null
+			return next
+		})
+		setModuleItemVariants((prev) => {
+			const next = [...prev]
+			next[index] = Boolean(module.source_item_variant)
 			return next
 		})
 	}
@@ -323,6 +366,11 @@ export default function SkillEditor({
 		setModuleCatalogIds((prev) => {
 			const next = [...prev]
 			next[index] = null
+			return next
+		})
+		setModuleItemVariants((prev) => {
+			const next = [...prev]
+			next[index] = false
 			return next
 		})
 	}
@@ -340,6 +388,12 @@ export default function SkillEditor({
 			next.splice(to, 0, moved)
 			return next
 		})
+		setModuleItemVariants((prev) => {
+			const next = [...prev]
+			const [moved] = next.splice(from, 1)
+			next.splice(to, 0, moved)
+			return next
+		})
 	}
 
 	const stateSnapshot = useMemo(
@@ -351,9 +405,11 @@ export default function SkillEditor({
 				statB,
 				moduleIds,
 				moduleCatalogIds,
+				moduleItemVariants,
+				source: effectiveSkillSource,
 				restrictionIds,
 			}),
-		[name, description, statA, statB, moduleIds, moduleCatalogIds, restrictionIds]
+		[name, description, statA, statB, moduleIds, moduleCatalogIds, moduleItemVariants, effectiveSkillSource, restrictionIds]
 	)
 
 	const lastPersistedRef = useRef(stateSnapshot)
@@ -366,6 +422,8 @@ export default function SkillEditor({
 		statB,
 		moduleIds,
 		moduleCatalogIds,
+		moduleItemVariants,
+		source: effectiveSkillSource,
 		restrictionIds,
 	})
 	useEffect(() => {
@@ -377,9 +435,11 @@ export default function SkillEditor({
 			statB,
 			moduleIds,
 			moduleCatalogIds,
+			moduleItemVariants,
+			source: effectiveSkillSource,
 			restrictionIds,
 		}
-	}, [skillId, name, description, statA, statB, moduleIds, moduleCatalogIds, restrictionIds])
+	}, [skillId, name, description, statA, statB, moduleIds, moduleCatalogIds, moduleItemVariants, effectiveSkillSource, restrictionIds])
 
 	useEffect(() => {
 		return () => {
@@ -393,6 +453,8 @@ export default function SkillEditor({
 				statB: latestStateRef.current.statB,
 				moduleIds: latestStateRef.current.moduleIds,
 				moduleCatalogIds: latestStateRef.current.moduleCatalogIds,
+				moduleItemVariants: latestStateRef.current.moduleItemVariants,
+				source: latestStateRef.current.source,
 				restrictionIds: latestStateRef.current.restrictionIds,
 			})
 			if (currentSnapshot === lastPersistedRef.current) return
@@ -439,7 +501,8 @@ export default function SkillEditor({
 						module_id: mid,
 						position: i,
 						sp_cost: m.tier,
-						catalog_id: moduleCatalogIds[i] ?? null,
+						catalog_id: moduleItemVariants[i] ? null : moduleCatalogIds[i] ?? m.source_catalog_id ?? null,
+						item_variant: Boolean(moduleItemVariants[i]),
 					}
 				})
 				.filter(Boolean) as any[]
@@ -450,7 +513,7 @@ export default function SkillEditor({
 				creator_tag: identity.creator_tag,
 				name: name.trim(),
 				description,
-				source: "core",
+				source: effectiveSkillSource,
 				stat_a: effectiveStatA,
 				stat_b: effectiveStatB,
 				slots: totalSlots,
@@ -509,13 +572,6 @@ export default function SkillEditor({
 					value={name}
 					onChange={(e) => setName(e.target.value)}
 				/>
-				<span className="skill-editor-cost-pill">{totalSP} SP</span>
-			</header>
-
-			{saveError && <div className="skill-editor-error" role="alert">{saveError}</div>}
-			{modulePickError && <div className="skill-editor-error">{modulePickError}</div>}
-
-			<div className="skill-editor-meta-row">
 				<div className="skill-editor-stats">
 					<select
 						value={effectiveStatA}
@@ -547,6 +603,13 @@ export default function SkillEditor({
 						))}
 					</select>
 				</div>
+				<span className="skill-editor-cost-pill">{totalSP} SP</span>
+			</header>
+
+			{saveError && <div className="skill-editor-error" role="alert">{saveError}</div>}
+			{modulePickError && <div className="skill-editor-error">{modulePickError}</div>}
+
+			<div className="skill-editor-meta-row">
 
 				<div className="skill-editor-restrictions">
 					{restrictionIds.map((id) => {
@@ -585,28 +648,18 @@ export default function SkillEditor({
 			</div>
 
 			<section className="skill-editor-slots-section">
-				<div className="skill-editor-slots-header">
-					<span className="skill-editor-row-label">Módulos</span>
-					<button
-						type="button"
-						className="skill-editor-view-toggle"
-						onClick={() => setDetailed((v) => !v)}
-					>
-						{detailed ? "Vista compacta" : "Vista detallada"}
+				<div className="skill-editor-slots-content">
+					<div className="skill-editor-slots-body">
+						{detailed ? (
+							<SlotListView slots={gridSlots} onModuleClick={(_, index) => setSelectedModuleIndex(index)} />
+						) : (
+							<SlotGrid slots={gridSlots} mode="edit" iconSize={64} onSlotClick={(i) => setPickerIndex(i)} onSlotRemove={removeModule} onSlotDrop={moveModule} />
+						)}
+					</div>
+					<button type="button" className={`skill-editor-view-toggle${detailed ? " is-expanded" : ""}`} onClick={() => setDetailed((v) => !v)} aria-label={detailed ? "Collapse module details" : "Expand module details"} aria-expanded={detailed} title={detailed ? "Collapse module details" : "Expand module details"}>
+						<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
 					</button>
 				</div>
-				{detailed ? (
-					<SlotListView slots={gridSlots} onModuleClick={(_, index) => setSelectedModuleIndex(index)} />
-				) : (
-					<SlotGrid
-						slots={gridSlots}
-						mode="edit"
-						iconSize={64}
-						onSlotClick={(i) => setPickerIndex(i)}
-						onSlotRemove={removeModule}
-						onSlotDrop={moveModule}
-					/>
-				)}
 			</section>
 
 			<section className="skill-editor-desc-section">
@@ -676,6 +729,9 @@ export default function SkillEditor({
 						setPickerIndex(null)
 					}}
 					onClose={() => setPickerIndex(null)}
+					variantTypeFilter="all"
+					defaultItemVariant={defaultItemVariant}
+					hideAbyssalToggle
 				/>
 			)}
 		</div>

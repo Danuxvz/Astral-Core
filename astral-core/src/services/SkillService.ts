@@ -1,7 +1,7 @@
 import { supabase } from "../db/Supabase"
 import type { Skill, SkillModule, SkillWithModules, Module } from "../types/Types"
 import { fetchModulesByIds } from "./ModuleService"
-import { resolveModuleVariant } from "./moduleVariants"
+import { resolveItemModuleVariant, resolveModuleVariant } from "./moduleVariants"
 
 const CACHE_KEY = "astral_skills_last_fetch"
 function mapSkillRow(row: any): Skill {
@@ -32,17 +32,29 @@ async function fetchSkillsFull(userId?: string, status?: string, requestedIds?: 
   const resolved = moduleIds.length ? await fetchModulesByIds(moduleIds) : []
   const baseById: Record<string, Module> = {}
   for (const module of resolved) baseById[module.id] = module
+  const skillById = Object.fromEntries(skills.map((skill) => [skill.id, skill])) as Record<string, Skill>
   const modulesBySkill: Record<string, (SkillModule & { module: Module })[]> = {}
   for (const relation of relations as any[]) {
     const base = baseById[relation.module_id]
     if (!base) continue
-    const catalogId = relation.catalog_id ?? null
-    const module = resolveModuleVariant(base, catalogId)
+    const savedCatalogId = relation.catalog_id ?? null
+    const owningSkill = skillById[relation.skill_id]
+    // Rows written before item_variant existed were Item-source skills and used
+    // the Item overlay for every slot. Preserve that behavior as a fallback.
+    const itemVariant = relation.item_variant === undefined
+      ? owningSkill?.source === "item"
+      : Boolean(relation.item_variant)
+    const catalogId = itemVariant ? null : savedCatalogId ?? base.origin_catalog_id ?? null
+    const module = itemVariant
+      ? resolveItemModuleVariant(base)
+      : resolveModuleVariant(base, catalogId)
     const entry: SkillModule & { module: Module } = {
       id: relation.id, skill_id: relation.skill_id, module_id: relation.module_id,
       position: relation.position, sp_cost: relation.sp_cost,
       module_restriction_id: relation.module_restriction_id,
-      catalog_id: catalogId, module,
+      catalog_id: itemVariant ? null : catalogId,
+      item_variant: itemVariant,
+      module,
     }
     ;(modulesBySkill[relation.skill_id] ??= []).push(entry)
   }
@@ -76,7 +88,7 @@ export function fetchSkillsByIdsFull(ids: string[]): Promise<SkillWithModules[]>
 type SaveSkillPayload = {
   id: string; created_by: string; creator_tag?: string | null; name: string; description: string
   source: "core" | "item"; stat_a: string; stat_b: string; slots: number; sp_cost: number; ep_cost: number
-  modules: { id: string; module_id: string; position: number; sp_cost: number; module_restriction_id?: string | null; catalog_id?: string | null }[]
+  modules: { id: string; module_id: string; position: number; sp_cost: number; module_restriction_id?: string | null; catalog_id?: string | null; item_variant?: boolean }[]
   restrictions: string[]; status?: "active" | "hidden" | "flagged" | "removed"
 }
 
@@ -146,11 +158,19 @@ async function performSkillSave(payload: SaveSkillPayload): Promise<void> {
   const { error: deleteModulesError } = await supabase.from("skill_modules").delete().eq("skill_id", payload.id)
   if (deleteModulesError) throw deleteModulesError
   if (payload.modules.length) {
-    const { error } = await supabase.from("skill_modules").insert(payload.modules.map((module) => ({
-      id: module.id, skill_id: payload.id, module_id: module.module_id, position: module.position,
-      sp_cost: module.sp_cost, module_restriction_id: module.module_restriction_id ?? null,
-      catalog_id: module.catalog_id ?? null,
-    })))
+    const supabaseClient = supabase as any
+    const { error } = await supabaseClient.from("skill_modules").insert(payload.modules.map((module) => {
+      // Older callers that create Item-source skills without an explicit slot
+      // version retain the historical Item-overlay default. SkillEditor passes
+      // true/false explicitly so mixed Item/constellation skills remain intact.
+      const itemVariant = module.item_variant ?? (payload.source === "item")
+      return {
+        id: module.id, skill_id: payload.id, module_id: module.module_id, position: module.position,
+        sp_cost: module.sp_cost, module_restriction_id: module.module_restriction_id ?? null,
+        catalog_id: itemVariant ? null : module.catalog_id ?? null,
+        item_variant: itemVariant,
+      }
+    }))
     if (error) throw error
   }
 

@@ -26,6 +26,8 @@ export interface SkillModule {
   module_restriction_id?: string
   /** Constellation overlay selected for this use of the shared module. */
   catalog_id?: string | null
+  /** Selects the standalone Item overlay instead of a constellation version. */
+  item_variant?: boolean
 }
 
 export interface SkillRestriction { skill_id: string; restriction_id: string }
@@ -50,5 +52,9 @@ export interface SkillDraftPayload {
   statB: StatKey
   moduleIds: (string | null)[]
   moduleCatalogIds?: (string | null)[]
+  /** Per-slot selection of the standalone Item version. */
+  moduleItemVariants?: boolean[]
+  /** Context for restoring drafts created in the Item-skill editor. */
+  source?: "core" | "item"
   restrictionIds: string[]
 }
