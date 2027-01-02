@@ -7,6 +7,7 @@ import { fetchItems, fetchUserItems } from "../../../services/ItemService"
 import { runSync } from "../../../db/sync/SyncManager"
 import type { CharacterItem, Item, ItemType } from "../../../types/Types"
 import { useCharacterManagerSearch, getItemTagSlugs } from "./CharacterManagerSearchToolbar"
+import CharacterConsumableCrafting from "./CharacterConsumableCrafting"
 import ModuleIcon from "../../ui/ModuleIcon"
 import RichText from "../../ui/RichText"
 import Tag from "../../ui/Tag"
@@ -250,6 +251,7 @@ export default function CharacterInventory() {
   const [notice, setNotice] = useState<string | null>(null)
   const [expandedById, setExpandedById] = useState<ExpandedState>({})
   const [draggingItemId, setDraggingItemId] = useState<string | null>(null)
+  const [craftingOpen, setCraftingOpen] = useState(false)
 
   const characterId = data?.character.id ?? null
   const ownerId = data?.character.user_id ?? data?.character.created_by ?? null
@@ -463,6 +465,12 @@ export default function CharacterInventory() {
     setSlotPickerOpen(false)
   }
 
+  const openConsumableCrafting = () => {
+    setCraftingOpen(true)
+    setPickerType(null)
+    setError(null)
+  }
+
   if (!data || !computed) return <p className="character-section-empty">Select a character to open the inventory.</p>
 
   const makeCardProps = (entry: InventoryEntry, variant: "inventory" | "slot") => ({
@@ -519,7 +527,7 @@ export default function CharacterInventory() {
       </section>
 
       <InventoryCategory type="equipment" rows={availableByType.equipment} renderCard={(entry) => <InventoryItemCard key={entry.row.id} {...makeCardProps(entry, "inventory")} />} onAdd={() => openCatalogPicker("equipment")} />
-      <InventoryCategory type="consumable" rows={availableByType.consumable} renderCard={(entry) => <InventoryItemCard key={entry.row.id} {...makeCardProps(entry, "inventory")} />} onAdd={() => openCatalogPicker("consumable")} />
+      <InventoryCategory type="consumable" rows={availableByType.consumable} renderCard={(entry) => <InventoryItemCard key={entry.row.id} {...makeCardProps(entry, "inventory")} />} onCraft={openConsumableCrafting} onAdd={() => openCatalogPicker("consumable")} />
       <InventoryCategory type="component" rows={availableByType.component} renderCard={(entry) => <InventoryItemCard key={entry.row.id} {...makeCardProps(entry, "inventory")} />} onAdd={() => openCatalogPicker("component")} />
 
       {unknownRows.some((row) => !row.equipped) && <section className="character-inventory-section">
@@ -551,45 +559,67 @@ export default function CharacterInventory() {
             <header className="character-inventory-picker-header"><div><span className="character-section-eyebrow">Item catalogue</span><h2 id="character-inventory-picker-title">Add {TYPE_LABELS[pickerType].toLowerCase()}</h2></div><button type="button" className="character-inventory-picker-close" onClick={() => setPickerType(null)} aria-label="Close item picker">×</button></header>
             <div className="character-inventory-search-toolbar">{pickerToolbar}</div>
             <div className="character-inventory-picker-list">
-              {filteredCatalogItems.length === 0 ? <p className="character-inventory-empty">No matching items were found.</p> : filteredCatalogItems.map((item) => {
-                const isAdding = addingItemId === item.id
-                const added = addedItemIds.has(item.id)
-                const preview = item.description || item.passive_effects_data?.[0]?.description || (item.modules?.length ? `${item.modules.length} linked module(s)` : "No additional details")
-                return <article className="character-inventory-picker-item" key={item.id} tabIndex={0} aria-label={`Preview ${item.name}`} onClick={() => setPreviewItem(item)} onKeyDown={(event) => { if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); setPreviewItem(item) } }}>
-                  <div className="character-inventory-picker-item-heading">
-                    {item.icon && <ModuleIcon icon={item.icon} size={30} alt="" />}
-                    <div><strong>{item.name}</strong><span>{TYPE_LABELS[item.item_type]}</span></div>
-                    <button type="button" onClick={(event) => { event.stopPropagation(); void handleAddItem(item) }} disabled={Boolean(addingItemId)}>{isAdding ? "Adding…" : added ? "Added ✓" : "Add"}</button>
-                  </div>
-                  <div className="character-inventory-picker-tags">{getItemTagSlugs(item).map((slug) => <Tag key={slug} slug={slug} nonInteractive />)}</div>
-                  {preview && <div className="character-inventory-picker-description"><RichText text={preview} /></div>}
-                  {(item.passive_effects_data?.length ?? 0) > 0 && <small>{item.passive_effects_data!.length} passive effect(s)</small>}
-                  {(item.stat_modifiers_data?.length ?? 0) > 0 && <small>{item.stat_modifiers_data!.length} stat bonus(es)</small>}
-                  {(item.skills?.length ?? 0) > 0 && <div className="character-inventory-picker-skills">{item.skills!.map((skill) => <PickerSkillSummary key={skill.id} skill={skill} />)}</div>}
-                  {(item.modules?.length ?? 0) > 0 && <small>{item.modules!.length} module(s)</small>}
-                </article>
-              })}
+                {filteredCatalogItems.length === 0 ? <p className="character-inventory-empty">No matching items were found.</p> : filteredCatalogItems.map((item) => {
+                  const isAdding = addingItemId === item.id
+                  const added = addedItemIds.has(item.id)
+                  const preview = item.description || item.passive_effects_data?.[0]?.description || (item.modules?.length ? `${item.modules.length} linked module(s)` : "No additional details")
+                  return <article className="character-inventory-picker-item" key={item.id} tabIndex={0} aria-label={`Preview ${item.name}`} onClick={() => setPreviewItem(item)} onKeyDown={(event) => { if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); setPreviewItem(item) } }}>
+                    <div className="character-inventory-picker-item-heading">
+                      {item.icon && <ModuleIcon icon={item.icon} size={30} alt="" />}
+                      <div><strong>{item.name}</strong><span>{TYPE_LABELS[item.item_type]}</span></div>
+                      <button type="button" onClick={(event) => { event.stopPropagation(); void handleAddItem(item) }} disabled={Boolean(addingItemId)}>{isAdding ? "Adding…" : added ? "Added ✓" : "Add"}</button>
+                    </div>
+                    <div className="character-inventory-picker-tags">{getItemTagSlugs(item).map((slug) => <Tag key={slug} slug={slug} nonInteractive />)}</div>
+                    {(Number(item.rp_cost ?? 0) > 0 || Number(item.rp_merit ?? 0) > 0) && <div className="character-inventory-rp-values">
+                      {Number(item.rp_merit ?? 0) > 0 && <span>RP Merit: {item.rp_merit}</span>}
+                      {Number(item.rp_cost ?? 0) > 0 && <span>RP Cost: {item.rp_cost}</span>}
+                    </div>}
+                    {preview && <div className="character-inventory-picker-description"><RichText text={preview} /></div>}
+                    {(item.passive_effects_data?.length ?? 0) > 0 && <small>{item.passive_effects_data!.length} passive effect(s)</small>}
+                    {(item.stat_modifiers_data?.length ?? 0) > 0 && <small>{item.stat_modifiers_data!.length} stat bonus(es)</small>}
+                    {(item.skills?.length ?? 0) > 0 && <div className="character-inventory-picker-skills">{item.skills!.map((skill) => <PickerSkillSummary key={skill.id} skill={skill} />)}</div>}
+                    {(item.modules?.length ?? 0) > 0 && <small>{item.modules!.length} module(s)</small>}
+                  </article>
+                })}
             </div>
             <footer className="character-inventory-picker-footer"><span>{filteredCatalogItems.length} {TYPE_LABELS[pickerType].toLowerCase()} available</span><button type="button" onClick={() => setPickerType(null)}>Done</button></footer>
           </section>
         </div>, document.body,
       )}
 
+      {craftingOpen && characterId && <CharacterConsumableCrafting
+        characterId={characterId}
+        components={availableByType.component}
+        recipes={catalogItems.filter((item) => item.item_type === "consumable")}
+        onClose={() => setCraftingOpen(false)}
+        onSaved={(item) => {
+          setCatalogItems((current) => mergeById(current, [item]))
+          setCraftingOpen(false)
+          setError(null)
+          setNotice(`${item.name} created and added to inventory.`)
+          syncChanges()
+        }}
+      />}
+
       <ContentDetailModal item={previewItem} DetailView={ItemDetail} onClose={() => setPreviewItem(null)} />
     </div>
   )
 }
 
-function InventoryCategory({ type, rows, renderCard, onAdd }: {
+function InventoryCategory({ type, rows, renderCard, onAdd, onCraft }: {
   type: ItemType
   rows: InventoryEntry[]
   renderCard: (entry: InventoryEntry) => ReactNode
   onAdd?: () => void
+  onCraft?: () => void
 }) {
   return <section className={`character-inventory-section character-inventory-${type}-section`}>
     <header className="character-inventory-section-heading">
       <h3>{TYPE_LABELS[type]}</h3>
-      {onAdd ? <button type="button" className="character-inventory-add-button" onClick={onAdd}>＋ Add {TYPE_LABELS[type].toLowerCase()}</button> : <span>{rows.length} item(s)</span>}
+      {(onAdd || onCraft) ? <div className="character-inventory-section-actions">
+        {onCraft && <button type="button" className="character-inventory-craft-button" onClick={onCraft}>Craft consumable</button>}
+        {onAdd && <button type="button" className="character-inventory-add-button" onClick={onAdd}>＋ Add {TYPE_LABELS[type].toLowerCase()}</button>}
+      </div> : <span>{rows.length} item(s)</span>}
     </header>
     {rows.length === 0 ? <p className="character-inventory-empty">No {TYPE_LABELS[type].toLowerCase()} in inventory.</p> : <div className={`character-inventory-list is-${type}`}>{rows.map((entry) => renderCard(entry))}</div>}
   </section>

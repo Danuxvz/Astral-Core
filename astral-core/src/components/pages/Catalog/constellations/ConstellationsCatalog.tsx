@@ -58,7 +58,13 @@ export default function ConstellationsCatalog() {
       <header className="constellations-page-header">
         <h1>Rueda de Constelaciones</h1>
       </header>
-      <ConstellationWheel catalogs={catalogs} coresByCatalog={coresByCatalog} onSelect={handleSelect} />
+      <ConstellationWheel
+        catalogs={catalogs}
+        coresByCatalog={coresByCatalog}
+        modulesById={moduleById}
+        showModuleIcons
+        onSelect={handleSelect}
+      />
     </>}
   </main>
 }

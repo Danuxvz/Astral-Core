@@ -19,6 +19,8 @@ export interface SlotGridProps {
   colorlessRangeGroups?: boolean
   /** Pixel size used for module icons inside each slot. */
   iconSize?: number
+  /** Slot indexes that should show a small warning badge. */
+  warningIndices?: number[]
 }
 
 interface SlotNode { index: number; slot: GridSlot; children: SlotNode[] }
@@ -57,6 +59,7 @@ function renderNode(
   colorlessIcons: boolean,
   colorlessRangeGroups: boolean,
   iconSize: number,
+  warningIndices: Set<number>,
   onSlotClick?: (index: number) => void,
   onSlotRemove?: (index: number) => void,
   onSlotDrop?: (from: number, to: number) => void,
@@ -64,7 +67,7 @@ function renderNode(
   const type = node.slot?.module?.module_type
   const isRange = type === "range"
   const isEdit = mode === "edit"
-  const cell = (
+  const slotCell = (
     <SlotCell
       key={node.index}
       module={node.slot?.module ?? null}
@@ -88,6 +91,12 @@ function renderNode(
       } : undefined}
     />
   )
+  const cell = warningIndices.has(node.index) ? (
+    <span className="slot-grid-cell-wrap" key={node.index}>
+      {slotCell}
+      <span className="slot-grid-cell-warning" aria-label="Missing component requirement" title="Missing component requirement">!</span>
+    </span>
+  ) : slotCell
   if (!isRange) return cell
   const style = RANGE_STYLES[(depth - 1) % RANGE_STYLES.length]
   const rangeStyle = colorlessRangeGroups
@@ -96,7 +105,7 @@ function renderNode(
   return (
     <div key={`range-${node.index}`} className={`slot-range-group${colorlessRangeGroups ? " is-colorless" : ""}`} style={rangeStyle as React.CSSProperties}>
       {cell}
-      {node.children.map((child) => renderNode(child, depth + 1, mode, colorlessIcons, colorlessRangeGroups, iconSize, onSlotClick, onSlotRemove, onSlotDrop))}
+      {node.children.map((child) => renderNode(child, depth + 1, mode, colorlessIcons, colorlessRangeGroups, iconSize, warningIndices, onSlotClick, onSlotRemove, onSlotDrop))}
     </div>
   )
 }
@@ -112,17 +121,19 @@ export default function SlotGrid({
   colorlessIcons,
   colorlessRangeGroups = false,
   iconSize = 24,
+  warningIndices = [],
 }: SlotGridProps) {
   // Constellation tint is the normal presentation in both view and edit modes.
   // Generic item-owned modules explicitly opt out with colorlessIcons={true}.
   const shouldUseColorlessIcons = colorlessIcons ?? false
   const tree = useMemo(() => buildTree(slots), [slots])
+  const warningSet = useMemo(() => new Set(warningIndices), [warningIndices])
 
   if (flat) {
     return (
       <div className={`slot-grid slot-grid--flat ${className}`.trim()}>
-        {slots.map((slot, index) => (
-          <SlotCell
+        {slots.map((slot, index) => {
+          const cell = <SlotCell
             key={index}
             module={slot?.module ?? null}
             index={index}
@@ -133,14 +144,15 @@ export default function SlotGrid({
             onClick={onSlotClick ? () => onSlotClick(index) : undefined}
             onRemove={onSlotRemove ? () => onSlotRemove(index) : undefined}
           />
-        ))}
+          return warningSet.has(index) ? <span className="slot-grid-cell-wrap" key={index}>{cell}<span className="slot-grid-cell-warning" aria-label="Missing component requirement" title="Missing component requirement">!</span></span> : cell
+        })}
       </div>
     )
   }
 
   return (
     <div className={`slot-grid ${className}`.trim()}>
-      {tree.map((node) => renderNode(node, 1, mode, shouldUseColorlessIcons, colorlessRangeGroups, iconSize, onSlotClick, onSlotRemove, onSlotDrop))}
+      {tree.map((node) => renderNode(node, 1, mode, shouldUseColorlessIcons, colorlessRangeGroups, iconSize, warningSet, onSlotClick, onSlotRemove, onSlotDrop))}
     </div>
   )
 }

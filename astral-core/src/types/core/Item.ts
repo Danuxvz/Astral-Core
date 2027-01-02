@@ -21,6 +21,10 @@ export interface ItemStatModifier {
 export interface Item extends BaseContent {
   item_type: ItemType
   icon: string
+  /** RP spent when purchasing the item; descriptive only, no automatic deduction. */
+  rp_cost?: number
+  /** Minimum reputation required to claim the item without paying; descriptive only. */
+  rp_merit?: number
   passive_effects_data?: ItemPassiveEffect[]
   passive_effects?: string
   skill_ids?: string[]
@@ -37,6 +41,8 @@ export interface ItemDraftPayload {
   description: string
   itemType: ItemType
   icon: string
+  rpCost?: number
+  rpMerit?: number
   passiveEffects: ItemPassiveEffect[]
   statModifiers: ItemStatModifier[]
   skillIds: string[]

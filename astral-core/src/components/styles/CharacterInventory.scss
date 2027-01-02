@@ -152,3 +152,53 @@
   height: 34px;
 }
 .character-inventory-item-name > span:empty { display: none; }
+
+/* Keep the close glyph centered even when global button styles alter its font metrics. */
+.character-inventory-picker-close {
+  display: inline-flex;
+  flex: 0 0 31px;
+  align-items: center;
+  justify-content: center;
+  width: 31px;
+  height: 31px;
+  padding: 0;
+  line-height: 1;
+  text-align: center;
+  text-indent: 0;
+}
+.character-inventory-picker-close:disabled { opacity: .45; cursor: not-allowed; }
+.module-picker-entry.has-availability { display: flex; flex-direction: column; align-items: center; gap: .12rem; }
+.module-picker-availability-count { color: #a9c1da; font-size: .58rem; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.slot-grid-cell-wrap { position: relative; display: inline-flex; flex: 0 0 auto; }
+.slot-grid-cell-warning {
+  position: absolute;
+  z-index: 3;
+  top: -4px;
+  left: -4px;
+  display: inline-flex;
+  width: 15px;
+  height: 15px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #f1c27b;
+  border-radius: 50%;
+  background: #8c4f22;
+  color: #fff4df;
+  font-family: Arial, sans-serif;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1;
+  box-shadow: 0 1px 3px rgba(0,0,0,.45);
+  pointer-events: none;
+}
+
+/* Consumable crafting now lives beside the normal Add action in the category header. */
+.character-inventory-section-actions { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: .4rem; }
+.character-inventory-craft-button { display: inline-flex; align-items: center; justify-content: center; min-height: 30px; padding: .3rem .65rem; border: 1px solid #6e8baf; border-radius: 5px; background: rgba(28, 54, 81, .72); color: #dceaff; font: inherit; font-size: .7rem; font-weight: 700; cursor: pointer; }
+.character-inventory-craft-button:hover { border-color: #a7c8ec; background: #294b70; color: #fff; }
+.character-inventory-rp-values { display: flex; flex-wrap: wrap; gap: .25rem .45rem; margin-top: .15rem; }
+.character-inventory-rp-values span { color: #b8d3f2; font-size: .63rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+@media (max-width: 560px) {
+  .character-inventory-section-actions { width: 100%; }
+  .character-inventory-craft-button,.character-inventory-add-button { flex: 1 1 auto; }
+}

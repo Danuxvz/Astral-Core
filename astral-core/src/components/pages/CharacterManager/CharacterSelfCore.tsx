@@ -209,6 +209,9 @@ export default function CharacterSelfCore() {
     const module = moduleById[ownership.module_id]
     return module ? [{ ownership, module }] : []
   }).sort((a, b) => a.module.tier - b.module.tier || a.module.name.localeCompare(b.module.name)), [data?.modules, moduleById])
+  // A base module can be owned from several constellations. Keep one grid icon
+  // per base module; ModuleDetail resolves all owned versions into its tabs.
+  const uniqueOwnedModules = useMemo(() => [...new Map(ownedModules.map((entry) => [entry.module.id, entry])).values()], [ownedModules])
   const availableOwnedModules = useMemo(() => [...new Map(ownedModules.map((entry) => [entry.module.id, entry.module])).values()], [ownedModules])
   const ownedCatalogIdsByModule = useMemo(() => {
     const result: Record<string, string[]> = {}
@@ -451,14 +454,14 @@ export default function CharacterSelfCore() {
     <div className="character-self-core">
       <section className="self-core-modules-section">
         <header className="self-core-section-heading"><div><h3>Modules</h3></div></header>
-        {ownedModules.length === 0 ? <p className="self-core-empty">No modules yet.</p> : (
+        {uniqueOwnedModules.length === 0 ? <p className="self-core-empty">No modules yet.</p> : (
           <div className="self-core-module-tiers">{[1, 2, 3, 4, 5].map((tier) => {
-            const tierModules = ownedModules.filter((entry) => entry.module.tier === tier)
+            const tierModules = uniqueOwnedModules.filter((entry) => entry.module.tier === tier)
             return <section className="self-core-module-tier" key={tier}><h4>Tier {tier}</h4><div className="self-core-module-grid">
               {tierModules.length === 0 ? <span className="self-core-tier-empty">—</span> : tierModules.map(({ ownership, module }) => {
                 const catalog = moduleCatalogForOwnership(ownership.id)
                 const displayed = resolveModuleVariant(module, catalog?.id ?? null)
-                return <button type="button" className="self-core-module-button" key={ownership.id} title={`${displayed.name}${catalog ? ` · ${catalog.name}` : ""}`} onClick={() => openModuleDetail(module, ownership.id)}><CatalogModuleIcon module={module} catalogContext={catalog} alt={displayed.name} size={36} /></button>
+                return <button type="button" className="self-core-module-button" key={module.id} title={`${displayed.name}${catalog ? ` · ${catalog.name}` : ""}`} onClick={() => openModuleDetail(module, ownership.id)}><CatalogModuleIcon module={module} catalogContext={catalog} alt={displayed.name} size={36} /></button>
               })}
             </div></section>
           })}</div>

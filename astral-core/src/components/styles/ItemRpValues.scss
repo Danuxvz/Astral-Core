@@ -1,0 +1,7 @@
+.item-card-rp-value { color: #b9d2f1; font-weight: 700; font-variant-numeric: tabular-nums; }
+.item-detail-rp-values { display: flex; flex-direction: column; gap: .45rem; padding: .75rem; border: 1px solid rgba(77,111,157,.48); border-radius: 7px; background: rgba(16,33,57,.48); }
+.item-detail-rp-values > div { display: flex; flex-wrap: wrap; gap: .45rem; }
+.item-detail-rp-values > div > span { display: inline-flex; align-items: baseline; gap: .35rem; padding: .28rem .48rem; border: 1px solid #466b96; border-radius: 5px; background: rgba(52,92,139,.25); color: #dce8f8; font-size: .72rem; }
+.item-detail-rp-values small { color: #9ab4d1; font-size: .64rem; }
+.item-detail-rp-values strong { color: #eef6ff; font-variant-numeric: tabular-nums; }
+.item-detail-rp-values p { margin: 0; color: #91a8c2; font-size: .65rem; line-height: 1.45; }

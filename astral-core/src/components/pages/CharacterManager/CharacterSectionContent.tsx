@@ -3,6 +3,7 @@ import type { CharacterSection, CharacterSectionContentProps } from "../../../ty
 import CharacterEquipmentModifierSync from "./CharacterEquipmentModifierSync"
 import { useCharacterStore } from "../../../manager/CharacterStore"
 import { FormInput } from "../../ui/FormControls"
+import "../../styles/CharacterManagerMobileFixes.scss"
 
 // Lazy-load each large section on first visit, then keep it mounted so changing
 // tabs does not throw away loaded data, expanded panels, or editor state.
@@ -25,15 +26,9 @@ export default function CharacterSectionContent({ section, onPublishableChange }
   }, [section])
 
   const renderSection = (target: CharacterSection): ReactNode => {
-    if (target === "summary") return (
-      <section className="character-section-content"><CharacterSummary onPublishableChange={onPublishableChange} /></section>
-    )
-    if (target === "skills") return (
-      <section className="character-section-content character-section-content-skills"><CharacterSkills /></section>
-    )
-    if (target === "inventory") return (
-      <section className="character-section-content character-section-content-inventory"><CharacterInventory /></section>
-    )
+    if (target === "summary") return <section className="character-section-content"><CharacterSummary onPublishableChange={onPublishableChange} /></section>
+    if (target === "skills") return <section className="character-section-content character-section-content-skills"><CharacterSkills /></section>
+    if (target === "inventory") return <section className="character-section-content character-section-content-inventory"><CharacterInventory /></section>
     if (target === "stats") return (
       <section className="character-section-content">
         <div className="character-section-heading character-stats-page-heading">
@@ -51,9 +46,7 @@ export default function CharacterSectionContent({ section, onPublishableChange }
         <CharacterStatsEditor />
       </section>
     )
-    if (target === "laboratory") return (
-      <section className="character-section-content character-section-content-laboratory"><CharacterLaboratory /></section>
-    )
+    if (target === "laboratory") return <section className="character-section-content character-section-content-laboratory"><CharacterLaboratory /></section>
     return <section className="character-section-content"><CharacterSelfCore /></section>
   }
 

@@ -51,10 +51,11 @@ async function fetchSkillsFull(userId?: string, status?: string, requestedIds?: 
   return skills.map((skill) => {
     const slots: (SkillModule & { module: Module })[] = []
     for (const relation of modulesBySkill[skill.id] ?? []) slots[relation.position] = relation
-    for (let i=0; i<skill.slots; i++) if (!slots[i]) slots[i] = null as any
-    return { ...skill, modules: slots, restriction_ids: restrictionsBySkill[skill.id] ?? [] }
+    for (let i = 0; i < skill.slots; i++) if (!slots[i]) slots[i] = null as any
+    return { ...skill, modules: slots, restriction_ids: [...new Set(restrictionsBySkill[skill.id] ?? [])] }
   })
 }
+
 export function fetchUserSkillsFull(userId: string): Promise<SkillWithModules[]> { return fetchSkillsFull(userId) }
 export function fetchAllSkillsFull(): Promise<SkillWithModules[]> { return fetchSkillsFull(undefined, "active") }
 const skillsByIdsInFlight = new Map<string, Promise<SkillWithModules[]>>()
@@ -65,7 +66,6 @@ export function fetchSkillsByIdsFull(ids: string[]): Promise<SkillWithModules[]>
   const cacheKey = unique.join("|")
   const active = skillsByIdsInFlight.get(cacheKey)
   if (active) return active
-
   const request = fetchSkillsFull(undefined, undefined, unique).finally(() => {
     if (skillsByIdsInFlight.get(cacheKey) === request) skillsByIdsInFlight.delete(cacheKey)
   })
@@ -82,6 +82,58 @@ type SaveSkillPayload = {
 
 const skillSaveQueues = new Map<string, Promise<void>>()
 
+/**
+ * Replace a skill's restriction links without upserting rows that may still
+ * exist because a DELETE was filtered by RLS. The previous upsert sent
+ * on_conflict=skill_id,restriction_id even when the row had not been removed,
+ * resulting in a 409. Existing desired rows are retained; missing desired rows
+ * are inserted only after stale rows have been ruled out.
+ */
+async function replaceSkillRestrictions(skillId: string, restrictionIds: string[]): Promise<void> {
+  const desiredIds = [...new Set(restrictionIds.filter(Boolean))]
+  const desiredSet = new Set(desiredIds)
+
+  const { error: deleteError } = await supabase
+    .from("skill_restrictions")
+    .delete()
+    .eq("skill_id", skillId)
+  if (deleteError) throw deleteError
+
+  const readCurrent = async () => {
+    const { data, error } = await supabase
+      .from("skill_restrictions")
+      .select("restriction_id")
+      .eq("skill_id", skillId)
+    if (error) throw error
+    return [...new Set((data ?? []).map((row: { restriction_id: string }) => row.restriction_id))]
+  }
+
+  let currentIds = await readCurrent()
+  const staleIds = currentIds.filter((id) => !desiredSet.has(id))
+  if (staleIds.length) {
+    throw new Error(`Could not replace the restrictions for this skill. The existing restriction links (${staleIds.join(", ")}) were not removed; check the DELETE policy for skill_restrictions.`)
+  }
+
+  const missingIds = desiredIds.filter((id) => !currentIds.includes(id))
+  for (const restrictionId of missingIds) {
+    const { error: insertError } = await supabase.from("skill_restrictions").insert({
+      skill_id: skillId,
+      restriction_id: restrictionId,
+    })
+    // A concurrent device may have inserted this exact relationship after our
+    // read. PostgreSQL 23505 confirms that the unique relationship already
+    // exists; treat that one relationship as an idempotent success.
+    if (insertError && insertError.code !== "23505") throw insertError
+  }
+
+  currentIds = await readCurrent()
+  const missingAfterSave = desiredIds.filter((id) => !currentIds.includes(id))
+  const staleAfterSave = currentIds.filter((id) => !desiredSet.has(id))
+  if (missingAfterSave.length || staleAfterSave.length) {
+    throw new Error("The saved skill restrictions do not match the selected restrictions. Check the skill_restrictions table permissions and unique constraints.")
+  }
+}
+
 async function performSkillSave(payload: SaveSkillPayload): Promise<void> {
   const { error: skillErr } = await supabase.from("skills").upsert({
     id: payload.id, created_by: payload.created_by, creator_tag: payload.creator_tag ?? null,
@@ -90,6 +142,7 @@ async function performSkillSave(payload: SaveSkillPayload): Promise<void> {
     sp_cost: payload.sp_cost, ep_cost: payload.ep_cost, status: payload.status ?? "active",
   })
   if (skillErr) throw skillErr
+
   const { error: deleteModulesError } = await supabase.from("skill_modules").delete().eq("skill_id", payload.id)
   if (deleteModulesError) throw deleteModulesError
   if (payload.modules.length) {
@@ -101,31 +154,7 @@ async function performSkillSave(payload: SaveSkillPayload): Promise<void> {
     if (error) throw error
   }
 
-  const uniqueRestrictionIds = [...new Set(payload.restrictions.filter(Boolean))]
-  const { error: deleteRestrictionsError } = await supabase.from("skill_restrictions").delete().eq("skill_id", payload.id)
-  if (deleteRestrictionsError) throw deleteRestrictionsError
-
-  // A DELETE can be silently filtered by row-level security. Check that old
-  // links really disappeared before adding the replacement set, so a 409 is
-  // not left as the only clue that stale relation rows remain.
-  const { data: remainingRestrictions, error: verifyRestrictionsError } = await supabase
-    .from("skill_restrictions")
-    .select("restriction_id")
-    .eq("skill_id", payload.id)
-  if (verifyRestrictionsError) throw verifyRestrictionsError
-  const wantedRestrictions = new Set(uniqueRestrictionIds)
-  const staleRestriction = (remainingRestrictions ?? []).find((row: { restriction_id: string }) => !wantedRestrictions.has(row.restriction_id))
-  if (staleRestriction) {
-    throw new Error("Existing skill restrictions could not be cleared. Check the DELETE policy for skill_restrictions.")
-  }
-
-  if (uniqueRestrictionIds.length) {
-    const { error } = await supabase.from("skill_restrictions").upsert(
-      uniqueRestrictionIds.map((restrictionId) => ({ skill_id: payload.id, restriction_id: restrictionId })),
-      { onConflict: "skill_id,restriction_id", ignoreDuplicates: true },
-    )
-    if (error) throw error
-  }
+  await replaceSkillRestrictions(payload.id, payload.restrictions)
   localStorage.removeItem(CACHE_KEY)
 }
 

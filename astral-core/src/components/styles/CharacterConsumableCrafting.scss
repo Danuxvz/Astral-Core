@@ -1,0 +1,147 @@
+.character-consumable-crafting-backdrop {
+  position: fixed;
+  z-index: 19000;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: rgba(2, 7, 14, .86);
+  backdrop-filter: blur(4px);
+}
+.character-consumable-crafting {
+  display: flex;
+  flex-direction: column;
+  width: min(1040px, 97vw);
+  max-height: min(94vh, 940px);
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid #536d8b;
+  border-radius: 9px;
+  background: #111d2d;
+  color: #edf2f8;
+  box-shadow: 0 24px 70px rgba(0, 0, 0, .55);
+}
+.character-consumable-crafting-header {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: .8rem 1rem;
+  border-bottom: 1px solid #405873;
+  background: #17263a;
+}
+.character-consumable-crafting-header h2 { margin: .15rem 0 0; color: #f0f5fc; font-size: 1rem; }
+.character-consumable-crafting-top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: .6rem;
+  padding: .75rem .85rem;
+  border-bottom: 1px solid #344b67;
+}
+.character-consumable-crafting-top label { display: flex; flex-direction: column; gap: .25rem; color: #b7c8dc; font-size: .68rem; }
+.character-consumable-crafting-top input,
+.character-consumable-crafting-top textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: .45rem .55rem;
+  border: 1px solid #526b88;
+  border-radius: 5px;
+  background: #0e1b2b;
+  color: #edf4fc;
+  font: inherit;
+  font-size: .75rem;
+}
+.character-consumable-crafting-top textarea { resize: vertical; min-height: 54px; }
+.character-consumable-crafting-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  flex: 1 1 auto;
+  gap: .65rem;
+  min-height: 240px;
+  padding: .75rem;
+  overflow: auto;
+}
+.character-consumable-crafting-panel {
+  display: flex;
+  flex-direction: column;
+  gap: .5rem;
+  min-width: 0;
+  padding: .65rem;
+  border: 1px solid #405873;
+  border-radius: 7px;
+  background: rgba(17, 31, 49, .74);
+}
+.character-consumable-crafting-panel h3 { margin: 0; color: #e6effb; font-size: .82rem; font-weight: 750; }
+.character-consumable-crafting-panel > p { margin: 0; color: #93a9c2; font-size: .66rem; }
+.character-consumable-crafting-grid { display: flex; flex-wrap: wrap; align-content: flex-start; gap: .5rem; min-height: 90px; padding: .35rem 0; }
+.character-consumable-crafting-grid .slot-grid-cell-wrap { margin: 0; }
+.character-consumable-crafting-requirement { padding: .45rem .5rem; border: 1px solid #47688a; border-radius: 5px; background: rgba(29, 56, 82, .34); color: #c5d9ed; font-size: .67rem; }
+.character-consumable-crafting-requirement.is-missing { border-color: #98734b; background: rgba(95, 63, 27, .22); color: #f2cb91; }
+.character-consumable-crafting-requirement.is-ready { border-color: #4e866d; background: rgba(24, 78, 55, .2); color: #a9dfc4; }
+.character-consumable-crafting-used-list { display: flex; flex-direction: column; gap: .4rem; }
+.character-consumable-crafting-component { padding: .45rem; border: 1px solid rgba(91, 120, 152, .62); border-radius: 5px; background: rgba(8, 18, 32, .44); }
+.character-consumable-crafting-component-heading { display: flex; align-items: center; gap: .4rem; min-width: 0; }
+.character-consumable-crafting-component-heading strong { flex: 1; min-width: 0; overflow-wrap: anywhere; color: #e8f1fc; font-size: .7rem; }
+.character-consumable-crafting-component-heading span { color: #9fb5ce; font-size: .61rem; white-space: nowrap; }
+.character-consumable-crafting-component-heading button { display: inline-flex; width: 23px; height: 23px; align-items: center; justify-content: center; padding: 0; border: 1px solid #79535b; border-radius: 4px; background: rgba(83, 35, 43, .5); color: #ffc4c7; font: inherit; font-size: .9rem; line-height: 1; cursor: pointer; }
+.character-consumable-crafting-component-modules { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem; margin-top: .35rem; }
+.character-consumable-crafting-component-module { display: inline-flex; padding: .14rem; border: 1px solid rgba(113, 143, 177, .38); border-radius: 4px; background: rgba(9, 19, 32, .45); transition: opacity .12s ease, filter .12s ease; }
+.character-consumable-crafting-component-module.is-used { opacity: .23; filter: grayscale(1) brightness(.45); }
+.character-consumable-crafting-available { display: flex; flex-direction: column; gap: .3rem; margin-top: auto; padding-top: .55rem; border-top: 1px solid rgba(91, 120, 152, .42); }
+.character-consumable-crafting-available h4 { margin: 0; color: #c7d7e8; font-size: .68rem; }
+.character-consumable-crafting-available-row { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: .35rem .4rem; border-radius: 4px; background: rgba(8, 18, 32, .28); }
+.character-consumable-crafting-available-row > span { display: flex; flex-direction: column; gap: .1rem; min-width: 0; }
+.character-consumable-crafting-available-row strong { color: #dce8f6; font-size: .65rem; }
+.character-consumable-crafting-available-row small { color: #91a8c2; font-size: .58rem; }
+.character-consumable-crafting-available-row button { display: inline-flex; width: 24px; height: 24px; align-items: center; justify-content: center; border: 1px solid #526f90; border-radius: 4px; background: #1c3550; color: #dcecff; font: inherit; cursor: pointer; }
+.character-consumable-crafting-available-row button:disabled { opacity: .35; cursor: not-allowed; }
+.character-consumable-crafting-empty { margin: 0; padding: .45rem; color: #93a9c2; font-size: .64rem; }
+.character-consumable-crafting-footer {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  padding: .65rem .85rem;
+  border-top: 1px solid #405873;
+  background: #111d2d;
+}
+.character-consumable-crafting-publish { display: inline-flex; align-items: center; gap: .4rem; color: #c8d9ea; font-size: .69rem; }
+.character-consumable-crafting-footer > div { display: flex; gap: .4rem; }
+.character-consumable-crafting-footer button { min-height: 31px; padding: .32rem .7rem; border: 1px solid #6789b2; border-radius: 4px; background: #294766; color: #eef5fc; font: inherit; font-size: .68rem; font-weight: 700; cursor: pointer; }
+.character-consumable-crafting-footer .character-consumable-crafting-cancel { border-color: #536d8b; background: transparent; color: #b8c9dc; }
+.character-consumable-crafting-footer button:disabled { opacity: .4; cursor: not-allowed; }
+
+@media (max-width: 720px) {
+  .character-consumable-crafting-backdrop { padding: .35rem; }
+  .character-consumable-crafting { width: 100%; max-height: 96dvh; border-radius: 6px; }
+  .character-consumable-crafting-columns { grid-template-columns: minmax(0, 1fr); }
+  .character-consumable-crafting-footer { align-items: flex-start; flex-direction: column; }
+  .character-consumable-crafting-footer > div { align-self: flex-end; }
+}
+
+/* The module picker is a child modal and must sit above the crafting dialog. */
+.module-picker-backdrop.is-stack-top { z-index: 20000; }
+
+.character-consumable-crafting-header-actions { display: inline-flex; align-items: center; gap: .45rem; }
+.character-consumable-crafting-search-recipes { min-height: 31px; padding: .32rem .7rem; border: 1px solid #6789b2; border-radius: 4px; background: #294766; color: #eef5fc; font: inherit; font-size: .68rem; font-weight: 700; cursor: pointer; }
+.character-consumable-crafting-search-recipes:hover { border-color: #9bbbe0; background: #355a80; }
+.character-consumable-crafting-recipe-browser { display: flex; flex: 1 1 auto; flex-direction: column; gap: .65rem; min-height: 220px; padding: .85rem; overflow: auto; }
+.character-consumable-crafting-recipe-browser > label { display: flex; flex-direction: column; gap: .25rem; color: #b7c8dc; font-size: .68rem; }
+.character-consumable-crafting-recipe-browser input { width: 100%; box-sizing: border-box; padding: .45rem .55rem; border: 1px solid #526b88; border-radius: 5px; background: #0e1b2b; color: #edf4fc; font: inherit; font-size: .75rem; }
+.character-consumable-crafting-recipe-list { display: flex; flex-direction: column; gap: .4rem; }
+.character-consumable-crafting-recipe { display: flex; align-items: center; justify-content: space-between; gap: .7rem; padding: .55rem .6rem; border: 1px solid #405873; border-radius: 6px; background: rgba(17,31,49,.74); }
+.character-consumable-crafting-recipe > div { display: flex; flex-direction: column; gap: .18rem; min-width: 0; }
+.character-consumable-crafting-recipe strong { color: #eaf2fc; font-size: .74rem; }
+.character-consumable-crafting-recipe p { margin: 0; color: #9fb2ca; font-size: .64rem; line-height: 1.4; }
+.character-consumable-crafting-recipe small { color: #b8d3f2; font-size: .62rem; }
+.character-consumable-crafting-recipe button { flex: 0 0 auto; min-height: 29px; padding: .28rem .58rem; border: 1px solid #6789b2; border-radius: 4px; background: #294766; color: #eef5fc; font: inherit; font-size: .65rem; font-weight: 700; cursor: pointer; }
+.character-consumable-crafting-recipe-browser > .character-consumable-crafting-cancel { align-self: flex-end; min-height: 30px; padding: .3rem .65rem; border: 1px solid #536d8b; border-radius: 4px; background: transparent; color: #b8c9dc; font: inherit; font-size: .67rem; cursor: pointer; }
+@media (max-width: 560px) {
+  .character-consumable-crafting-header-actions { gap: .3rem; }
+  .character-consumable-crafting-search-recipes { padding-inline: .45rem; }
+  .character-consumable-crafting-recipe { align-items: flex-start; flex-direction: column; }
+  .character-consumable-crafting-recipe button { align-self: flex-end; }
+}

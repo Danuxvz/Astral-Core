@@ -37,6 +37,12 @@ interface ModulePickerModalProps {
   defaultCatalogId?: string | null
   catalogIdFilter?: string | null
   variantTypeFilter?: "none" | "catalog" | "abyssal" | "all" | "item-only"
+  /** Displays the quantity available for each module without changing other picker behavior. */
+  availabilityCountsByModule?: Record<string, number>
+  /** Always select a module's configured origin constellation version. */
+  fixedOriginVariant?: boolean
+  /** Raise this picker above a parent modal when the picker is opened from it. */
+  stackOnTop?: boolean
 }
 
 const SORT_MODES: SortOption<Module, Record<string, Catalog[]>>[] = [
@@ -57,7 +63,7 @@ export default function ModulePickerModal({
   onPick, onClose, selectedIds = [], sortMode = "catalog", catalogContext, availableModules,
   additionalModules = [], ownedModuleIds, showUnownedToggle = false, colorlessIcons = false,
   ownedCatalogIdsByModule, showCatalogSelector = false, defaultCatalogId = null,
-  catalogIdFilter, variantTypeFilter = "all",
+  catalogIdFilter, variantTypeFilter = "all", availabilityCountsByModule, fixedOriginVariant = false, stackOnTop = false,
 }: ModulePickerModalProps) {
   const modules = useModuleStore((state) => state.modules)
   const loadModules = useModuleStore((state) => state.load)
@@ -79,7 +85,7 @@ export default function ModulePickerModal({
     if (!showUnownedToggle || !showUnowned) return baseModules
     return [...new Map([...baseModules, ...additionalModules].map((module) => [module.id, module])).values()]
   }, [showUnownedToggle, showUnowned, baseModules, additionalModules])
-  const hasAbyssalOptions = useMemo(() => pickerModules.some((module) => {
+  const hasAbyssalOptions = useMemo(() => !fixedOriginVariant && pickerModules.some((module) => {
     const ownedIds = ownedCatalogIdsByModule?.[module.id]
     return catalogs.some((catalog) =>
       Boolean(catalog.is_central)
@@ -87,7 +93,7 @@ export default function ModulePickerModal({
       && (catalogIdFilter === undefined || catalog.id === catalogIdFilter)
       && (!ownedCatalogIdsByModule || Boolean(ownedIds?.includes(catalog.id)))
     )
-  }), [pickerModules, catalogs, ownedCatalogIdsByModule, catalogIdFilter])
+  }), [fixedOriginVariant, pickerModules, catalogs, ownedCatalogIdsByModule, catalogIdFilter])
 
   useEffect(() => { void loadModules(); void loadCatalogs() }, [loadModules, loadCatalogs])
   useEffect(() => {
@@ -104,6 +110,7 @@ export default function ModulePickerModal({
   const groupedByTier = useMemo(() => {
     const query = search.trim().toLowerCase()
     const preferredCatalogId = (module: Module) => {
+      if (fixedOriginVariant) return module.origin_catalog_id ?? null
       const memberships = catalogs.filter((catalog) => (catalog.modules ?? []).includes(module.id))
       const origin = memberships.find((catalog) => catalog.id === module.origin_catalog_id)
         ?? memberships.find((catalog) => !catalog.is_central)
@@ -144,10 +151,14 @@ export default function ModulePickerModal({
       if (currentSort === "core") return coreName(a).localeCompare(coreName(b)) || av.name.localeCompare(bv.name)
       return currentSort === "type" ? type || cat || av.name.localeCompare(bv.name) : cat || type || av.name.localeCompare(bv.name)
     })] as [number, Module[]])
-  }, [pickerModules, search, activeFilters, moduleToCatalogs, currentSort, catalogs, coresByCatalog, abyssalMode, itemOnlyMode])
+  }, [pickerModules, search, activeFilters, moduleToCatalogs, currentSort, catalogs, coresByCatalog, abyssalMode, itemOnlyMode, fixedOriginVariant])
 
   const sourceOptions = (module: Module): (Catalog | null)[] => {
     if (itemOnlyMode || baseOnlyMode) return [null]
+    if (fixedOriginVariant) {
+      const originId = module.origin_catalog_id ?? null
+      return [originId ? catalogs.find((catalog) => catalog.id === originId) ?? null : null]
+    }
     const memberships = catalogs.filter((catalog) => (catalog.modules ?? []).includes(module.id))
     const ownedIds = ownedCatalogIdsByModule?.[module.id]
     if (catalogIdFilter !== undefined && !memberships.some((catalog) => catalog.id === catalogIdFilter)) return []
@@ -168,14 +179,15 @@ export default function ModulePickerModal({
   }
 
   const selectModule = (module: Module, catalog: Catalog | null) => {
+    const selectedCatalogId = fixedOriginVariant ? module.origin_catalog_id ?? null : catalog?.id ?? null
     const effective = itemOnlyMode
       ? resolveItemModuleVariant(module)
-      : resolveModuleVariant(module, catalog?.id ?? null)
-    onPick({ ...effective, source_catalog_id: itemOnlyMode ? null : catalog?.id ?? null })
+      : resolveModuleVariant(module, selectedCatalogId)
+    onPick({ ...effective, source_catalog_id: itemOnlyMode ? null : selectedCatalogId })
     onClose()
   }
 
-  return createPortal(<div className="module-picker-backdrop" onClick={onClose}>
+  return createPortal(<div className={`module-picker-backdrop${stackOnTop ? " is-stack-top" : ""}`} onClick={onClose}>
     <div className="module-picker-modal" onClick={(event) => event.stopPropagation()}>
       <header className="module-picker-header"><h3>Select module</h3><button type="button" className="module-picker-close" onClick={onClose} aria-label="Close">×</button></header>
       <SearchBar value={search} onChange={setSearch} placeholder="Search modules…" trailing={<SortToggle modes={SORT_MODES} currentKey={currentSort} onChange={(key) => setCurrentSort(key as ModulePickerSortMode)} />} />
@@ -201,23 +213,26 @@ export default function ModulePickerModal({
           <div className="module-picker-grid">{list.map((module) => {
             const selected = selectedIds.includes(module.id)
             const options = sourceOptions(module)
-            const isOwned = (ownedModuleIds ? ownedSet.has(module.id) : true) && options.length > 0
+            const availableCount = availabilityCountsByModule?.[module.id]
+            const isOwned = (ownedModuleIds ? ownedSet.has(module.id) : true) && options.length > 0 && (availableCount === undefined || availableCount > 0)
             const chooseSource = sourceForModule === module.id
             const findOption = (catalogId: string | null | undefined): Catalog | null =>
               catalogId ? options.find((option) => option?.id === catalogId) ?? null : null
-            const defaultOption: Catalog | null = findOption(defaultCatalogId)
-              ?? findOption(module.origin_catalog_id)
-              ?? findOption(catalogContext?.id)
-              ?? options.find((option) => Boolean(option && !option.is_central))
-              ?? options[0]
-              ?? null
+            const defaultOption: Catalog | null = fixedOriginVariant
+              ? options[0] ?? null
+              : findOption(defaultCatalogId)
+                ?? findOption(module.origin_catalog_id)
+                ?? findOption(catalogContext?.id)
+                ?? options.find((option) => Boolean(option && !option.is_central))
+                ?? options[0]
+                ?? null
             const abyssalOption = options.find((option) => Boolean(option?.is_central)) ?? null
             const allMemberships = catalogs.filter((catalog) => (catalog.modules ?? []).includes(module.id))
-            const needsManualSourceChoice = !itemOnlyMode && allMemberships.length > 2 && options.length > 1
+            const needsManualSourceChoice = !fixedOriginVariant && !itemOnlyMode && allMemberships.length > 2 && options.length > 1
             const quickOption = abyssalMode && !needsManualSourceChoice && abyssalOption
               ? abyssalOption
               : defaultOption
-            return <div className="module-picker-entry" key={module.id}>
+            return <div className={`module-picker-entry${availabilityCountsByModule ? " has-availability" : ""}`} key={module.id}>
               <HoverPopup content={<ModulePreview module={module} catalog={quickOption} baseOnly={baseOnlyMode} itemOnly={itemOnlyMode} />} maxWidth={320}>
                 <button type="button" className={`module-picker-cell${selected ? " is-selected" : ""}${!isOwned ? " is-unowned" : ""}`} onClick={() => {
                   if (!isOwned) return
@@ -227,6 +242,7 @@ export default function ModulePickerModal({
                   <CatalogModuleIcon module={itemOnlyMode ? resolveItemModuleVariant(module) : module} alt="" size={28} catalogContext={itemOnlyMode ? null : quickOption} colorless={baseOnlyMode || itemOnlyMode} />
                 </button>
               </HoverPopup>
+              {availabilityCountsByModule && <small className="module-picker-availability-count">x {Math.max(0, availableCount ?? 0)}</small>}
               {chooseSource && <div className="module-picker-source-choice">
                 <strong>Choose constellation version</strong>
                 {options.map((catalog) => <button key={catalog?.id ?? "base"} type="button" onClick={() => selectModule(module,catalog)}>

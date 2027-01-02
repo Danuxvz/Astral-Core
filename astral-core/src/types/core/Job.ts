@@ -16,6 +16,10 @@ export interface Job extends BaseContent {
   expert_effect?: string | null
   expert: boolean
   catalog_id?: string | null
+  /** Reputation required to claim the job without paying RP. */
+  rp_merit?: number
+  /** RP paid to buy the job. */
+  rp_cost?: number
 }
 
 export interface JobDraftPayload {
@@ -26,5 +30,7 @@ export interface JobDraftPayload {
   expertEffect?: string
   expert: boolean
   catalogId: string | null
+  rpMerit?: number
+  rpCost?: number
   isPublished: boolean
 }

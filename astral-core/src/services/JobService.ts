@@ -2,17 +2,17 @@ import { supabase } from "../db/Supabase"
 import { db } from "../db/Dexie"
 import type { Job } from "../types/Types"
 
-const CACHE_KEY = "astral_jobs_last_fetch"
+const CACHE_KEY = "astral_jobs_last_fetch_v2"
 const CACHE_TTL = import.meta.env.DEV ? 5_000 : 10 * 60 * 1000
 
-function mapJobRow(
-  row: any,
-): Job & { sync_status: "synced"; updated_at: string } {
+function mapJobRow(row: any): Job & { sync_status: "synced"; updated_at: string } {
   const { content_type, ...rest } = row
   return {
     ...rest,
     contentType: content_type ?? "job",
     expert_effect: row.expert_effect ?? null,
+    rp_merit: Number(row.rp_merit ?? 0),
+    rp_cost: Number(row.rp_cost ?? 0),
     sync_status: "synced",
     updated_at: row.updated_at ?? new Date().toISOString(),
   }
@@ -97,6 +97,8 @@ export async function saveJob(payload: {
   expert_effect?: string | null
   expert: boolean
   catalog_id?: string | null
+  rp_merit?: number
+  rp_cost?: number
   status?: "active" | "hidden"
 }): Promise<void> {
   const { error } = await supabase.from("jobs").upsert({
@@ -110,6 +112,8 @@ export async function saveJob(payload: {
     expert_effect: payload.expert_effect ?? null,
     expert: payload.expert,
     catalog_id: payload.catalog_id ?? null,
+    rp_merit: payload.rp_merit ?? 0,
+    rp_cost: payload.rp_cost ?? 0,
     status: payload.status ?? "active",
     updated_at: new Date().toISOString(),
   })

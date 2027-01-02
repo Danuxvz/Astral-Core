@@ -67,3 +67,12 @@
 .stat-tree-arrow { color:#6b7fa8; font-size:.85rem; line-height:1; }
 .stat-tree-empty { padding:3rem 1rem; text-align:center; color:#6b7fa8; font-style:italic; }
 @media (max-width:760px) { .constellations-page { padding:1rem .65rem 2rem; } .cv-header { gap:.5rem; } .cv-title h1 { font-size:1.4rem; } .cv-body { padding:0 .45rem; } }
+
+/* Catalog wheel only: module badges sit on the outside; Astral Core markers are drawn over them. */
+.constellation-wheel-module-icon {
+  display: grid;
+  width: 100%;
+  height: 100%;
+  place-items: center;
+  filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.72));
+}

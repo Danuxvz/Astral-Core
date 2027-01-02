@@ -7,6 +7,7 @@ import {
   useCatalogById,
 } from "../../../../db/store/CatalogStore"
 import "../../../styles/ItemCard.scss"
+import "../../../styles/JobRpValues.scss"
 
 export default function JobItemCard({
   item,
@@ -21,9 +22,9 @@ export default function JobItemCard({
     if (!loaded) loadCatalogs()
   }, [loaded, loadCatalogs])
 
-  const constellationLabel = item.catalog_id
-    ? catalog?.name
-    : "Origen"
+  const constellationLabel = item.catalog_id ? catalog?.name : "Origen"
+  const rpMerit = Number(item.rp_merit ?? 0)
+  const rpCost = Number(item.rp_cost ?? 0)
 
   return (
     <button
@@ -48,6 +49,13 @@ export default function JobItemCard({
           </span>
         )}
       </div>
+
+      {(rpMerit > 0 || rpCost > 0) && (
+        <div className="job-card-rp-values">
+          {rpMerit > 0 && <span>Merit {rpMerit} RP</span>}
+          {rpCost > 0 && <span>Cost {rpCost} RP</span>}
+        </div>
+      )}
 
       {!item.isDraft && (
         <CreatorBadge

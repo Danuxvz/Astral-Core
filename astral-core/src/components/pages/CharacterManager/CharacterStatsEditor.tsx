@@ -48,7 +48,7 @@ export default function CharacterStatsEditor() {
   return (
     <div className="character-stats-editor">
       <section className="character-stats-editor-section">
-        <header><h3>Primary Stats</h3><p>{""}</p></header>
+        <header><h3>Primary Stats</h3></header>
         <div className="character-stats-primary-grid">
           {PRIMARY_STATS.map(({ key, tempKey, label }) => {
             return (

@@ -39,3 +39,33 @@
 .job-editor-confirm-btns button:hover { background: #3b4f7a; color: #ffffff; }
 .job-editor-confirm-btns .job-editor-confirm-danger { border-color: #991b1b; color: #f87171; }
 .job-editor-confirm-btns .job-editor-confirm-danger:hover { background: #991b1b; color: #ffffff; }
+
+.job-editor-effect-row { display: flex; align-items: flex-start; gap: 0.4rem; min-width: 0; }
+.job-editor-custom-toggle { flex: 0 0 34px; width: 34px; height: 34px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid #36577f; border-radius: 7px; background: #10233d; color: #a9c6e9; font-size: 1.05rem; cursor: pointer; }
+.job-editor-custom-toggle.is-active { border-color: #6d9ee0; background: rgba(65, 112, 174, 0.28); color: #fff; }
+.job-editor-effect-row .job-editor-effect-select,
+.job-editor-effect-editor { flex: 1; min-width: 0; }
+
+.job-editor-rp-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem;
+  margin-top: 0.35rem;
+}
+.job-editor-rp-fields label { display: flex; min-width: 0; flex-direction: column; gap: 0.3rem; }
+.job-editor-rp-fields label > span { color: #9ab4e6; font-size: 0.72rem; font-weight: 650; letter-spacing: 0.05em; text-transform: uppercase; }
+.job-editor-rp-fields input {
+  width: 100%;
+  min-width: 0;
+  min-height: 38px;
+  padding: 0.45rem 0.6rem;
+  border: 1px solid #2b4f8a;
+  border-radius: 6px;
+  background: #0b1a2f;
+  color: #e0e8ff;
+  font: inherit;
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+.job-editor-rp-fields input:focus { border-color: #7aa2f7; outline: 1px solid rgba(122, 162, 247, 0.2); }
+@media (max-width: 460px) { .job-editor-rp-fields { gap: 0.4rem; } }

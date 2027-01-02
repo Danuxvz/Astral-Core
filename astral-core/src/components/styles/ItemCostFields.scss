@@ -1,0 +1,7 @@
+.item-editor-rp-section { gap: .45rem; }
+.item-editor-rp-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .55rem; }
+.item-editor-rp-fields label { display: flex; flex-direction: column; gap: .25rem; color: #aebfd3; font-size: .68rem; }
+.item-editor-rp-fields input { width: 100%; box-sizing: border-box; padding: .42rem .5rem; border: 1px solid #526b88; border-radius: 5px; background: #0e1b2b; color: #edf4fc; font: inherit; font-size: .76rem; }
+.item-editor-rp-fields input:focus { outline: none; border-color: #7aa2f7; box-shadow: 0 0 0 2px rgba(122,162,247,.12); }
+.item-editor-rp-help { margin: 0; color: #8299bc; font-size: .64rem; line-height: 1.45; }
+@media (max-width: 560px) { .item-editor-rp-fields { grid-template-columns: minmax(0, 1fr); } }

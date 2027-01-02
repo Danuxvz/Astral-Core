@@ -56,6 +56,8 @@ export interface StatModifier {
   source_id: string
   /** Owning constellation for graph upgrades, retained if the Studio graph changes. */
   catalog_id?: string | null
+  /** Stable logical identity for idempotent cross-device stat-progression upserts. */
+  identity_key?: string | null
   stat: StatKey
   value: number
   type: "flat" | "temp"
