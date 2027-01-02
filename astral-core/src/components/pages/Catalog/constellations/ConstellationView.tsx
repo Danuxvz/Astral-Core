@@ -115,6 +115,26 @@ export default function ConstellationView({ catalog, cores, modules, onBack, onP
         </header>
 
         <div className="cv-body">
+          {cores.length > 0 && (
+            <section className="cv-cores">
+              <div className="cv-cores-label">Astral Cores</div>
+              <div className="cv-cores-list">
+                {cores.map((core) => (
+                  <button
+                    key={core.id}
+                    type="button"
+                    className="astral-core-chip"
+                    style={{ "--core-color": color } as React.CSSProperties}
+                    onClick={() => openCoreWithPerks(core)}
+                  >
+                    <span className="astral-core-chip-icon">{core.icon ? <ModuleIcon icon={core.icon} alt="" size={20} /> : "◆"}</span>
+                    <span className="astral-core-chip-name">{core.name}</span>
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
+
           {mode === "modules" ? (
             <section className="cv-modules-shop">
               {TIERS.map((tier) => {
@@ -149,26 +169,6 @@ export default function ConstellationView({ catalog, cores, modules, onBack, onP
             </section>
           ) : (
             <StatTreeView catalog={catalog} cores={cores} />
-          )}
-
-          {cores.length > 0 && (
-            <section className="cv-cores">
-              <div className="cv-cores-label">Astral Cores</div>
-              <div className="cv-cores-list">
-                {cores.map((core) => (
-                  <button
-                    key={core.id}
-                    type="button"
-                    className="astral-core-chip"
-                    style={{ "--core-color": color } as React.CSSProperties}
-                    onClick={() => openCoreWithPerks(core)}
-                  >
-                    <span className="astral-core-chip-icon">{core.icon ? <ModuleIcon icon={core.icon} alt="" size={20} /> : "◆"}</span>
-                    <span className="astral-core-chip-name">{core.name}</span>
-                  </button>
-                ))}
-              </div>
-            </section>
           )}
         </div>
       </div>

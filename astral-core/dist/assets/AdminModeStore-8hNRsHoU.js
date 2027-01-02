@@ -1,0 +1,1 @@
+import{r as e}from"./index-B0TovXx0.js";var t=`astral_admin_mode`;function n(){return localStorage.getItem(t)===`1`}var r=e((e,r)=>({adminMode:n(),toggle:()=>{let n=!r().adminMode;localStorage.setItem(t,n?`1`:`0`),e({adminMode:n})},set:n=>{localStorage.setItem(t,n?`1`:`0`),e({adminMode:n})}}));export{r as t};

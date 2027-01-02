@@ -1,1 +1,0 @@
-import{a as e,d as t}from"./index-C1EVHlCB.js";import{t as n}from"./Tag-C5GYxxri.js";var r=t(),i=e();function a(e){let t=(0,r.c)(3),{option:a,isActive:o}=e,s=String(a.value),c=o?`is-active`:``,l;return t[0]!==s||t[1]!==c?(l=(0,i.jsx)(n,{slug:s,nonInteractive:!0,className:c}),t[0]=s,t[1]=c,t[2]=l):l=t[2],l}export{a as t};
