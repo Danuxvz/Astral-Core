@@ -107,7 +107,11 @@ async function refreshRemoteProgressionRows(characterId: string, catalogId: stri
       .map((row) => row.id))
     const acceptedRemoteRows = remoteRows
       .filter((row) => !locallyPendingIds.has(row.id) && !queuedDeleteIds.has(row.id))
-      .map((row) => ({ ...row, sync_status: "synced" as const }))
+      .map((row) => ({
+        ...row,
+        updated_at: row.updated_at ?? new Date().toISOString(),
+        sync_status: "synced" as const,
+      }))
     if (acceptedRemoteRows.length) await db.stat_modifiers.bulkPut(acceptedRemoteRows)
   })
   return pendingDeleteIdsForNode

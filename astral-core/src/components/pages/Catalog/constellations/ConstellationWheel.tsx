@@ -108,7 +108,7 @@ export default function ConstellationWheel({
             width={MODULE_SIZE}
             height={MODULE_SIZE}
             pointerEvents="none"
-          ><div xmlns="http://www.w3.org/1999/xhtml" className="constellation-wheel-module-icon"><CatalogModuleIcon module={module} alt={module.name} size={MODULE_SIZE - 4} catalogContext={catalog} /></div></foreignObject>)}
+          ><div className="constellation-wheel-module-icon"><CatalogModuleIcon module={module} alt={module.name} size={MODULE_SIZE - 4} catalogContext={catalog} /></div></foreignObject>)}
           {/* Draw Astral Core markers after the module badges so they stay in the foreground. */}
           {corePositions.map(({ core, pos }) => <g key={core.id} pointerEvents="none">
             <circle cx={pos.x} cy={pos.y} r={CORE_ICON_RADIUS} fill="#0b1a2f" stroke={color} strokeWidth={1.5} />
