@@ -61,8 +61,6 @@ export default function ConstellationsCatalog() {
       <ConstellationWheel
         catalogs={catalogs}
         coresByCatalog={coresByCatalog}
-        modulesById={moduleById}
-        showModuleIcons
         onSelect={handleSelect}
       />
     </>}
