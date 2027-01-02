@@ -359,3 +359,45 @@
   outline: 2px solid #8bb8ff;
   outline-offset: 2px;
 }
+
+/* Editable stat selectors sit immediately after the skill name. */
+.skill-editor-header .skill-editor-name {
+  flex: 0 1 17rem;
+  min-width: 7rem;
+}
+
+.skill-editor-header .skill-editor-stats {
+  flex: 0 0 auto;
+  margin-left: 0;
+}
+
+.character-skill-editor-modal .skill-editor-header .skill-editor-cost-pill {
+  margin-left: auto;
+}
+
+@media (max-width: 520px) {
+  .skill-editor-header .skill-editor-name {
+    flex: 1 1 9rem;
+    min-width: 6rem;
+  }
+}
+
+
+/* Keep the Studio module-detail chevron inline with, and top-aligned to, the slot grid. */
+.skill-editor-slots-content {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  min-width: 0;
+}
+.skill-editor-slots-body { flex: 1 1 auto; min-width: 0; }
+.skill-editor-slots-content > .skill-editor-view-toggle {
+  align-self: flex-start;
+  flex: 0 0 1.75rem;
+  width: 1.75rem;
+  height: 1.75rem;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}

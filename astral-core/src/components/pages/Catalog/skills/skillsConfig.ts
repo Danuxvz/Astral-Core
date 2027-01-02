@@ -7,7 +7,7 @@ import type {
 } from "../../../../types/Types"
 import { useSkillStore } from "../../../../db/store/SkillStore"
 import SkillCard from "./SkillCard"
-import SkillDetailView from "./SkillDetailView"
+import CatalogSkillDetailView from "./CatalogSkillDetailView"
 
 const STAT_LABELS: Partial<Record<StatKey, string>> = {
   mig: "MIG", dex: "DEX", wlp: "WLP", int: "INT", stl: "STL",
@@ -77,7 +77,7 @@ export const catalogSkillsConfig: CatalogBrowserConfig<SkillWithModules> = {
   ],
   filters: buildSkillFilters(),
   ItemCard: SkillCard,
-  DetailView: SkillDetailView,
+  DetailView: CatalogSkillDetailView,
   subscribeItems: (listener) =>
     useSkillStore.subscribe((state, previous) => {
       if (state.catalogSkills !== previous.catalogSkills) listener()

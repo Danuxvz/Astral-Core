@@ -6,7 +6,6 @@ import SlotGrid, { type GridSlot } from "../../../ui/SlotGrid"
 import SkillCompactDetailView from "../skills/SkillCompactDetailView"
 import "../../../styles/DetailPanel.scss"
 import "../../../styles/ItemsCatalog.scss"
-import "../../../styles/ItemRpValues.scss"
 
 interface ItemDetailProps {
   item: Item
@@ -28,8 +27,6 @@ export default function ItemDetail({ item }: ItemDetailProps) {
   const modules = item.modules ?? []
   const passiveEffects = item.passive_effects_data ?? []
   const statModifiers = item.stat_modifiers_data ?? []
-  const rpCost = Number(item.rp_cost ?? 0)
-  const rpMerit = Number(item.rp_merit ?? 0)
 
   const hasTagsOrPassiveEffects = Boolean(
     item.tags?.length ||
@@ -46,15 +43,6 @@ export default function ItemDetail({ item }: ItemDetailProps) {
         <h2 className="module-detail-name">{item.name}</h2>
         <span className="item-detail-type">{item.item_type}</span>
       </header>
-
-      {(rpCost > 0 || rpMerit > 0) && <section className="item-detail-rp-values">
-        <h3 className="item-detail-section-title">RP Merit and Cost</h3>
-        <div>
-          {rpMerit > 0 && <span><small>Merit</small><strong>{rpMerit} RP</strong></span>}
-          {rpCost > 0 && <span><small>Cost</small><strong>{rpCost} RP</strong></span>}
-        </div>
-        {rpMerit > 0 && <p>Merit is the reputation required to claim this item without paying its RP Cost.</p>}
-      </section>}
 
       {hasTagsOrPassiveEffects && (
         <section className="item-detail-section">

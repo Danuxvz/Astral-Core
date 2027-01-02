@@ -1,6 +1,7 @@
 import { useEffect, useState, type ComponentType, type ReactNode } from "react"
 import CreatorBadge from "./CreatorBadge"
 import "../styles/DetailPanel.scss"
+import "../styles/ItemRpValues.scss"
 
 export interface DetailPanelProps<T> {
   item: T | null
@@ -43,6 +44,11 @@ export default function DetailPanel<T>({
   const createdBy: string | undefined = anyItem?.created_by
   const creatorTag: string | null | undefined = anyItem?.creator_tag
   const isSystemContent = createdBy === "system"
+  const isCatalogItem = anyItem?.item_type === "equipment" || anyItem?.item_type === "consumable" || anyItem?.item_type === "component"
+  const rpCost = Number(anyItem?.rp_cost ?? 0)
+  const rpMerit = Number(anyItem?.rp_merit ?? 0)
+  const hasRpValues = isCatalogItem && (rpCost > 0 || rpMerit > 0)
+  const hasFooter = Boolean(createdBy || hasRpValues)
 
   const handleAdopt = async () => {
     if (
@@ -79,16 +85,20 @@ export default function DetailPanel<T>({
   }
 
   return (
-    <div className={`detail-panel ${className}`.trim()}>
+    <div className={`detail-panel ${hasRpValues ? "has-item-rp-footer " : ""}${className}`.trim()}>
       <DetailView item={item} />
 
-      {createdBy && (
-        <CreatorBadge
+      {hasFooter && <div className="detail-panel-footer">
+        {hasRpValues && <div className="item-detail-rp-values" aria-label="RP values">
+          {rpMerit > 0 && <span><small>Merit</small><strong>{rpMerit} RP</strong></span>}
+          {rpCost > 0 && <span><small>Cost</small><strong>{rpCost} RP</strong></span>}
+        </div>}
+        {createdBy && <CreatorBadge
           createdBy={createdBy}
           creatorTag={creatorTag}
           variant="detail"
-        />
-      )}
+        />}
+      </div>}
 
       {adminViewMode && onAdoptIntoSystem && !isSystemContent && (
         <div>

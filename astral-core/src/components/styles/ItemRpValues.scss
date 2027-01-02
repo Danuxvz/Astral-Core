@@ -1,7 +1,56 @@
 .item-card-rp-value { color: #b9d2f1; font-weight: 700; font-variant-numeric: tabular-nums; }
-.item-detail-rp-values { display: flex; flex-direction: column; gap: .45rem; padding: .75rem; border: 1px solid rgba(77,111,157,.48); border-radius: 7px; background: rgba(16,33,57,.48); }
-.item-detail-rp-values > div { display: flex; flex-wrap: wrap; gap: .45rem; }
-.item-detail-rp-values > div > span { display: inline-flex; align-items: baseline; gap: .35rem; padding: .28rem .48rem; border: 1px solid #466b96; border-radius: 5px; background: rgba(52,92,139,.25); color: #dce8f8; font-size: .72rem; }
-.item-detail-rp-values small { color: #9ab4d1; font-size: .64rem; }
-.item-detail-rp-values strong { color: #eef6ff; font-variant-numeric: tabular-nums; }
-.item-detail-rp-values p { margin: 0; color: #91a8c2; font-size: .65rem; line-height: 1.45; }
+
+/* Compact RP badges share the item detail panel's creator footer. */
+.detail-panel.has-item-rp-footer { padding-bottom: 3.75rem; }
+.detail-panel-footer {
+  position: absolute;
+  right: 1.25rem;
+  bottom: 0.5rem;
+  left: 1.25rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+.detail-panel-footer .item-detail-rp-values {
+  display: inline-flex;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  min-width: 0;
+}
+.detail-panel-footer .item-detail-rp-values > span {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.3rem;
+  padding: 0.24rem 0.45rem;
+  border: 1px solid #466b96;
+  border-radius: 5px;
+  background: rgba(52, 92, 139, 0.25);
+  color: #dce8f8;
+  font-size: 0.7rem;
+  white-space: nowrap;
+}
+.detail-panel-footer .item-detail-rp-values small {
+  color: #9ab4d1;
+  font-size: 0.62rem;
+}
+.detail-panel-footer .item-detail-rp-values strong {
+  color: #eef6ff;
+  font-variant-numeric: tabular-nums;
+}
+.detail-panel-footer .creator-badge--detail {
+  position: static;
+  flex: 0 1 auto;
+  max-width: 45%;
+  margin-left: auto;
+  padding: 0.2rem 0.35rem;
+  text-align: right;
+}
+
+@media (max-width: 520px) {
+  .detail-panel.has-item-rp-footer { padding-bottom: 4.25rem; }
+  .detail-panel-footer { right: 0.85rem; left: 0.85rem; flex-wrap: wrap; }
+  .detail-panel-footer .creator-badge--detail { max-width: 48%; }
+}

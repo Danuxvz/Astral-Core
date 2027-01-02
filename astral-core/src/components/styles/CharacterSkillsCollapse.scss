@@ -14,73 +14,25 @@
   color: #9ab4e6;
   cursor: pointer;
 }
-
-.skill-detail-collapse-toggle:hover {
-  border-color: #7aa2f7;
-  color: #ffffff;
-}
-
-.skill-detail-collapse-toggle svg {
-  transition: transform 160ms ease;
-}
-
-.skill-detail-collapsible.is-expanded .skill-detail-collapse-toggle svg {
-  transform: rotate(180deg);
-}
-
-.skill-detail-collapsible.is-collapsed {
-  gap: 0.4rem;
-}
-
-.skill-detail-collapsible.is-collapsed .module-detail-header {
-  gap: 0.45rem;
-  padding-bottom: 0.45rem;
-  border-bottom: 0;
-}
-
-.skill-detail-collapsible.is-collapsed .module-detail-name {
-  flex: 1 1 auto;
-  font-size: 1rem;
-}
-
-.skill-detail-collapsible.is-collapsed .skill-detail-stats {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.1rem;
-}
-
-.skill-detail-collapsible.is-collapsed .skill-detail-costs {
-  margin-left: 0;
-}
-
-.skill-detail-collapsible.is-collapsed .skill-detail-slots {
-  gap: 0;
-}
-
-.skill-detail-collapsible.is-collapsed .skill-detail-slot-content {
-  padding: 0;
-}
-
+.skill-detail-collapse-toggle:hover { border-color: #7aa2f7; color: #ffffff; }
+.skill-detail-collapse-toggle svg { transition: transform 160ms ease; }
+.skill-detail-collapsible.is-expanded .skill-detail-collapse-toggle svg { transform: rotate(180deg); }
+.skill-detail-collapsible.is-collapsed { gap: 0.4rem; }
+.skill-detail-collapsible.is-collapsed .module-detail-header { gap: 0.45rem; padding-bottom: 0.45rem; border-bottom: 0; }
+.skill-detail-collapsible.is-collapsed .module-detail-name { flex: 1 1 auto; font-size: 1rem; }
+.skill-detail-collapsible.is-collapsed .skill-detail-stats { display: inline-flex; align-items: center; gap: 0.1rem; }
+.skill-detail-collapsible.is-collapsed .skill-detail-costs { margin-left: 0; }
+.skill-detail-collapsible.is-collapsed .skill-detail-slots { gap: 0; }
+.skill-detail-collapsible.is-collapsed .skill-detail-slot-content { padding: 0; }
 .skill-detail-collapsible.is-collapsed .skill-detail-restrictions {
-  flex-direction: row;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 0.25rem 0.4rem;
-  padding-top: 0.35rem;
-  border-top: 1px solid rgba(31, 58, 95, 0.7);
+  flex-direction: row; align-items: center; flex-wrap: wrap; gap: 0.25rem 0.4rem;
+  padding-top: 0.35rem; border-top: 1px solid rgba(31, 58, 95, 0.7);
 }
+.skill-detail-collapsible.is-collapsed .skill-detail-restrictions .skill-detail-section-title { flex: 0 0 100%; margin: 0; }
+.skill-detail-collapsible.is-collapsed .skill-detail-restriction { padding: 0.2rem 0.45rem; border-radius: 5px; }
+.skill-detail-collapsible.is-collapsed .skill-detail-restriction-name { margin: 0; font-size: 0.75rem; }
 
-.skill-detail-collapsible.is-collapsed .skill-detail-restrictions .skill-detail-section-title {
-  flex: 0 0 100%;
-  margin: 0;
-}
-
-.skill-detail-collapsible.is-collapsed .skill-detail-restriction {
-  padding: 0.2rem 0.45rem;
-  border-radius: 5px;
-}
-
-.skill-detail-collapsible.is-collapsed .skill-detail-restriction-name {
-  margin: 0;
-  font-size: 0.75rem;
-}
+/* Keep the disclosure arrow at the far right in both collapsed and expanded states. */
+.skill-detail-collapsible > .module-detail-header > .skill-detail-costs { margin-left: 0; }
+.skill-detail-collapsible > .module-detail-header > .skill-detail-collapse-toggle { margin-left: auto; }
+.skill-detail-collapsible.is-expanded > .module-detail-header > .skill-detail-costs { margin-left: 0; }

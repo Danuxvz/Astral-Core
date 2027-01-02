@@ -11,10 +11,7 @@
   gap: 0.45rem;
   min-width: 0;
 }
-.skill-detail-title-row .module-detail-name {
-  flex: 0 1 auto;
-  min-width: 0;
-}
+.skill-detail-title-row .module-detail-name { flex: 0 1 auto; min-width: 0; }
 .skill-detail-title-row .skill-detail-stats {
   display: inline-flex;
   flex: 0 0 auto;
@@ -23,14 +20,10 @@
 }
 .skill-detail-costs { flex: 0 0 auto; margin-left: auto; }
 .skill-detail-collapse-toggle { flex: 0 0 1.75rem; }
-.skill-detail-header-action { display: inline-flex; flex: 0 0 auto; align-items: center; margin-left: 0.15rem; }
-.skill-detail-slot-content {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  min-width: 0;
-}
-.skill-detail-slot-content > :first-child { flex: 1 1 auto; min-width: 0; }
+.skill-detail-header-action { display: inline-flex; flex: 0 0 auto; align-items: center; margin-left: auto; }
+.skill-detail-slot-content { display: flex; align-items: flex-start; gap: 0.5rem; min-width: 0; }
+.skill-detail-slot-grid { flex: 1 1 auto; min-width: 0; }
+.skill-detail-slot-content > .skill-detail-view-toggle { align-self: flex-start; margin-left: auto; }
 .skill-detail-view-toggle {
   flex: 0 0 1.75rem;
   width: 1.75rem;
@@ -60,9 +53,26 @@
 .skill-editor-header { gap: 0.45rem; }
 .skill-editor-header .skill-editor-name { flex: 1 1 8rem; min-width: 4rem; }
 .skill-editor-header .skill-editor-stats { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 0.2rem; }
-.skill-editor-slots-content { display: flex; align-items: center; gap: 0.5rem; min-width: 0; }
+.skill-editor-slots-content { display: flex; align-items: flex-start; gap: 0.5rem; min-width: 0; }
 .skill-editor-slots-body { flex: 1 1 auto; min-width: 0; }
-.skill-editor-view-toggle { flex: 0 0 1.75rem; width: 1.75rem; height: 1.75rem; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
+.skill-editor-view-toggle { flex: 0 0 1.75rem; width: 1.75rem; height: 1.75rem; padding: 0; display: inline-flex; align-items: center; justify-content: center; align-self: flex-start; }
 .skill-editor-view-toggle svg { transition: transform 160ms ease; }
 .skill-editor-view-toggle.is-expanded svg { transform: rotate(180deg); }
 @media (max-width: 520px) { .skill-editor-header { flex-wrap: wrap; } .skill-editor-header .skill-editor-name { flex: 1 1 8rem; } }
+
+/* Character Manager: stats and costs stay by the title; disclosure sits at the far edge. */
+.skill-detail-collapsible > .module-detail-header > .skill-detail-costs { margin-left: 0; }
+.skill-detail-collapsible > .module-detail-header > .skill-detail-collapse-toggle { margin-left: auto; }
+
+/* Item Maker: keep the remove action at the far-right edge of the header. */
+.skill-detail-compact > .module-detail-header > .skill-detail-costs { margin-left: 0; }
+.skill-detail-compact > .module-detail-header > .skill-detail-header-action { margin-left: auto; }
+
+@media (max-width: 520px) {
+  .skill-detail-collapsible > .module-detail-header { flex-wrap: nowrap; }
+  .skill-detail-collapsible .skill-detail-title-row { flex: 0 1 auto; }
+  .skill-detail-collapsible .skill-detail-title-row .module-detail-name {
+    max-width: min(38vw, 14rem);
+    font-size: 1rem;
+  }
+}

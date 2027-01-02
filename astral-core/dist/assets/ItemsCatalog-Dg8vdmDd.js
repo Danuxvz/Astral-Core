@@ -1,0 +1,1 @@
+import{a as e,d as t}from"./index-Cat5x-EY.js";import{t as n}from"./SkillDetailView-CBMoKIq7.js";var r=t(),i=e();function a(e){let t=(0,r.c)(3),{item:a,headerAction:o}=e,s;return t[0]!==o||t[1]!==a?(s=(0,i.jsx)(n,{item:a,showTags:!1,showSpCost:!1,compact:!0,headerAction:o}),t[0]=o,t[1]=a,t[2]=s):s=t[2],s}export{a as t};

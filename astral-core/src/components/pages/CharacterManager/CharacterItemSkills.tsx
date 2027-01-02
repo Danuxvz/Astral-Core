@@ -4,6 +4,7 @@ import { fetchItemsByIds } from "../../../services/ItemService"
 import type { Item, SkillWithModules } from "../../../types/Types"
 import SkillDetailView from "../Catalog/skills/SkillDetailView"
 import "../../styles/CharacterSkills.scss"
+import "../../styles/CharacterSkillsCollapse.scss"
 
 interface EquippedItemSkill {
   inventoryId: string
@@ -54,7 +55,7 @@ export default function CharacterItemSkills() {
       {loading && equippedSkills.length === 0 ? <p className="character-skills-empty">Loading equipped item skills…</p> : (
         <div className="character-skills-grid">
           {equippedSkills.map((entry, index) => <article className="character-skill-card-wrap is-item-skill" key={`${entry.inventoryId}:${entry.skill.id}:${index}`}>
-            <SkillDetailView item={entry.skill} showTags={false} iconOnlyModuleToggle showRestrictionTitle={false} />
+            <SkillDetailView item={entry.skill} showTags={false} iconOnlyModuleToggle showRestrictionTitle={false} collapsible />
           </article>)}
         </div>
       )}

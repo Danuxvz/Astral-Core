@@ -363,12 +363,10 @@ export default function ItemEditor({
       </section>
 
       <section className="item-editor-section item-editor-rp-section">
-        <div className="item-editor-section-header"><span className="item-editor-label">RP Merit and Cost</span></div>
         <div className="item-editor-rp-fields">
           <label><span>RP Merit</span><input type="text" inputMode="decimal" pattern="[0-9]*[.]?[0-9]*" value={rpMerit} onChange={(event) => setRpMerit(sanitizeNonNegativeDecimal(event.target.value))} /></label>
           <label><span>RP Cost</span><input type="text" inputMode="decimal" pattern="[0-9]*[.]?[0-9]*" value={rpCost} onChange={(event) => setRpCost(sanitizeNonNegativeDecimal(event.target.value))} /></label>
         </div>
-        <p className="item-editor-rp-help">RP Cost is the amount of RP paid to buy the item. Merit is the reputation required to claim it without paying. These values are informational only.</p>
       </section>
 
 

@@ -28,7 +28,7 @@ interface SkillDetailViewProps {
   headerAction?: ReactNode
 }
 
-export default function SkillDetailView({ item, showTags = true, showSpCost = true, compact = false, initiallyDetailed = false, collapsible = true, restrictionDefinitions = [], headerAction }: SkillDetailViewProps) {
+export default function SkillDetailView({ item, showTags = true, showSpCost = true, compact = false, initiallyDetailed = false, collapsible = false, restrictionDefinitions = [], headerAction }: SkillDetailViewProps) {
   const [detailed, setDetailed] = useState(initiallyDetailed)
   const [expanded, setExpanded] = useState(false)
   const isCollapsed = collapsible && !expanded
@@ -90,7 +90,7 @@ export default function SkillDetailView({ item, showTags = true, showSpCost = tr
         {headerAction && <div className="skill-detail-header-action">{headerAction}</div>}
       </header>
       <section className="skill-detail-slots">
-        {!isCollapsed && <div className="skill-detail-slot-content">
+        <div className="skill-detail-slot-content">
           {detailed ? <SlotListView slots={item.modules} /> : <SlotGrid slots={item.modules} mode="view" />}
           <button
             type="button"
@@ -104,7 +104,7 @@ export default function SkillDetailView({ item, showTags = true, showSpCost = tr
               <path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
           </button>
-        </div>}
+        </div>
       </section>
       {restrictionIds.length > 0 && (
         <section className="skill-detail-restrictions">

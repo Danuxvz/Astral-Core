@@ -50,7 +50,8 @@ export default function ConstellationView({ catalog, cores, modules, onBack, onP
     return function CatalogModuleDetail({ item }: { item: Module }) {
       // Pass the canonical base row so the detail panel can switch between
       // overlays without accidentally applying one overlay on top of another.
-      return <ModuleDetail item={item} catalogContext={catalog} />
+      // Base is implicit in the catalog view, so only constellation versions are selectable.
+      return <ModuleDetail item={item} catalogContext={catalog} hideBaseVersion />
     }
   }, [catalog])
 

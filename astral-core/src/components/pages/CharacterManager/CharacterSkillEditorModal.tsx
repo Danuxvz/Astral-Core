@@ -349,16 +349,16 @@ export default function CharacterSkillEditorModal({
             <header className="skill-editor-header">
               <SkillTypeIcon modules={modules} />
               <input type="text" className="skill-editor-name" placeholder="Skill name" value={name} onChange={(event) => setName(event.target.value)} maxLength={100} />
-              <span className="skill-editor-cost-pill">{totalSP} SP</span>
-            </header>
-            {error && <div className="skill-editor-error" role="alert">{error}</div>}
-
-            <div className="skill-editor-meta-row">
               <div className="skill-editor-stats">
                 <select value={effectiveStatA} onChange={(event) => setStatA(event.target.value as StatKey)} className="skill-editor-stat-select" disabled={statRequirements.length >= 1} aria-label="First skill stat">{PRIMARY_STATS.map((stat) => <option key={stat} value={stat}>{STAT_LABELS[stat]}</option>)}</select>
                 <span className="skill-editor-plus">+</span>
                 <select value={effectiveStatB} onChange={(event) => setStatB(event.target.value as StatKey)} className="skill-editor-stat-select" disabled={statRequirements.length >= 2} aria-label="Second skill stat">{PRIMARY_STATS.map((stat) => <option key={stat} value={stat}>{STAT_LABELS[stat]}</option>)}</select>
               </div>
+              <span className="skill-editor-cost-pill">{totalSP} SP</span>
+            </header>
+            {error && <div className="skill-editor-error" role="alert">{error}</div>}
+
+            <div className="skill-editor-meta-row">
               {totalEP !== 0 && <div className="skill-editor-ep-chip"><BatteryIcon fill={1} size={14} /><span>{totalEP} EP</span></div>}
               <div className="skill-editor-restrictions">
                 {restrictionIds.map((id) => {
